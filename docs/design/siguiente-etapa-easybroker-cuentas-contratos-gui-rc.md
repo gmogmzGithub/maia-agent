@@ -2,7 +2,7 @@
 
 22 de noviembre de 2026. Entrevista de diseño solicitada por Guillermo mediante grill-with-docs. La aprobación final del diseño técnico y el punto de continuidad se registran al final. No se contratan servicios por este documento. Las rondas conservan las decisiones y correcciones; solo se crean ADR para decisiones arquitectónicas con alternativas y coste relevante de reversión.
 
-**Estado vigente:** las decisiones EasyBroker hasta Q34 y el [diseño técnico consolidado](easybroker-modelo-tecnico.md) están aprobados por Guillermo. Implementación pendiente para un contexto nuevo. Las secciones de preguntas conservan la cronología; prevalecen las respuestas posteriores, sus correcciones y la aprobación final.
+**Estado vigente:** EasyBroker está implementado y fusionado en el PR #30; su aceptación real permanece pendiente por decisión de Guillermo. El siguiente contexto retoma los [pendientes antes de RC](pendientes-antes-rc.md), incluidos cuentas, contratos, plantillas de WhatsApp con Santiago y preparación operativa. Las secciones siguientes conservan la cronología del diseño; sus menciones de implementación pendiente son históricas, no describen el estado actual.
 
 ## Punto de partida confirmado
 
