@@ -1,5 +1,9 @@
 # Validación manual del cuarto incremento
 
+## Contenido comercial pendiente · 22 de noviembre de 2026
+
+Guillermo reitera que las plantillas actuales no sirven como contenido comercial definitivo. Hay que pensar mejores mensajes y verificarlos con Santiago; podrían ser una, dos o tres, sin fijar aún cantidad ni texto. La aprobación técnica de Meta y las entregas comprobadas no sustituyen esa revisión comercial. Los reemplazos todavía no están aprobados y no se presentan ni activan por esta nota. Continuidad: [pendientes antes de RC](../design/pendientes-antes-rc.md).
+
 ## Aceptación de las pruebas de mensajes, 20 de noviembre de 2026
 
 Guillermo confirmó: «las pruebas de los mensajes resultaron bien». Se registra **aceptación de la prueba técnica comprimida de mensajes y seguimiento**. Las tres plantillas se entregaron y recibieron respuesta en el ciclo 4; los cinco seguimientos de selección contextual se entregaron y alcanzaron `read` en la repetición del ciclo 5, sin errores de entrega. Se conservan los cinco fallos de autenticación de la primera ejecución como evidencia histórica, no como aprobados.
