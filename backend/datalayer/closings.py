@@ -11,18 +11,17 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from datalayer.access import administrator, require_record
 from datalayer.closing_schemas import ClosingData
 from datalayer.models import (
     Advisor,
     Capture,
-    CaptureEvent,
     Closing,
     ClosingRequest,
     ClosingRevision,
     Conversation,
     FollowupAttempt,
     FollowupCycle,
-    Notification,
     OfferClosure,
     PhysicalProperty,
     PhysicalPropertyLink,
@@ -255,7 +254,11 @@ def create_draft(
     staff(actor)
     User.objects.select_for_update(no_key=True).get(pk=actor.pk)
     staff(actor)
+    from datalayer.access import Access
+    access = Access(actor)
+    access.require_closing_creation(offer_id, physical_property_id)
     data = ClosingData.model_validate(data)
+    access.require_contacts({"data": data.model_dump()}, offer_id)
     payload = {
         "action": "create",
         "data": data.model_dump(mode="json"),
@@ -273,6 +276,7 @@ def create_draft(
         # Legacy offers created by existing callers may not have an identity yet.
         list(Capture.objects.select_for_update().filter(property_id=offer_id))
         offer = Property.objects.select_for_update().get(pk=offer_id)
+        require_record(actor, offer, "property")
         if not offer.physical_property_id:
             offer.physical_property = PhysicalProperty.objects.create()
             offer.save(update_fields=["physical_property"])
@@ -301,16 +305,19 @@ def create_draft(
 def update_draft(actor, closing_id, *, revision, data):
     staff(actor)
     row = Closing.objects.select_for_update().get(pk=closing_id)
+    require_record(actor, row, "closing")
     if row.status != "draft":
         raise ClosingConflict("Un cierre confirmado requiere una corrección con historial.")
     if (
         row.author_id != actor.pk
-        and not User.objects.filter(pk=actor.pk, is_superuser=True).exists()
+        and not administrator(actor, legacy=False)
     ):
         raise PermissionDenied("Solo el autor o un administrador puede editar este borrador.")
     if row.revision != revision:
         raise ClosingConflict("El borrador cambió. Actualiza antes de continuar.")
     data = ClosingData.model_validate(data)
+    from datalayer.access import Access
+    Access(actor).require_contacts({"data": data.model_dump()}, row.offer_id)
     validate_links(data)
     append(row, actor, data, "edit", "draft")
     return output(row)
@@ -320,11 +327,12 @@ def update_draft(actor, closing_id, *, revision, data):
 def delete_draft(actor, closing_id, *, revision):
     staff(actor)
     row = Closing.objects.select_for_update().get(pk=closing_id)
+    require_record(actor, row, "closing")
     if row.status != "draft" or row.revisions.filter(confirmed_at__isnull=False).exists():
         raise ClosingConflict("Solo se pueden borrar borradores nunca confirmados.")
     if (
         row.author_id != actor.pk
-        and not User.objects.filter(pk=actor.pk, is_superuser=True).exists()
+        and not administrator(actor, legacy=False)
     ):
         raise PermissionDenied("Solo el autor o un administrador puede borrar este borrador.")
     if row.revision != revision:
@@ -359,6 +367,7 @@ def resolve_search(actor, closing_id, intent_id, *, request_id):
     prospect = Prospect.objects.select_for_update().get(pk=initial.prospect_id)
     intent = SearchIntent.objects.select_for_update().get(pk=intent_id)
     closing = Closing.objects.select_for_update().get(pk=closing_id)
+    require_record(actor, closing, "closing")
     revision = current(closing)
     if closing.status != "confirmed" or closing.origin != "current":
         raise ClosingConflict(
@@ -444,6 +453,7 @@ def source_signature(closing):
 def preview(actor, closing_id):
     staff(actor)
     closing = Closing.objects.get(pk=closing_id)
+    require_record(actor, closing, "closing")
     data = data_of(current(closing))
     matches = [str(value) for value in duplicates(closing, data)]
     signature = {
@@ -472,24 +482,19 @@ def preview(actor, closing_id):
 
 
 def notify_future_visits(offer, closing, actor):
-    from worker.dispatch import enqueue_notification
+    from datalayer.notifications import team_notice
 
     for appointment in offer.appointments.filter(
         status__in=["pending", "confirmed", "review"], end__gt=timezone.now()
     ):
         for advisor_id in {appointment.advisor_id, appointment.prospect.advisor_id} - {None}:
-            notice, created = Notification.objects.get_or_create(
-                event_key=f"closing:{closing.pk}:visit:{appointment.pk}:{advisor_id}",
-                defaults={
-                    "conversation": appointment.conversation,
-                    "advisor_id": advisor_id,
-                    "reason": "appointment",
-                    "summary": "Propiedad cerrada con visita pendiente. El asesor debe revisar; la cita se conserva.",
-                    "payload": {},
-                },
+            team_notice(
+                appointment.conversation, "appointment",
+                f"closing:{closing.pk}:visit:{appointment.pk}:{advisor_id}",
+                "Propiedad cerrada con visita pendiente. El asesor debe revisar; la cita se conserva.",
+                advisor_id=advisor_id,
+                payload={"_appointment_id": str(appointment.pk)},
             )
-            if created:
-                enqueue_notification(notice.pk)
 
 
 @transaction.atomic
@@ -539,6 +544,7 @@ def command(
         capture = Capture.objects.select_for_update().filter(property_id=original.offer_id).first()
         offer = Property.objects.select_for_update().get(pk=original.offer_id)
     closing = Closing.objects.select_for_update().get(pk=closing_id)
+    require_record(actor, closing, "closing")
     if closing.revision != revision:
         raise ClosingConflict("El cierre cambió. Revisa el resumen actualizado.")
     old = current(closing)
@@ -586,13 +592,8 @@ def command(
                 capture.status = "closed"
                 capture.revision += 1
                 capture.save(update_fields=["status", "revision", "updated_at"])
-                CaptureEvent.objects.create(
-                    capture=capture,
-                    actor=actor,
-                    actor_email=actor.email,
-                    action="closed",
-                    summary=f"Cierre {closing.pk}",
-                )
+                from datalayer.capture_events import record_change as record_capture
+                record_capture(capture, actor, "closed", f"Cierre {closing.pk}")
             notify_future_visits(offer, closing, actor)
         append(
             closing,
@@ -614,6 +615,8 @@ def command(
                 raise ValidationError(
                     "La corrección debe conservar completos los datos obligatorios."
                 )
+            from datalayer.access import Access
+            Access(actor).require_contacts({"data": values.model_dump()}, closing.offer_id)
             validate_links(values)
             if date(values.year, values.month, values.day) > timezone.localdate():
                 raise ValidationError("Un cierre realizado no puede tener fecha futura.")
@@ -660,17 +663,15 @@ def command(
             capture.verified_at = None
             capture.revision += 1
             capture.save(update_fields=["status", "verified_at", "revision", "updated_at"])
-            CaptureEvent.objects.create(
-                capture=capture,
-                actor=actor,
-                actor_email=actor.email,
-                action="closing_reopened",
-                summary=reason.strip(),
-            )
+            from datalayer.capture_events import record_change as record_capture
+            record_capture(capture, actor, "closing_reopened", reason.strip())
     else:
         raise ValidationError("Acción de cierre inválida.")
     if offer:
+        from datalayer.capture_events import record_change as record_capture
         from datalayer.property_records import record
-
-        record(offer, actor, action, reason)
+        if capture and action in {"correct", "annul", "reverse"}:
+            record_capture(capture, actor, "closing_" + action, reason)
+        else:
+            record(offer, actor, action, reason)
     return remember(actor, request_id, payload, closing, output(closing, history=True))

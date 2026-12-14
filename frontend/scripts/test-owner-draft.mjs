@@ -123,3 +123,24 @@ test("restore reconciles uploaded photos from the server without overwriting loc
   assert.equal(restored.capture.revision, 3);
   assert.equal(restored.data.title, "Local edits");
 });
+
+test("restore keeps local edits when the worker replaces a pending video", async () => {
+  const pending = {
+    ...draft,
+    data: { ...draft.data, videos: ["https://example.com/previous"] },
+    capture: {
+      ...capture,
+      data: { title: "Saved title", videos: ["https://example.com/previous"] },
+      video: { attempt_id: "new-video", state: "pending" },
+    },
+  };
+  const restored = await restoreOwnerDraft(JSON.stringify(pending), owner, async () => ({
+    ...capture,
+    data: { title: "Saved title", videos: [] },
+    revision: 5,
+    video: { attempt_id: "new-video", state: "ready", url: "/api/capture/videos/new-video" },
+  }));
+  assert.deepEqual(restored.data, { title: "Local edits", videos: [] });
+  assert.equal(restored.capture.revision, 5);
+  assert.equal(restored.capture.video.state, "ready");
+});

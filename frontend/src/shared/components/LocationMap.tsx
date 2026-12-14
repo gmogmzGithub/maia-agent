@@ -1,5 +1,4 @@
 "use client";
-import ErrorNotice from "@/shared/components/ErrorFeedback";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/shared/lib/api";
 import {
@@ -140,9 +139,10 @@ export default function LocationMap({
   return (
     <div className="location-map-wrap">
       {error ? (
-        <ErrorNotice>
-          {onChange ? error : "El mapa no está disponible en este momento."}
-        </ErrorNotice>
+        <p className="notice" role="status">
+          El mapa no está disponible en este momento.
+          {onChange && " Puedes completar la dirección manualmente."}
+        </p>
       ) : (
         <div
           ref={container}

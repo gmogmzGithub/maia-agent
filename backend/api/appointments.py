@@ -10,6 +10,7 @@ from ninja.security import SessionAuthIsStaff
 from pydantic import Field
 
 from api.auth import BrowserAuth, browser_id
+from datalayer.access import scope
 from datalayer.appointments import (
     appointment_output,
     booking_policy,
@@ -100,7 +101,7 @@ def update_property_visits(request, property_id: int, data: RulesInput):
 def appointments(request):
     return [
         appointment_output(a, staff=True)
-        for a in Appointment.objects.select_related("property", "advisor").order_by("-created_at")
+        for a in scope(Appointment.objects.select_related("property", "advisor"), request.user, "appointment").order_by("-created_at")
     ]
 
 
@@ -213,3 +214,29 @@ def confirm_proposal(conversation, data):
         raise HttpError(404, "Propuesta no encontrada.")
     except ProposalConflict as exc:
         raise HttpError(409, str(exc))
+
+
+@crm.get("/attention", response=dict)
+def attention_summary(request):
+    from api.calendar_auth import session_hash
+    from datalayer.crm_attention import attention
+
+    return attention(request.user, session_hash(request))
+
+
+@crm.get("/pending-work", response=list[dict])
+def pending_work(request):
+    from api.calendar_auth import session_hash
+    from datalayer.pending_work import pending_work as projection
+    return projection(request.user, session_hash(request))
+
+
+@crm.get("/properties/{property_id}/participants", response=list[dict])
+def property_participants(request, property_id: int):
+    from datalayer.access import require_record
+    from datalayer.models import Prospect
+    prop = get_object_or_404(Property, pk=property_id)
+    require_record(request.user, prop, "property")
+    rows = Prospect.objects.filter(appointments__property=prop)
+    own = scope(Prospect.objects.all(), request.user, "prospect")
+    return list((rows | own).distinct().values("id", "name", "phone"))

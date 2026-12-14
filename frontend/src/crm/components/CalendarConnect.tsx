@@ -1,4 +1,5 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/lib/api";
@@ -9,7 +10,7 @@ type Connection = {
   email: string;
   pending?: { id: string; email: string } | null;
 };
-export default function CalendarConnect({ advisorId }: { advisorId: number }) {
+export default function CalendarConnect({ advisorId, active = true }: { advisorId: number; active?: boolean }) {
   const [value, setValue] = useState<Connection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,7 @@ export default function CalendarConnect({ advisorId }: { advisorId: number }) {
       setBusy(false);
     }
   }
+  useLiveRefresh(load, active && !busy);
   return (
     <div className="calendar-connection">
       <p>Google Calendar: {value?.connected ? value.email : "Sin conexión"}</p>

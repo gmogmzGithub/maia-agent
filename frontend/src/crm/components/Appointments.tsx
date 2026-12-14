@@ -1,4 +1,6 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import VisitCalendar from "@/crm/components/VisitCalendar";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
 import { useEffect, useRef, useState } from "react";
@@ -287,6 +289,8 @@ function NewVisit({
   prospects: Prospect[];
   onChange: () => Promise<void>;
 }) {
+  const [prospectQuery, setProspectQuery] = useState("");
+  const [propertyQuery, setPropertyQuery] = useState("");
   const [prospect, setProspect] = useState("");
   const [propertyId, setPropertyId] = useState("");
   const [start, setStart] = useState("");
@@ -363,6 +367,7 @@ function NewVisit({
       }}
     >
       <h3>Agendar desde el CRM</h3>
+      <label>Buscar inmueble<input type="search" value={propertyQuery} onChange={e => setPropertyQuery(e.target.value)} /></label><label>Buscar prospecto<input type="search" value={prospectQuery} onChange={e => setProspectQuery(e.target.value)} /></label>
       <div className="form-grid">
         <label>
           Prospecto
@@ -372,7 +377,7 @@ function NewVisit({
             onChange={(e) => setProspect(e.target.value)}
           >
             <option value="">Seleccionar</option>
-            {prospects.map((p) => (
+            {prospects.filter(p => String(p.id) === prospect || `${p.name} ${p.phone}`.toLowerCase().includes(prospectQuery.toLowerCase())).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name || p.phone} · {p.phone}
               </option>
@@ -400,7 +405,7 @@ function NewVisit({
           >
             <option value="">Seleccionar</option>
             {properties
-              .filter((p) => p.published)
+              .filter((p) => p.published && (String(p.id) === propertyId || `${p.title} ${p.reference}`.toLowerCase().includes(propertyQuery.toLowerCase())))
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
@@ -447,7 +452,9 @@ function NewVisit({
   );
 }
 
-export default function Appointments() {
+export default function Appointments({ attentionOnly = false, active = true, administrator = true, ownAdvisorId }: { attentionOnly?: boolean; active?: boolean; administrator?: boolean; ownAdvisorId?: number | null }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => { setSelectedId(new URLSearchParams(window.location.search).get("appointment")); }, []);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [properties, setProperties] = useState<ManagedProperty[]>([]);
   const [prospects, setProspects] = useState<Prospect[]>([]);
@@ -456,7 +463,8 @@ export default function Appointments() {
   const [error, setError] = useState("");
   const [showNew, setShowNew] = useState(false);
   async function load() {
-    setVisits(await api<Visit[]>("/crm/appointments"));
+    try { setVisits(await api<Visit[]>("/crm/appointments")); setError(""); }
+    catch { setError("No pudimos actualizar las citas. Puedes reintentar; las operaciones confirmadas se conservan."); }
   }
   useEffect(() => {
     void Promise.all([
@@ -471,16 +479,16 @@ export default function Appointments() {
         setPolicy(s);
       })
       .catch(() => setError("No pudimos cargar las citas."));
-    const timer = setInterval(
-      () =>
-        void load().catch(() => setError("No pudimos actualizar las citas.")),
-      5000,
-    );
-    return () => clearInterval(timer);
   }, []);
+  useLiveRefresh(async () => {
+    const [nextVisits, nextProperties, nextProspects] = await Promise.all([
+      api<Visit[]>("/crm/appointments"), api<ManagedProperty[]>("/crm/properties"), api<Prospect[]>("/crm/prospects"),
+    ]);
+    setVisits(nextVisits); setProperties(nextProperties); setProspects(nextProspects);
+  }, active);
   return (
     <section className="crm-workspace">
-      <h2>Citas y disponibilidad</h2>
+      <div className="workspace-heading"><div><h2>Agenda del equipo</h2><p>{visits.length} visitas registradas</p></div><button className="button secondary" onClick={() => void load()}>Actualizar</button></div>
       <p>Todos los horarios se muestran en hora de Guadalajara.</p>
       {error && (
         <ErrorNotice>
@@ -497,11 +505,15 @@ export default function Appointments() {
           onChange={load}
         />
       )}
+      <VisitCalendar visits={visits} attentionOnly={attentionOnly} onSelect={visit => setSelectedId(visit.id)} />
       <div className="visit-list">
         {visits.length ? (
-          visits.map((a) => (
-            <article className="editor" key={a.id}>
+          visits.filter(a => a.id === selectedId).map((a) => (
+            <aside className="visit-detail-drawer editor" aria-label="Detalle de cita" key={a.id}>
+              <button className="link-button" onClick={() => setSelectedId(null)}>Cerrar detalle ×</button>
               <h3>{a.property_title}</h3>
+              <p>{prospects.find(p => p.id === a.prospect_id)?.name || "Prospecto"} · {Math.round((Date.parse(a.end)-Date.parse(a.start))/60000)} minutos</p>
+              <p>{properties.find(p => p.id === a.property_id)?.public_address || properties.find(p => p.id === a.property_id)?.neighborhood || "Consulta la dirección en la ficha del inmueble."}</p>
               <p>
                 {visitTime(a.start)} a {visitTime(a.end)} · {a.advisor}
               </p>
@@ -510,9 +522,9 @@ export default function Appointments() {
                 {a.operation_status &&
                   ` · ${visitLabels[a.operation_status] ?? a.operation_status}`}
               </p>
-              <a href={`/crm?conversation=${a.conversation_id}`}>
+              {prospects.some(prospect => prospect.id === a.prospect_id) && <a href={`/crm?conversation=${a.conversation_id}`}>
                 Ver prospecto y conversación
-              </a>
+              </a>}
               {a.operation_error && (
                 <p className="notice">
                   {[
@@ -553,7 +565,7 @@ export default function Appointments() {
                 visit={a}
                 onChange={load}
               />
-            </article>
+            </aside>
           ))
         ) : (
           <p>No hay citas registradas.</p>
@@ -561,7 +573,7 @@ export default function Appointments() {
       </div>
       <details>
         <summary>Configurar horarios y reglas</summary>
-        {policy && (
+        {administrator && policy && (
           <form
             className="editor"
             key={JSON.stringify(policy)}
@@ -623,7 +635,7 @@ export default function Appointments() {
             onChange={(e) => setProperty(e.target.value)}
           >
             <option value="">Seleccionar</option>
-            {properties.map((p) => (
+            {properties.filter(p => administrator || p.advisor_id === ownAdvisorId).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
               </option>

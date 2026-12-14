@@ -1,0 +1,989 @@
+{
+  "scope": "Escenarios modelables de integraciones implementadas con aceptación externa total o parcial pendiente. No mide recepción física, aprobación comercial ni operación real.",
+  "minimum_percent": 99,
+  "critical_percent": 100,
+  "scenarios": [
+    {
+      "id": "OTP-01",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Datos no válidos del recibo no afirman envío",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send"
+      ]
+    },
+    {
+      "id": "OTP-02",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Cuenta y cambio de número requieren contraseña",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_owner_verification_and_phone_change_require_password"
+      ]
+    },
+    {
+      "id": "OTP-03",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "El código no cruza sesión ni cambio de contraseña",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_owner_challenge_cannot_cross_browser_or_password_change"
+      ]
+    },
+    {
+      "id": "OTP-04",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "El código vence y un nuevo envío revoca el anterior",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_expiry_and_resend_revoke_previous_code"
+      ]
+    },
+    {
+      "id": "OTP-05",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Los intentos fallidos sobreviven al reenvío y cambio de sesión",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_failures_survive_errors_resend_and_sessions"
+      ]
+    },
+    {
+      "id": "OTP-06",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Límites horarios y diarios atraviesan sesiones",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_rolling_hour_and_day_limits_cross_session"
+      ]
+    },
+    {
+      "id": "OTP-07",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Peticiones concurrentes al mismo teléfono envían una vez",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_concurrent_requests_to_same_phone_send_once"
+      ]
+    },
+    {
+      "id": "OTP-08",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Cambiar el candidato de ida y vuelta revoca la prueba anterior",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_changing_candidate_away_and_back_revokes_code"
+      ]
+    },
+    {
+      "id": "OTP-09",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "La prueba del contacto no concede seguimiento",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_contact_proof_registers_only_owned_session_without_followup_consent"
+      ]
+    },
+    {
+      "id": "OTP-10",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Sin posesión se permite borrador pero no envío a revisión",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_owner_drafts_allowed_but_submission_requires_phone_proof"
+      ]
+    },
+    {
+      "id": "OTP-11",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "La prueba nativa de WhatsApp no autoriza otro navegador",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_verification.py::test_native_whatsapp_proof_cannot_authorize_website"
+      ]
+    },
+    {
+      "id": "OTP-12",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "La simulación se rechaza en producción",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_simulation.py::test_production_settings_refuse_simulation"
+      ]
+    },
+    {
+      "id": "OTP-13",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "Deshabilitar simulación invalida su evidencia y oculta el código",
+      "critical": true,
+      "tests": [
+        "tests/test_phone_simulation.py::test_simulation_cannot_verify_or_expose_code_after_disabling"
+      ]
+    },
+    {
+      "id": "OWN-01",
+      "family": "Avisos al propietario",
+      "title": "Recibo que supera la columna no rompe el worker",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend"
+      ]
+    },
+    {
+      "id": "OWN-02",
+      "family": "Avisos al propietario",
+      "title": "Un mismo hito prepara WhatsApp una vez y simular no transmite",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_approval_default_whatsapp_deduplicates_and_simulation_never_sends"
+      ]
+    },
+    {
+      "id": "OWN-03",
+      "family": "Avisos al propietario",
+      "title": "El fallo de correo no bloquea otro canal ni la aceptación",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_email_failure_does_not_block_simulated_whatsapp_or_acceptance"
+      ]
+    },
+    {
+      "id": "OWN-04",
+      "family": "Avisos al propietario",
+      "title": "Solo se envía al celular real verificado y vigente",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_real_delivery_requires_current_real_phone"
+      ]
+    },
+    {
+      "id": "OWN-05",
+      "family": "Avisos al propietario",
+      "title": "La plantilla conserva el acuerdo correcto y no se duplica el envío",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_real_transport_uses_owner_template_and_does_not_retry"
+      ]
+    },
+    {
+      "id": "OWN-06",
+      "family": "Avisos al propietario",
+      "title": "El recibo adelantado conserva el estado confirmado",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_receipt_before_response_is_preserved_and_cannot_regress"
+      ]
+    },
+    {
+      "id": "OWN-07",
+      "family": "Avisos al propietario",
+      "title": "Aceptar invalida la invitación aún pendiente",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_acceptance_supersedes_pending_invitation"
+      ]
+    },
+    {
+      "id": "OWN-08",
+      "family": "Avisos al propietario",
+      "title": "Renovar invalida la invitación y el reintento anteriores",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_renewal_invalidates_old_whatsapp_and_retry"
+      ]
+    },
+    {
+      "id": "OWN-09",
+      "family": "Avisos al propietario",
+      "title": "Publicar o republicar informa solo transiciones reales",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_notices.py::test_each_publication_transition_notifies_once_through_both_entries"
+      ]
+    },
+    {
+      "id": "OWN-10",
+      "family": "Avisos al propietario",
+      "title": "Todos los cambios comunican hechos públicos sin notas internas",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_updates.py::test_team_updates_notify_owner_without_leaking_internal_notes"
+      ]
+    },
+    {
+      "id": "OWN-11",
+      "family": "Avisos al propietario",
+      "title": "Nuevos tipos de evento tienen un aviso público seguro",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_updates.py::test_new_event_types_get_safe_default_notice_instead_of_being_silently_lost"
+      ]
+    },
+    {
+      "id": "OWN-12",
+      "family": "Avisos al propietario",
+      "title": "La plantilla de actualización congela contenido y fecha",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_updates.py::test_generic_whatsapp_template_freezes_update_and_timestamp"
+      ]
+    },
+    {
+      "id": "OWN-13",
+      "family": "Avisos al propietario",
+      "title": "Token de intento y destinatario impiden correlación ajena",
+      "critical": true,
+      "tests": [
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient"
+      ]
+    },
+    {
+      "id": "WA-01",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Recibos nulos o de otro tipo no acreditan envío",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string"
+      ]
+    },
+    {
+      "id": "WA-02",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Autenticación Unicode inválida se rechaza sin error 500",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_webhook_non_ascii_authentication_is_rejected_without_server_error"
+      ]
+    },
+    {
+      "id": "WA-03",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Firma, cuenta y número se verifican antes de deduplicar",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_signed_webhook_only_correct_account_and_deduplicated"
+      ]
+    },
+    {
+      "id": "WA-04",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Identidad del remitente no concede sesión de navegador",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_incoming_identity_is_separate_from_browser"
+      ]
+    },
+    {
+      "id": "WA-05",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Prefijo mexicano histórico conserva la identidad",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_mexican_legacy_sender_matches_canonical_prospect"
+      ]
+    },
+    {
+      "id": "WA-06",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "El envío canónico reconoce el recibo de prefijo histórico",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_mexican_reply_uses_canonical_recipient_and_accepts_legacy_receipt"
+      ]
+    },
+    {
+      "id": "WA-07",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Un recibo tardío resuelve incertidumbre sin degradar entrega",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_delivery_status_reconciles_unknown_without_downgrade"
+      ]
+    },
+    {
+      "id": "WA-08",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "La ventana usa la fecha del mensaje y no su procesamiento",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_window_uses_whatsapp_timestamp_not_processing_time"
+      ]
+    },
+    {
+      "id": "WA-09",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Baja y audio no requieren generación del modelo",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_audio_fallback_and_optout_do_not_call_llm"
+      ]
+    },
+    {
+      "id": "WA-10",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "La baja no se revoca por una consulta nueva",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_explicit_optout_closes_cycle_and_new_search_does_not_reopen_it"
+      ]
+    },
+    {
+      "id": "WA-11",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "El botón de cita confirma una vez y solo su conversación",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_whatsapp_button_confirms_once_and_cannot_confirm_another_conversation"
+      ]
+    },
+    {
+      "id": "WA-12",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Los datos de una propiedad se revalidan antes de transmitir",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_pending_whatsapp_is_checked_again_immediately_before_transport"
+      ]
+    },
+    {
+      "id": "WA-13",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Los mensajes malformados no se encolan",
+      "critical": true,
+      "tests": [
+        "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued"
+      ]
+    },
+    {
+      "id": "WA-14",
+      "family": "WhatsApp conversacional y callbacks",
+      "title": "Remitente inválido o fecha futura quedan revisables",
+      "critical": true,
+      "tests": [
+        "tests/test_webhook_edge_contracts.py::test_whatsapp_invalid_sender_or_future_event_is_reviewable"
+      ]
+    },
+    {
+      "id": "FUP-01",
+      "family": "Seguimiento y operación continua",
+      "title": "Calendario normal de 28 días en reloj controlado",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_exact_28_day_calendar"
+      ]
+    },
+    {
+      "id": "FUP-02",
+      "family": "Seguimiento y operación continua",
+      "title": "Planificar varias veces no duplica intentos",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_scheduler_deduplicates_and_records_missed_days"
+      ]
+    },
+    {
+      "id": "FUP-03",
+      "family": "Seguimiento y operación continua",
+      "title": "Un borrador genera una entrega con variables registradas",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_one_draft_one_delivery_and_grounded_parameters"
+      ]
+    },
+    {
+      "id": "FUP-04",
+      "family": "Seguimiento y operación continua",
+      "title": "Cambios durante generación impiden envío obsoleto",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_change_during_generation_discards_draft"
+      ]
+    },
+    {
+      "id": "FUP-05",
+      "family": "Seguimiento y operación continua",
+      "title": "Salida inválida del modelo requiere revisión sin regeneración",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_invalid_generation_is_reviewed_not_redrafted"
+      ]
+    },
+    {
+      "id": "FUP-06",
+      "family": "Seguimiento y operación continua",
+      "title": "Resultado incierto no repite ni regenera el seguimiento",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_unknown_send_never_repeats_or_regenerates"
+      ]
+    },
+    {
+      "id": "FUP-07",
+      "family": "Seguimiento y operación continua",
+      "title": "Fuera de la hora vigente no hay envío tardío",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_one_hour_window_no_late_delivery"
+      ]
+    },
+    {
+      "id": "FUP-08",
+      "family": "Seguimiento y operación continua",
+      "title": "Mensaje entrante pendiente bloquea el seguimiento",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_pending_incoming_cancels_followup_before_processing"
+      ]
+    },
+    {
+      "id": "FUP-09",
+      "family": "Seguimiento y operación continua",
+      "title": "Cambiar plantilla invalida el reintento",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_template_change_before_retry_blocks_send"
+      ]
+    },
+    {
+      "id": "FUP-10",
+      "family": "Seguimiento y operación continua",
+      "title": "Credencial vencida suspende el ciclo y nuevas generaciones",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_expired_meta_token_suspends_cycle_and_prevents_further_model_calls"
+      ]
+    },
+    {
+      "id": "FUP-11",
+      "family": "Seguimiento y operación continua",
+      "title": "Un ciclo terminado no reinicia automáticamente",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_completed_cycle_never_restarts_automatically"
+      ]
+    },
+    {
+      "id": "FUP-12",
+      "family": "Seguimiento y operación continua",
+      "title": "Una respuesta recupera solo su contexto autorizado",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_authenticated_reply_resumes_only_its_followup_context"
+      ]
+    },
+    {
+      "id": "FUP-13",
+      "family": "Seguimiento y operación continua",
+      "title": "Fin del piloto restaura la baja y no se reinicia",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_pilot_completion_restores_optout_and_does_not_restart"
+      ]
+    },
+    {
+      "id": "FUP-14",
+      "family": "Seguimiento y operación continua",
+      "title": "La repetición excluye resultados inciertos",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_retry_pilot_never_repeats_uncertain_delivery"
+      ]
+    },
+    {
+      "id": "MAIL-01",
+      "family": "Correo y callbacks de Resend",
+      "title": "Recibo vacío de contenido no acredita envío",
+      "critical": true,
+      "tests": [
+        "tests/test_external_mail.py::test_whitespace_email_receipt_is_uncertain_not_successful"
+      ]
+    },
+    {
+      "id": "MAIL-02",
+      "family": "Correo y callbacks de Resend",
+      "title": "Contrato privado y clave idempotente por intento",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_resend_sends_private_pdf_html_and_one_idempotent_request"
+      ]
+    },
+    {
+      "id": "MAIL-03",
+      "family": "Correo y callbacks de Resend",
+      "title": "Rechazo conocido difiere de respuesta ambigua",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty"
+      ]
+    },
+    {
+      "id": "MAIL-04",
+      "family": "Correo y callbacks de Resend",
+      "title": "No tener credencial bloquea sin cambiar de proveedor",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_resend_missing_credentials_blocks_instead_of_falling_back"
+      ]
+    },
+    {
+      "id": "MAIL-05",
+      "family": "Correo y callbacks de Resend",
+      "title": "Callback previo al recibo recupera y deduplica",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_signed_callback_before_receipt_recovers_delivery_and_deduplicates"
+      ]
+    },
+    {
+      "id": "MAIL-06",
+      "family": "Correo y callbacks de Resend",
+      "title": "Firmas caducadas o futuras se rechazan",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_webhook_rejects_stale_or_future_signatures"
+      ]
+    },
+    {
+      "id": "MAIL-07",
+      "family": "Correo y callbacks de Resend",
+      "title": "Alterar bytes invalida la firma",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_webhook_rejects_tampered_body"
+      ]
+    },
+    {
+      "id": "MAIL-08",
+      "family": "Correo y callbacks de Resend",
+      "title": "Eventos desordenados no revierten entrega ni rebote",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_mail.py::test_callbacks_do_not_regress_delivery_or_reenable_bounced_mail"
+      ]
+    },
+    {
+      "id": "MAIL-09",
+      "family": "Correo y callbacks de Resend",
+      "title": "El transporte conserva el cliente HTTP suministrado",
+      "critical": true,
+      "tests": [
+        "tests/test_turn_and_transport_lifecycle.py::test_resend_keeps_supplied_client_reusable"
+      ]
+    },
+    {
+      "id": "TEAM-01",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Un evento diferencia propietario y equipo sin duplicados",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_one_domain_event_selects_distinct_audiences_and_manual_publication_notifies_once"
+      ]
+    },
+    {
+      "id": "TEAM-02",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "El rollback comercial revierte todas las notificaciones",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_audience_fanout_rolls_back_with_its_domain_transaction"
+      ]
+    },
+    {
+      "id": "TEAM-03",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Un éxito posterior no oculta fallos independientes",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure"
+      ]
+    },
+    {
+      "id": "TEAM-04",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "El mantenimiento recupera interrupciones sin repetir envíos",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_interrupted_sends_are_recovered_and_never_replayed"
+      ]
+    },
+    {
+      "id": "TEAM-05",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Recuperación conserva envíos recientes y recibos confirmados",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_recent_sends_and_confirmed_receipts_survive_recovery"
+      ]
+    },
+    {
+      "id": "TEAM-06",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Un aviso sin enviar usa al asesor vigente",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_unsent_capture_alert_follows_current_advisor"
+      ]
+    },
+    {
+      "id": "TEAM-07",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Avisos de citas no conceden lectura de otra conversación",
+      "critical": true,
+      "tests": [
+        "tests/test_notification_architecture.py::test_visit_advisor_can_resolve_own_notice_without_conversation_access"
+      ]
+    },
+    {
+      "id": "TEAM-08",
+      "family": "Audiencias y recuperación de entregas",
+      "title": "Telegram rechaza grupos antes de transmitir datos privados",
+      "critical": true,
+      "tests": [
+        "tests/test_prospects.py::test_group_is_rejected_before_transmitting_customer_data"
+      ]
+    },
+    {
+      "id": "CAL-01",
+      "family": "Google Calendar",
+      "title": "Crear dos veces no duplica la cita ni bloquea SQL durante HTTP",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_create_idempotency_responsibilities_and_no_network_transaction"
+      ]
+    },
+    {
+      "id": "CAL-02",
+      "family": "Google Calendar",
+      "title": "Respuesta perdida consulta el mismo evento sin otro alta",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_lost_create_response_queries_same_event_without_second_insert"
+      ]
+    },
+    {
+      "id": "CAL-03",
+      "family": "Google Calendar",
+      "title": "Incertidumbre conserva reserva y escala tras verificaciones",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_unknown_outcome_retains_hold_and_requires_human_after_five_checks"
+      ]
+    },
+    {
+      "id": "CAL-04",
+      "family": "Google Calendar",
+      "title": "Reservas concurrentes no ocupan el mismo recurso",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_concurrent_reservations_only_one_holds_resources"
+      ]
+    },
+    {
+      "id": "CAL-05",
+      "family": "Google Calendar",
+      "title": "Cambiar horario conserva el original hasta confirmar Google",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_move_preserves_original_until_google_confirms_and_cancel_updates_stage"
+      ]
+    },
+    {
+      "id": "CAL-06",
+      "family": "Google Calendar",
+      "title": "Edición externa no se sobrescribe",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_external_edit_is_not_overwritten_and_can_be_accepted"
+      ]
+    },
+    {
+      "id": "CAL-07",
+      "family": "Google Calendar",
+      "title": "Cancelar tras respuesta perdida no vuelve a eliminar",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_lost_cancel_response_recovers_gone_event_without_second_delete"
+      ]
+    },
+    {
+      "id": "CAL-08",
+      "family": "Google Calendar",
+      "title": "Tokens inválidos desconectan sin exposición de credenciales",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_refresh_token_is_encrypted_and_invalid_grant_disconnects"
+      ]
+    },
+    {
+      "id": "CAL-09",
+      "family": "Google Calendar",
+      "title": "OAuth no admite reutilizar el callback",
+      "critical": true,
+      "tests": [
+        "tests/test_appointments.py::test_oauth_callback_cannot_be_replayed_after_account_is_prepared"
+      ]
+    },
+    {
+      "id": "EB-01",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Importación privada requiere revisión y deduplica por cuenta",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_private_import_requires_review_and_deduplicates_per_account"
+      ]
+    },
+    {
+      "id": "EB-02",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Precio oculto no se deduce de filtros ni ordenamiento",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_hidden_prices_are_not_search_or_sort_side_channels"
+      ]
+    },
+    {
+      "id": "EB-03",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Caducidad exacta por oferta conserva ocultación manual",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_expiry_is_per_offer_at_exactly_24_hours_and_manual_block_survives"
+      ]
+    },
+    {
+      "id": "EB-04",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Datos no representables no producen precios falsos",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices"
+      ]
+    },
+    {
+      "id": "EB-05",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Falla de una cuenta no bloquea ni renueva otra",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_failed_account_does_not_prevent_another_or_refresh_offer"
+      ]
+    },
+    {
+      "id": "EB-06",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Worker con configuración anterior no escribe después del cambio",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_old_worker_cannot_write_after_connection_change"
+      ]
+    },
+    {
+      "id": "EB-07",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Página con error no borra ni renueva vigencia",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_404_does_not_delete_or_renew_freshness"
+      ]
+    },
+    {
+      "id": "EB-08",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Lease vencido rechaza worker tardío sin duplicar revisión",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_expired_lease_recovery_rejects_late_worker_and_replays_no_revision"
+      ]
+    },
+    {
+      "id": "EB-09",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "HTTP de sincronización sale de las transacciones",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_sync_transport_runs_one_request_outside_transactions_per_batch"
+      ]
+    },
+    {
+      "id": "EB-10",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Cambios concurrentes de fuente revalidan todas las fuentes",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_concurrent_primary_changes_revalidate_all_locked_sources"
+      ]
+    },
+    {
+      "id": "FILE-01",
+      "family": "Archivos y video",
+      "title": "El video anterior se conserva hasta validar reemplazo",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_video_upload_replaces_only_after_processing_and_obeys_publication"
+      ]
+    },
+    {
+      "id": "FILE-02",
+      "family": "Archivos y video",
+      "title": "La cancelación durante proceso conserva anterior y retira objetos",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_cancel_during_transcode_keeps_previous_video_and_retires_objects"
+      ]
+    },
+    {
+      "id": "FILE-03",
+      "family": "Archivos y video",
+      "title": "Error transitorio de almacenamiento conserva intento recuperable",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_transient_storage_error_leaves_the_attempt_pending_for_retry"
+      ]
+    },
+    {
+      "id": "FILE-04",
+      "family": "Archivos y video",
+      "title": "El video privado solo entrega el rango solicitado",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_private_s3_endpoint_streams_a_requested_range"
+      ]
+    },
+    {
+      "id": "FILE-05",
+      "family": "Archivos y video",
+      "title": "El transcodificador real procesa los formatos y orientación",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_transcode_common_formats_and_preserve_portrait"
+      ]
+    },
+    {
+      "id": "FILE-06",
+      "family": "Archivos y video",
+      "title": "El límite de duración se comprueba con FFmpeg real",
+      "critical": true,
+      "tests": [
+        "tests/test_capture_video.py::test_video_duration_limit"
+      ]
+    },
+    {
+      "id": "GEO-01",
+      "family": "Google Maps y Places",
+      "title": "Sesión de búsqueda y selección oculta credenciales",
+      "critical": true,
+      "tests": [
+        "tests/test_google_locations.py::test_search_selection_session_fields_and_private_credentials"
+      ]
+    },
+    {
+      "id": "GEO-02",
+      "family": "Google Maps y Places",
+      "title": "Otro propietario no reutiliza la ubicación privada",
+      "critical": true,
+      "tests": [
+        "tests/test_google_locations.py::test_second_owner_and_unverified_account_cannot_reuse_private_location"
+      ]
+    },
+    {
+      "id": "GEO-03",
+      "family": "Google Maps y Places",
+      "title": "No se copian coordenadas privadas de Google a datos públicos",
+      "critical": true,
+      "tests": [
+        "tests/test_google_locations.py::test_google_coordinates_and_reference_not_copied_to_contract_or_public_snapshot"
+      ]
+    },
+    {
+      "id": "GEO-04",
+      "family": "Google Maps y Places",
+      "title": "Cuota y falta de configuración permiten alternativa manual",
+      "critical": false,
+      "tests": [
+        "tests/test_google_locations.py::test_quota_stops_before_request_and_missing_config_is_manual_fallback"
+      ]
+    },
+    {
+      "id": "GEO-05",
+      "family": "Google Maps y Places",
+      "title": "Localidad no sustituye un municipio ausente",
+      "critical": false,
+      "tests": [
+        "tests/test_google_locations.py::test_missing_components_do_not_turn_locality_into_municipality"
+      ]
+    },
+    {
+      "id": "OWN-14",
+      "family": "Avisos al propietario",
+      "title": "Callbacks firmados atravesando API y worker conservan hechos ante respuesta tardía",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result"
+      ]
+    },
+    {
+      "id": "OWN-15",
+      "family": "Avisos al propietario",
+      "title": "Caída después de transmitir no reenvía y el callback tardío resuelve incertidumbre",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_crashed_send_recovers_without_replay_and_late_signed_receipt_resolves_it"
+      ]
+    },
+    {
+      "id": "OWN-16",
+      "family": "Avisos al propietario",
+      "title": "Dos workers concurrentes transmiten un solo aviso",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_two_workers_cannot_transmit_the_same_owner_notice"
+      ]
+    },
+    {
+      "id": "OTP-14",
+      "family": "Códigos de posesión por WhatsApp",
+      "title": "API completa confirma código recibido incluso tras perder respuesta, sin conceder otra sesión",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_otp_real_http_contract_confirms_only_the_original_session"
+      ]
+    },
+    {
+      "id": "FUP-15",
+      "family": "Seguimiento y operación continua",
+      "title": "Catálogo malformado no invalida plantillas aprobadas",
+      "critical": true,
+      "tests": [
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates",
+        "tests/test_external_whatsapp.py::test_malformed_owner_template_buttons_cannot_replace_the_approved_catalog"
+      ]
+    },
+    {
+      "id": "FILE-07",
+      "family": "Archivos y video",
+      "title": "Fallos del SDK S3 no filtran diagnósticos privados a respuesta ni logs",
+      "critical": true,
+      "tests": [
+        "tests/test_external_storage.py::test_s3_error_never_exposes_provider_diagnostics_in_response_or_logs"
+      ]
+    },
+    {
+      "id": "FILE-08",
+      "family": "Archivos y video",
+      "title": "SDK S3 y API conservan rangos y acceso privado",
+      "critical": true,
+      "tests": [
+        "tests/test_external_storage.py::test_s3_sdk_stream_preserves_private_access_and_range_headers"
+      ]
+    },
+    {
+      "id": "FILE-09",
+      "family": "Archivos y video",
+      "title": "Rango no válido devuelve 416 sin declarar desaparecido el video",
+      "critical": true,
+      "tests": [
+        "tests/test_external_storage.py::test_s3_invalid_range_returns_416_without_claiming_the_video_is_missing"
+      ]
+    }
+  ]
+}

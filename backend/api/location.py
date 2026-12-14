@@ -1,5 +1,4 @@
 """HTTP boundary for address search. Responses containing results must not be cached."""
-
 import uuid
 
 from django.conf import settings
@@ -7,6 +6,7 @@ from django.http import JsonResponse
 
 from api.capture import body, endpoint, require_owner, throttle
 from datalayer import google_locations as locations
+from datalayer.access import administrator, advisor_id, can_read_capture
 from datalayer.models import Capture
 
 
@@ -58,7 +58,10 @@ def search(request):
     if value.get("capture_id"):
         if not request.user.is_staff:
             return response({"detail": "Se requiere acceso del equipo."}, 403)
-        owner = Capture.objects.get(pk=uuid.UUID(value["capture_id"])).owner
+        capture = Capture.objects.get(pk=uuid.UUID(value["capture_id"]))
+        if not can_read_capture(request.user, capture):
+            return response({"detail": "No tienes acceso a esta ubicación."}, 403)
+        owner = capture.owner
     action = value.get("action")
     try:
         if action == "suggest":
@@ -119,4 +122,8 @@ def point(request, point_id):
     row = GoogleLocation.objects.get(
         pk=point_id, **({} if request.user.is_staff else {"owner": request.user})
     )
+    if request.user.is_staff and not administrator(request.user) and row.owner_id != request.user.pk:
+        allowed = Capture.objects.filter(advisor_id=advisor_id(request.user), owner_id=row.owner_id)
+        if not any(str(c.data.get("location_ref", "")) == str(row.pk) for c in allowed):
+            return response({"detail": "No tienes acceso a esta ubicación."}, 403)
     return response({"location": locations.point_output(row)})

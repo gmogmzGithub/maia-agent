@@ -104,13 +104,21 @@ def managed_property(prop):
 
 @transaction.atomic
 def save_property(data: PropertyInput, prop=None, *, actor=None):
+    from datalayer.access import Access
     from datalayer.property_records import record
+    access = Access(actor) if actor is not None else None
+    if access:
+        access.require_assignment(data.advisor_id)
+        if prop is None:
+            access.require_property_creation(data.advisor_id)
 
     if prop:
         from datalayer.models import Capture
 
         capture = Capture.objects.select_for_update().filter(property_id=prop.pk).first()
         prop = Property.objects.select_for_update().get(pk=prop.pk)
+        if access:
+            access.require_record(prop, "property")
         if prop.origin != "local":
             raise ValidationError(
                 "Revisa esta oferta desde EasyBroker; sus hechos pertenecen al origen."
@@ -154,6 +162,9 @@ def set_publication(property_id, published, *, actor=None):
     if published and capture:
         ensure_publishable(capture)
     prop = Property.objects.select_for_update().get(pk=property_id)
+    if actor is not None:
+        from datalayer.access import require_record
+        require_record(actor, prop, "property")
     if prop.origin == "easybroker":
         from datalayer.easybroker.publication import set_imported_publication
 
@@ -174,11 +185,17 @@ def set_publication(property_id, published, *, actor=None):
     if capture and (published or capture.status == "published"):
         capture.status = "published" if published else "accepted"
         capture.save(update_fields=["status", "updated_at"])
+    if capture and capture.publication_authorization:
+        capture.publication_authorization = {**capture.publication_authorization, "state": "published" if published else "cancelled", "reason": ""}
+        capture.save(update_fields=["publication_authorization"])
+    if capture and was_published != published:
+        from datalayer.capture_events import record_change as record_capture
+        record_capture(capture, actor, "publication_published" if published else "publication_unpublished")
     return prop
 
 
 def ensure_publishable(capture):
-    from datalayer.captures import active_agreement
+    from datalayer.capture_approval import active_agreement
 
     if (
         capture.status not in {"accepted", "published"}

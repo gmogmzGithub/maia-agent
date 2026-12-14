@@ -81,6 +81,7 @@ def receive_message(conversation_id, owner_browser_id, text, client_message_id, 
 def conversation_output(conversation):
     from datalayer.appointments import appointment_output, proposal_output
     from datalayer.models import AppointmentOperation, AppointmentProposal
+    from datalayer.phone_verification import contact_verified
     from datalayer.replies import reply_projection
 
     proposal = AppointmentProposal.objects.filter(conversation=conversation).first()
@@ -93,7 +94,8 @@ def conversation_output(conversation):
         "processing": conversation.revision > conversation.answered_revision
         and not is_paused(conversation),
         "pending_contact": conversation.contact_candidate or None,
-        "contact_registered": bool(conversation.declared_phone),
+        "contact_registered": contact_verified(conversation),
+        "contact_verification_simulated": conversation.phone_verification_simulated,
         "automation_paused": is_paused(conversation),
         "human_requested": conversation.human_requested,
         "has_interest": conversation.interest_expressed,

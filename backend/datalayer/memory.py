@@ -1,6 +1,7 @@
 """Authorized memory reads. No model formatting, execution records or business writes."""
 
 from datalayer.models import Conversation
+from datalayer.phone_verification import contact_verified
 
 
 def visible_messages(conversation):
@@ -74,7 +75,7 @@ def read_memory(conversation):
         "interest_action": message_projection(latest)["properties"][0] if latest and latest.kind == "property_interest" and message_projection(latest)["properties"] else None,
         "name_requested": conversation.name_requested,
         "criteria": conversation.criteria,
-        "contact_registered": bool(conversation.declared_phone),
+        "contact_registered": contact_verified(conversation),
         "interest_expressed": conversation.interest_expressed,
         "contact_name": conversation.contact_name
         or (

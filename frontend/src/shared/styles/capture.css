@@ -338,6 +338,18 @@
   max-width: 460px;
   margin: 20px auto;
 }
+.capture-fields .owner-account {
+  max-width: none;
+  margin: 20px 0;
+}
+.owner-phone-review-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.owner-phone-review-title img {
+  flex-shrink: 0;
+}
 .owner-account p {
   font-size: 14px;
   line-height: 1.7;
@@ -631,3 +643,40 @@ a.capture-media-placeholder {
   grid-column: 1 / -1;
   min-width: 0;
 }
+
+.capture-video {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.capture-video-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.capture-video-player {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 65vh;
+  background: #111;
+}
+/* A pending agreement takes priority over an already verified phone. */
+.owner-pending-actions {display:flex;align-items:flex-start;gap:22px;padding:28px 30px;border:1px solid #e2c888;border-radius:18px;background:#fff7e4;margin:28px 0 22px;box-shadow:0 4px 18px #58480c05;}
+.owner-pending-icon {flex-shrink:0;width:38px;height:38px;display:grid;place-items:center;background:#f1dba0;color:#73511a;border-radius:50%;font-weight:700;font-size:22px;}
+.owner-pending-actions .eyebrow{font-size:10px;color:#87682c;letter-spacing:1.7px;margin:0 0 8px;}.owner-pending-actions h2{font-family:var(--serif);font-size:30px;font-weight:500;margin:0 0 10px;line-height:1.2;}.owner-pending-actions p{font-size:14px;line-height:1.7;margin:0 0 18px;max-width:710px;color:#6f654c;}
+.owner-pending-links{display:flex;flex-wrap:wrap;gap:10px;}.owner-pending-links .button{font-size:12px;}
+.owner-account.owner-phone-compact{max-width:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 22px;margin:16px 0 24px;border-radius:12px;background:#f6f8f3;}.owner-phone-compact h2{font-family:inherit;font-size:14px;margin:0;}.owner-phone-compact p{margin:0;flex:1;font-size:12px;}.owner-phone-compact .link-button{font-size:12px;}
+.capture-list-item.owner-property-card{gap:10px;padding:22px;}.owner-property-card.needs-action{border-color:#dec58a;background:#fffbf0;box-shadow:inset 4px 0 #bf8c35;}.owner-action-label{font-size:12px;font-weight:700;color:#89601d;background:#faeac4;border-radius:6px;padding:6px 10px;width:fit-content;}.owner-card-cta{font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#1c4535;}.owner-notice-status{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px!important;color:#6a7569;line-height:1.6;}
+@media(max-width:640px){.owner-pending-actions{padding:20px 18px;gap:12px;}.owner-pending-icon{width:28px;height:28px;font-size:18px;}.owner-pending-actions h2{font-size:25px;}.owner-pending-actions p{font-size:13px;}.owner-pending-links .button{width:100%;white-space:normal;text-align:left;}.owner-phone-compact p{flex-basis:100%;}.owner-notice-status{flex-direction:column;gap:2px;}}
+
+.owner-property-group { margin-top:20px; }
+.owner-property-group .owner-property-card { width:100%; }
+.owner-updates { margin:12px 0 24px; padding:18px 22px; border-left:3px solid #78905b; background:#f3f6ef; border-radius:8px; }
+.owner-update-latest { margin:0 0 8px; font-size:.95rem; }
+.owner-updates time { display:block; font-size:.8rem; color:#627368; }
+.owner-updates summary { cursor:pointer; margin-top:12px; font-weight:600; }
+.owner-updates ol { padding-left:20px; }
+.owner-updates li { padding:12px 0; border-bottom:1px solid #d7dfd8; }
+.owner-updates li p { margin:8px 0; }

@@ -162,9 +162,10 @@ def deliver(delivery_id, client=None):
             status, error = "failed", provider_error(response)
         elif response.is_success:
             data = response.json()
-            provider_id = str(data["messages"][0]["id"])
-            if not provider_id or len(provider_id) > 256:
+            candidate_id = data["messages"][0]["id"]
+            if not isinstance(candidate_id, str) or not candidate_id.strip() or len(candidate_id) > 256:
                 raise ValueError("invalid_provider_id")
+            provider_id = candidate_id
             status, error = "sent", ""
     except Exception:
         # The request may have been accepted. Never generate or send it again blindly.
@@ -227,10 +228,37 @@ def sync_templates(client=None):
         if not response.is_success:
             raise WhatsAppError("template_sync_failed")
         data = response.json()
-        rows.extend(data.get("data", []))
-        cursor = data.get("paging", {}).get("cursors", {}).get("after")
-        if not data.get("paging", {}).get("next") or not cursor:
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise WhatsAppError("invalid_template_catalog")
+        for row in data["data"]:
+            if not isinstance(row, dict):
+                raise WhatsAppError("invalid_template_catalog")
+            for field, maximum in (("name", 512), ("language", 20), ("status", 30)):
+                value = row.get(field)
+                if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+                    raise WhatsAppError("invalid_template_catalog")
+            components = row.get("components")
+            if not isinstance(components, list) or any(
+                not isinstance(part, dict)
+                or not isinstance(part.get("type"), str)
+                or not isinstance(part.get("text", ""), str)
+                for part in components
+            ):
+                raise WhatsAppError("invalid_template_catalog")
+            for part in components:
+                buttons = part.get("buttons", [])
+                if not isinstance(buttons, list) or any(not isinstance(button, dict) for button in buttons):
+                    raise WhatsAppError("invalid_template_catalog")
+        rows.extend(data["data"])
+        paging = data.get("paging", {})
+        if not isinstance(paging, dict):
+            raise WhatsAppError("invalid_template_catalog")
+        if not paging.get("next"):
             break
+        cursors = paging.get("cursors", {})
+        cursor = cursors.get("after") if isinstance(cursors, dict) else None
+        if not isinstance(cursor, str) or not cursor:
+            raise WhatsAppError("invalid_template_catalog")
         # Never follow a provider-supplied absolute URL containing credentials.
         from urllib.parse import quote
 
@@ -246,7 +274,12 @@ def sync_templates(client=None):
         for row in rows:
             components = row.get("components", [])
             body = next((c.get("text", "") for c in components if c.get("type") == "BODY"), "")
-            unsupported = any(c.get("type") != "BODY" for c in components)
+            owner_names = {settings.WHATSAPP_OWNER_APPROVAL_TEMPLATE, settings.WHATSAPP_OWNER_PUBLISHED_TEMPLATE, settings.WHATSAPP_OWNER_UPDATE_TEMPLATE} - {""}
+            if row["name"] in owner_names:
+                from worker.owner_whatsapp import supports
+                unsupported = not supports(row["name"], components)
+            else:
+                unsupported = any(c.get("type") != "BODY" for c in components)
             WhatsAppTemplate.objects.update_or_create(
                 name=row["name"],
                 language=row["language"],

@@ -41,7 +41,9 @@ Las mutaciones usan transacciones, bloqueo de la captación y control de revisi�
 
 El identificador del archivo no concede acceso por sí mismo. Los archivos no se sirven directamente desde una carpeta pública de Next.js. La respuesta incluye `private, no-store`, `nosniff` y una política restrictiva de contenido.
 
-Los planos son opcionales: imágenes con la misma normalización o PDF sin contraseña, hasta 20 MiB y 50 páginas. Los PDF se descargan y no se incrustan como contenido activo. Comprobar estructura y páginas no equivale a analizar malware ni eliminar todos los metadatos de un PDF. Videos y recorridos 360 se guardan como enlaces, no como archivos alojados.
+Los planos son opcionales: imágenes con la misma normalización o PDF sin contraseña, hasta 20 MiB y 50 páginas. Los PDF se descargan y no se incrustan como contenido activo. Comprobar estructura y páginas no equivale a analizar malware ni eliminar todos los metadatos de un PDF. Los recorridos 360 se guardan como enlaces.
+
+La captación admite un video opcional como enlace HTTPS o archivo. El archivo original llega a S3 privado y el worker lo convierte antes de reemplazar el video vigente. Propietarios y CRM usan el mismo acceso autorizado que la ficha pública, donde la reproducción exige publicación y exclusividad vigente. [Decisión y configuración](../../adr/0004-video-de-captacion-en-s3.md).
 
 El CRM muestra miniaturas y permite abrir imágenes completas, recorrerlas con botones o flechas, cerrar con Escape y abrir el archivo en otra pestaña. La autorización sigue siendo la del backend.
 

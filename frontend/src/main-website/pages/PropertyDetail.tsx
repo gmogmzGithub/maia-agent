@@ -1,12 +1,13 @@
 "use client";
-import ErrorNotice from "@/shared/components/ErrorFeedback";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import LiveStatus from "@/shared/components/LiveStatus";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import Header from "@/shared/components/Header";
 import { PropertyPhoto } from "@/shared/components/PropertyCard";
-import { api, labels, money, type Property } from "@/shared/lib/api";
+import { api, ApiError, labels, money, type Property } from "@/shared/lib/api";
 
 export default function Detail({
   params,
@@ -16,26 +17,23 @@ export default function Detail({
   const { id } = use(params);
   const [property, setProperty] = useState<Property | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
-    void api<Property>(`/properties/${id}`)
-      .then(setProperty)
-      .catch(() =>
-        setError(
-          "Esta propiedad ya no está disponible o no pudimos consultarla.",
-        ),
-      );
-  }, [id]);
+  const liveState = useLiveRefresh(async () => {
+    try { setProperty(await api<Property>(`/properties/${id}`)); setError(""); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setProperty(null); setError("Esta propiedad ya no está disponible.");
+      } else throw error;
+    }
+  });
   return (
     <>
       <Header />
-      <main className="detail-main">
+      <main className="detail-main"><LiveStatus state={liveState} />
         <Link className="text-link" href="/#inventario">
           ← Volver a propiedades
         </Link>
         {error ? (
-          <ErrorNotice retry={() => window.location.reload()}>
-            {error}
-          </ErrorNotice>
+          <p className="notice" role="status">{error}</p>
         ) : !property ? (
           <p>Cargando propiedad…</p>
         ) : (

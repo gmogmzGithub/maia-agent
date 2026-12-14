@@ -1,17 +1,19 @@
 """Owner and staff transports. Public access never authorizes by phone or UUID alone."""
-
 import hashlib
 import json
+import logging
 import uuid
 from datetime import timedelta
 from functools import wraps
 from io import BytesIO
 
+from botocore.exceptions import BotoCoreError, ClientError
+from django.conf import settings
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, JsonResponse
@@ -22,11 +24,15 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import csrf_protect
 from pydantic import ValidationError as SchemaError
 
-from datalayer import capture_assets, captures
+from api import capture_files
+from datalayer import capture_assets, capture_video, captures
+from datalayer.access import can_read_capture, scope
 from datalayer.capture_catalog import catalog
 from datalayer.capture_errors import CaptureError
 from datalayer.models import AccountThrottle, Capture, CaptureAsset, User
 from datalayer.prospects import normalize_phone
+
+logger = logging.getLogger(__name__)
 
 
 def endpoint(fn):
@@ -48,6 +54,8 @@ def endpoint(fn):
                     issue["field"] = ".".join(str(part) for part in error["loc"])
                 errors.append(issue)
             return JsonResponse({"detail": errors[0]["message"], "errors": errors}, status=422)
+        except PermissionDenied:
+            return JsonResponse({"detail": "No tienes acceso a este expediente."}, status=403)
         except (ObjectDoesNotExist, Http404):
             return JsonResponse({"detail": "No encontramos esa solicitud o archivo."}, status=404)
         except ValidationError as exc:
@@ -79,6 +87,10 @@ def endpoint(fn):
             return JsonResponse(
                 {"detail": "La información cambió. Actualiza para continuar."}, status=409
             )
+        except (BotoCoreError, ClientError) as exc:
+            # Provider diagnostics can contain signed URLs, credentials or private keys.
+            logger.error("Capture video storage unavailable error=%s", type(exc).__name__)
+            return JsonResponse({"detail": "No pudimos acceder al video. Intenta de nuevo."}, status=503)
 
     return wrapped
 
@@ -107,7 +119,10 @@ def require_staff(request):
 
 
 def account_output(user):
-    return {"email": user.email, "phone": user.phone, "verified": bool(user.email_verified_at)}
+    from datalayer.phone_verification import owner_verified
+
+    return {"email": user.email, "phone": user.phone, "verified": bool(user.email_verified_at),
+            "phone_verified": owner_verified(user), "phone_verification_simulated": user.phone_verification_simulated}
 
 
 @transaction.atomic
@@ -241,7 +256,7 @@ def account(request):
 def options(request):
     if request.method != "GET":
         return JsonResponse({}, status=405)
-    return JsonResponse(catalog())
+    return JsonResponse({**catalog(), "video_upload_enabled": bool(settings.CAPTURE_VIDEO_BUCKET)})
 
 
 @endpoint
@@ -250,7 +265,7 @@ def contract_document(request, capture_id):
         return JsonResponse({}, status=405)
     capture = Capture.objects.get(pk=capture_id)
     if not request.user.is_authenticated or (
-        not request.user.is_staff
+        not can_read_capture(request.user, capture)
         and (request.user.pk != capture.owner_id or not request.user.email_verified_at)
     ):
         raise Http404
@@ -333,6 +348,12 @@ def detail(request, capture_id):
         capture = capture_assets.reorder(
             request.user, capture_id, payload["ids"], payload.get("revision")
         )
+    elif action == "video_link":
+        capture = capture_video.set_link(
+            request.user, capture_id, payload.get("revision"), payload.get("links")
+        )
+    elif action == "video_cancel":
+        capture = capture_video.cancel(request.user, capture_id)
     else:
         raise ValueError("Acción inválida")
     return JsonResponse(captures.output(capture))
@@ -345,6 +366,12 @@ def upload(request, capture_id):
         return denied
     if request.method != "POST":
         return JsonResponse({}, status=405)
+    if request.POST.get("kind") == "video":
+        capture = capture_video.upload(
+            request.user, capture_id, int(request.POST["revision"]),
+            uuid.UUID(request.POST["request_id"]), request.FILES["file"],
+        )
+        return JsonResponse(captures.output(capture))
     capture = capture_assets.upload(
         request.user,
         capture_id,
@@ -356,29 +383,19 @@ def upload(request, capture_id):
 
 
 @endpoint
+def video(request, video_id):
+    if request.method != "GET":
+        return JsonResponse({}, status=405)
+    return capture_files.play_video(request.user, video_id, request.headers.get("Range"))
+
+
+@endpoint
 def asset(request, asset_id):
-    row = CaptureAsset.objects.select_related("capture__property").get(pk=asset_id)
-    capture = row.capture
-    private_access = request.user.is_authenticated and (
-        (request.user.pk == capture.owner_id and request.user.email_verified_at)
-        or request.user.is_staff
-    )
-    public_access = (
-        capture.property_id and capture.property.published and captures.active_agreement(capture)
-    )
     if request.method == "GET":
-        if not private_access and not public_access:
-            raise Http404
-        response = FileResponse(
-            row.file.open("rb"),
-            content_type=row.content_type,
-            as_attachment=row.content_type == "application/pdf",
-            filename="plano.pdf" if row.content_type == "application/pdf" else "imagen.webp",
-        )
-        response["Cache-Control"] = "private, no-store"
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        return response
+        return capture_files.read_asset(request.user, asset_id)
+    # Preserve the existing missing-file response for other methods.
+    if not CaptureAsset.objects.filter(pk=asset_id).exists():
+        raise Http404
     if request.method == "DELETE":
         denied = require_owner(request)
         if denied:
@@ -399,7 +416,7 @@ def crm_list(request):
         {
             "captures": [
                 captures.output(c, staff=True)
-                for c in Capture.objects.exclude(status="draft")
+                for c in scope(Capture.objects.exclude(status="draft"), request.user, "capture")
                 .select_related("owner", "advisor")
                 .order_by("-updated_at")
             ]

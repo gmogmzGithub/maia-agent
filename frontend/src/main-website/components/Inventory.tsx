@@ -1,13 +1,16 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type SearchResult } from "@/shared/lib/api";
 import type { Catalog } from "@/shared/lib/capture";
 import PropertyCard from "@/shared/components/PropertyCard";
 
 export default function Inventory() {
+  const reads = useRef(0);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState("");
@@ -17,12 +20,14 @@ export default function Inventory() {
   const [page, setPage] = useState(0);
   const load = useCallback(
     async (filters: string, offset = 0, append = false) => {
+      const read = ++reads.current;
       setError("");
       setLoading(true);
       try {
         const data = await api<SearchResult>(
           `/properties?${filters}${filters ? "&" : ""}offset=${offset}`,
         );
+        if (read !== reads.current) return;
         setResult((prev) =>
           append && prev
             ? { ...data, results: [...prev.results, ...data.results] }
@@ -48,12 +53,22 @@ export default function Inventory() {
       .catch(() => {});
   }, [load]);
 
+  const liveState = useLiveRefresh(async () => {
+    const read = reads.current;
+    let data = await api<SearchResult>(`/properties?${query}${query ? "&" : ""}offset=0`);
+    const results = [...data.results];
+    while (data.next_offset !== null && data.next_offset <= page) {
+      data = await api<SearchResult>(`/properties?${query}${query ? "&" : ""}offset=${data.next_offset}`);
+      results.push(...data.results);
+    }
+    if (read === reads.current) setResult({ ...data, results: [...new Map(results.map(row => [row.id, row])).values()] });
+  }, !loading);
   return (
     <section id="inventario" className="inventory-section">
       <div className="section-heading">
         <div>
           <p className="eyebrow">Lugares para tu siguiente etapa</p>
-          <h2>Explora el inventario</h2>
+          <h2>Explora el inventario</h2><LiveStatus state={liveState} />
         </div>
         <p>
           Propiedades de nuestra inmobiliaria.

@@ -157,7 +157,13 @@ export class ConversationSession {
     this.cancelPoll();
     if (value.processing || value.visits_processing) void this.refresh();
   };
-  refresh = async () => {
+  refreshIdle = async () => {
+    const { conversation, sending } = this.state;
+    if (conversation && !sending && !conversation.processing && !conversation.visits_processing) {
+      await this.refresh(true);
+    }
+  };
+  refresh = async (quiet = false) => {
     const id = this.activeId;
     if (!id || this.closed) return;
     this.cancelPoll();
@@ -169,9 +175,11 @@ export class ConversationSession {
       this.accept(current);
       if (current.processing || current.visits_processing)
         this.timer = this.io.schedule(() => void this.refresh(), 1200);
-    } catch {
-      if (this.current(generation, id) && revision === this.refreshRevision)
+    } catch (error) {
+      if (this.current(generation, id) && revision === this.refreshRevision) {
+        if (quiet) throw error;
         this.patch({ error: "No pudimos actualizar la conversación. Puedes volver a consultarla." });
+      }
     }
   };
   refreshAfterError = () => {

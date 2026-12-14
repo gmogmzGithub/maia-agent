@@ -1,5 +1,7 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
+import PropertyVideo from "@/shared/components/PropertyVideo";
 import MoneyInput from "@/shared/components/MoneyInput";
 import {
   useEffect,
@@ -10,6 +12,7 @@ import {
 } from "react";
 import { api, ApiError, money, type Advisor } from "@/shared/lib/api";
 import {
+  captureVideoLinks,
   type Capture,
   type CaptureData,
   type Catalog,
@@ -32,6 +35,8 @@ import "@/shared/styles/capture.css";
 import "@/crm/styles/captures.css";
 
 const deliveryLabels: Record<string, string> = {
+  simulated: "Simulado en el POC; no se envió WhatsApp",
+  read: "Leído en WhatsApp",
   pending: "Pendiente de envío",
   sending: "Enviando",
   sent: "Aceptado por el proveedor",
@@ -47,7 +52,7 @@ const deliveryLabels: Record<string, string> = {
   superseded: "Omitido porque la solicitud cambió",
 };
 
-export default function Captures() {
+export default function Captures({ attentionOnly = false, active = true, administrator = true, ownAdvisorId }: { attentionOnly?: boolean; active?: boolean; administrator?: boolean; ownAdvisorId?: number | null }) {
   const review = useMemo(
     () =>
       new CaptureReviewSession({
@@ -76,6 +81,7 @@ export default function Captures() {
     (issue) => issue.field === "outside_area_approved",
   );
   const [tab, setTab] = useState<CaptureTab>("review");
+  useEffect(() => { if (attentionOnly) setTab("review"); }, [attentionOnly]);
   const [detailOpen, setDetailOpen] = useState(false);
   const listScroll = useRef(0);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -83,7 +89,15 @@ export default function Captures() {
   const deepLinkOpened = useRef("");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
+  const [formDirty, setFormDirty] = useState(false);
   const [editing, setEditing] = useState<CaptureData | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [editing]);
+  useLiveRefresh(review.sync, active && !busy && !editing && !formDirty);
   const [locationPending, setLocationPending] = useState(false);
   const [editingLocation, setEditingLocation] = useState<LocationPoint | null>(
     null,
@@ -98,9 +112,11 @@ export default function Captures() {
   }, [selected?.id, selected?.status]);
   const load = review.load;
   const openCapture = (row: Capture) => {
+    if (editing && !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")) return;
     listScroll.current = window.scrollY;
     review.select(row);
     setEditing(null);
+    setFormDirty(false);
     setDetailOpen(true);
     if (window.matchMedia("(max-width: 760px)").matches)
       requestAnimationFrame(() => {
@@ -135,14 +151,14 @@ export default function Captures() {
       const row = rows.find((candidate) => candidate.id === id);
       if (row) {
         deepLinkOpened.current = id;
-        setTab(captureTabForStatus(row.status));
+        setTab(row.work?.tab || captureTabForStatus(row.status));
         openCapture(row);
       }
     }
   }, [rows]);
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     const saved = await review.act(action, extra);
-    if (saved) setEditing(null);
+    if (saved) { setEditing(null); setFormDirty(false); }
   };
   const editField = (key: string, label: string, type = "text") => (
     <label key={key}>
@@ -186,7 +202,7 @@ export default function Captures() {
     </label>
   );
   return (
-    <section className={`capture-crm${detailOpen ? " has-detail" : ""}`}>
+    <section onChangeCapture={event => { if ((event.target as HTMLElement).closest("form")) setFormDirty(true); }} className={`capture-crm${detailOpen ? " has-detail" : ""}`}>
       <div className="capture-dashboard-heading">
         <div>
           <h2>Solicitudes</h2>
@@ -204,6 +220,7 @@ export default function Captures() {
           Actualizar
         </button>
       </div>
+      {!detailOpen && rows.some(row => row.status === "accepted") && <div className="capture-next-action"><strong>{rows.filter(row => row.status === "accepted").length} solicitudes con exclusividad aceptada</strong><p>Revisa el siguiente paso de publicación.</p>{rows.filter(row => row.status === "accepted").map(row => <button className="button primary" key={row.id} onClick={() => openCapture(row)}>{captureTitle(row)} · Ver siguiente paso ↗</button>)}</div>}
       <div
         className="capture-status-tabs"
         role="tablist"
@@ -232,6 +249,8 @@ export default function Captures() {
               else if (event.key === "End") next = captureTabs.length - 1;
               else return;
               event.preventDefault();
+              if (editing && !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")) return;
+              setFormDirty(false);
               setTab(captureTabs[next].id);
               review.select(null);
               setDetailOpen(false);
@@ -242,6 +261,8 @@ export default function Captures() {
                 ?.focus();
             }}
             onClick={() => {
+              if (editing && !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")) return;
+              setFormDirty(false);
               setTab(item.id);
               review.select(null);
               setDetailOpen(false);
@@ -292,9 +313,10 @@ export default function Captures() {
               onClick={() => openCapture(row)}
             >
               <strong>{captureTitle(row)}</strong>
-              <CaptureStatus status={row.status} />
+              <CaptureStatus status={row.status} work={row.work} />
+              <time dateTime={row.submitted_at || row.created_at || row.updated_at}>Recibida {new Date(row.submitted_at || row.created_at || row.updated_at).toLocaleDateString("es-MX")}</time>
               <span className="capture-card-next">
-                {captureState(row.status).next}
+                {captureState(row.status, row.work).next}
               </span>
               <small>
                 {row.owner?.email}
@@ -328,16 +350,24 @@ export default function Captures() {
               <h2 ref={detailHeading} tabIndex={-1}>
                 {captureTitle(selected)}
               </h2>
-              <CaptureStatus status={selected.status} />
+              <CaptureStatus status={selected.status} work={selected.work} />
               {selected.property_id && <a className="button secondary" href={`/crm?closing_offer=${selected.property_id}`}>{selected.status === "closed" ? "Ver resultado e historial" : `Marcar ${selected.data.operation === "rent" ? "rentada" : "vendida"}`}</a>}
               <p className="capture-detail-next">
-                {captureState(selected.status).next}
+                {captureState(selected.status, selected.work).next}
               </p>
             </div>
+            {selected.property_id && <a className="button secondary" href={`/crm?inventory=${selected.property_id}`}>Ver ficha de inventario ↗</a>}
+            <nav className="capture-detail-sections" aria-label="Secciones del expediente">
+              <a href="#capture-data">Datos y fotos</a><a href="#capture-review">Revisión</a><a href="#capture-agreement">Exclusividad</a><a href="#capture-history">Historial</a>
+            </nav>
             <details className="capture-reference">
               <summary>Referencia de solicitud</summary>
               <code>{selected.id}</code>
             </details>
+            {administrator && <form className="notice" onSubmit={event => {
+              event.preventDefault();
+              void act("assign", {advisor_id: Number(new FormData(event.currentTarget).get("responsible"))});
+            }}><label>Asesor responsable<select name="responsible" defaultValue={selected.advisor_id || ""} required><option value="">Seleccionar asesor</option>{advisors.map(advisor => <option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><button className="button secondary" disabled={busy}>Guardar responsable</button></form>}
             {selected.status === "approved" && (
               <div className="notice" role="status">
                 <h3>Revisión aprobada. Sigue la aceptación del propietario.</h3>
@@ -397,10 +427,12 @@ export default function Captures() {
               </div>
             )}
             {selected.status === "accepted" && (
-              <p className="notice" role="status">
-                El propietario ya aceptó la exclusividad. El equipo puede
-                continuar con «Publicar inmueble».
-              </p>
+              <div className="capture-next-action" role="status">
+                <strong>{captureState(selected.status, selected.work).label}</strong>
+                <p>{selected.work?.publication?.reason || selected.publication_authorization?.reason || "El propietario ya aceptó. La propiedad aún no está publicada."}</p>
+                <p>Responsable: {selected.advisor?.name || "Administrador: asignar asesor"}</p>
+                {(selected.work?.publication ? selected.work.publication.ready : selected.publication_authorization?.state !== "queued") && <button className="button primary" disabled={busy} onClick={() => void act("publish")}>Publicar inmueble</button>}
+              </div>
             )}
             <p>
               {catalog.kinds[String(selected.data.kind)]?.label}
@@ -423,7 +455,7 @@ export default function Captures() {
               </strong>
             </p>
             <section className="capture-private">
-              <h3>Información privada</h3>
+              <h3 id="capture-data" className="capture-part">Datos y fotos</h3>
               <p>
                 {String(selected.data.name)} ·{" "}
                 {selected.data.relationship === "owner"
@@ -530,6 +562,12 @@ export default function Captures() {
               </dl>
             </details>
             <CapturePhotos key={selected.id} assets={selected.assets} />
+            {(selected.video?.url || captureVideoLinks(selected.data).length > 0) && (
+              <section>
+                <h3>Video</h3>
+                <PropertyVideo url={selected.video?.url} links={captureVideoLinks(selected.data)} />
+              </section>
+            )}
             {selected.pending_request.kind && (
               <div className="notice">
                 <h3>Solicitud del propietario</h3>
@@ -718,7 +756,7 @@ export default function Captures() {
                 <button
                   type="button"
                   className="link-button"
-                  onClick={() => setEditing(null)}
+                  onClick={() => { setEditing(null); setFormDirty(false); }}
                 >
                   Cancelar
                 </button>
@@ -804,6 +842,7 @@ export default function Captures() {
                   e.preventDefault();
                   const form = new FormData(e.currentTarget);
                   void act("approve", {
+                    authorize_publication: (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !== "manual",
                     representation_verified:
                       form.get("representation") === "on",
                     outside_area_approved: form.get("outside") === "on",
@@ -813,7 +852,7 @@ export default function Captures() {
                   });
                 }}
               >
-                <h3>Revisión del equipo</h3>
+                <h3 id="capture-review" className="capture-part">Revisión del equipo</h3>
                 <label>
                   Responsable
                   <select
@@ -822,7 +861,7 @@ export default function Captures() {
                     required
                   >
                     <option value="">Selecciona asesor</option>
-                    {advisors.map((a) => (
+                    {advisors.filter(a => administrator || a.id === ownAdvisorId).map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
@@ -889,10 +928,13 @@ export default function Captures() {
                 >
                   {selected.status === "approved"
                     ? "Revisión aprobada"
-                    : "Aprobar y solicitar aceptación"}
+                    : "Aprobar y autorizar publicación"}
                 </button>
+                <button className="button secondary" value="manual" disabled={busy || !["submitted", "rejected", "expired", "withdrawn"].includes(selected.status)}>Solo aprobar</button>
+                <p>La autorización permite publicar automáticamente cuando el propietario acepte y los requisitos sigan vigentes.</p>
               </form>
             )}
+            <h3 id="capture-agreement" className="capture-part">Exclusividad</h3>
             {selected.agreement && (
               <div className="notice">
                 <h3>Exclusividad vigente</h3>
@@ -917,7 +959,7 @@ export default function Captures() {
               {selected.status !== "approved" && (
                 <button
                   className="button primary"
-                  disabled={busy || selected.status !== "accepted"}
+                  disabled={busy || selected.status !== "accepted" || selected.work?.publication?.ready === false}
                   onClick={() => void act("publish")}
                 >
                   Publicar inmueble
@@ -993,7 +1035,7 @@ export default function Captures() {
               </form>
             )}
             <details>
-              <summary>Actividad y avisos</summary>
+              <summary id="capture-history" className="capture-part">Historial y avisos</summary>
               {selected.events?.map((x, i) => (
                 <p key={i}>
                   {new Date(x.created_at).toLocaleString("es-MX")} ·{" "}
@@ -1020,7 +1062,9 @@ export default function Captures() {
               ))}
               {selected.deliveries?.map((x) => (
                 <p key={x.id}>
-                  {x.channel === "email" ? "Correo" : "Aviso Telegram"}:{" "}
+                  <strong>{x.subject || `Aviso ${x.id}`}</strong><br />
+                  {x.audience === "team" ? "Equipo" : x.audience === "owner" ? "Propietario" : "Cuenta"}
+                  {" · "}{{ email: "Correo", whatsapp: "WhatsApp", telegram: "Telegram" }[x.channel] || x.channel}:{" "}
                   {deliveryLabels[x.status] || x.status}
                   {x.can_retry && (
                     <button

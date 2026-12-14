@@ -44,6 +44,7 @@ const row = (id = "a", revision = 1, status = "draft") => ({
 const owner = { email: "owner@example.com", verified: true };
 function journeyHarness(request = async () => {}) {
   const changes = [],
+    drafts = [],
     rows = [],
     feedback = [],
     accounts = [];
@@ -51,12 +52,13 @@ function journeyHarness(request = async () => {}) {
     request,
     session: async () => {},
     changed: (value) => changes.push(value),
+    draftChanged: (capture, data) => drafts.push({ capture, data }),
     rows: (value) => rows.push(value),
     feedback: (value) => feedback.push(value),
     needsAccount: () => accounts.push(true),
     blocked: () => false,
   });
-  return { journey, changes, rows, feedback, accounts };
+  return { journey, changes, drafts, rows, feedback, accounts };
 }
 const context = (
   account = owner,
@@ -117,6 +119,44 @@ test("a late persisted draft cannot replace another account's current capture", 
   response.resolve(row("a", 2));
   await assert.rejects(saving, /cuenta o la solicitud cambió/);
   assert.equal(h.changes.length, 0);
+});
+test("video completion adopts a skipped revision and merges independent edits", async () => {
+  const pending = { ...row("a", 4), video: { attempt_id: "b", state: "pending" } };
+  const ready = {
+    ...row("a", 6), data: { ...pending.data, price: "500000", videos: [] },
+    video: { attempt_id: "b", state: "ready", url: "/api/capture/videos/b" },
+  };
+  const h = journeyHarness(async () => ready);
+  h.journey.update(context(owner, pending, { title: "Mi edición" }));
+  await h.journey.refreshVideo();
+  assert.deepEqual(h.drafts[0], { capture: ready, data: { title: "Mi edición", price: "500000", videos: [] } });
+});
+test("a concurrent edit to the same field keeps the old write revision and reveals the finished video", async () => {
+  const pending = { ...row("a", 4), video: { attempt_id: "b", state: "pending" } };
+  const ready = { ...row("a", 6), data: { title: "Otra pestaña", videos: [] }, video: { state: "ready" } };
+  const h = journeyHarness(async () => ready);
+  h.journey.update(context(owner, pending, { title: "Mi edición" }));
+  await h.journey.refreshVideo();
+  assert.equal(h.drafts[0].capture.revision, 4);
+  assert.equal(h.drafts[0].capture.video.state, "ready");
+  assert.equal(h.drafts[0].data.title, "Mi edición");
+  assert.match(h.feedback[0].error.message, /otra pestaña/);
+});
+test("saving retries once when the worker publishes the video between the read and write", async () => {
+  const pending = { ...row("a", 4), video: { attempt_id: "b", state: "pending" } };
+  const ready = { ...row("a", 5), data: { title: "a", videos: [] }, video: { state: "ready" } };
+  let reads = 0;
+  const writes = [];
+  const h = journeyHarness(async (_path, init) => {
+    if (!init) return ++reads === 1 ? pending : ready;
+    writes.push(JSON.parse(init.body));
+    if (writes.length === 1) throw Object.assign(new Error("stale"), { status: 422 });
+    return row("a", 6);
+  });
+  h.journey.update(context(owner, pending, { title: "Mi edición" }));
+  await h.journey.persist();
+  assert.deepEqual(writes.map(({ revision }) => revision), [4, 5]);
+  assert.equal(writes[1].data.title, "Mi edición");
 });
 test("list reads survive draft navigation but never cross account changes", async () => {
   for (const accountChanged of [false, true]) {
@@ -293,4 +333,54 @@ test("persist rejects unverified owners without sending a write", async () => {
   h.journey.update(context({ ...owner, verified: false }));
   await assert.rejects(h.journey.persist(), /Verifica tu email/);
   assert.equal(requests, 0);
+});
+
+test("CRM background sync adopts acceptance in both list and selected detail", async () => {
+  const review = new CaptureReviewSession({ request: async () => ({ captures: [row("a", 3, "accepted")] }), now: () => "12:00" });
+  review.select(row("a", 2, "approved"));
+  await review.sync();
+  assert.equal(review.snapshot().selected.status, "accepted");
+  assert.equal(review.snapshot().rows[0].status, "accepted");
+  assert.equal(review.snapshot().busy, false);
+  assert.equal(review.snapshot().notice, "");
+});
+test("CRM background sync cannot replace a different selected request", async () => {
+  const pending = deferred();
+  const review = new CaptureReviewSession({ request: () => pending.promise, now: () => "12:00" });
+  review.select(row("a", 2, "approved"));
+  const syncing = review.sync();
+  review.select(row("b", 1, "submitted"));
+  pending.resolve({ captures: [row("a", 3, "accepted")] });
+  await syncing;
+  assert.equal(review.snapshot().selected.id, "b");
+});
+test("owner background status updates publication but never overwrites a draft", async () => {
+  let reads = 0;
+  const h = journeyHarness(async () => { reads++; return row("a", 4, "published"); });
+  h.journey.update(context(owner, row("a", 3, "accepted"), {}, "a"));
+  await h.journey.syncStatus();
+  assert.equal(h.changes[0].status, "published");
+  h.journey.update(context(owner, row("a", 3, "draft"), {title:"unsaved"}, "a"));
+  assert.equal(await h.journey.syncStatus(), null);
+  assert.equal(reads, 1);
+});
+test("owner background status cannot cross an account change", async () => {
+  const pending = deferred();
+  const h = journeyHarness(() => pending.promise);
+  h.journey.update(context(owner, row("a", 3, "accepted"), {}, "a"));
+  const syncing = h.journey.syncStatus();
+  h.journey.update(context({...owner,email:"other@example.test"}, null));
+  pending.resolve(row("a", 4, "published"));
+  assert.equal(await syncing, null);
+  assert.equal(h.changes.length, 0);
+});
+test("owner background reads started before an action cannot overwrite its result", async () => {
+  const pending = deferred();
+  const h = journeyHarness(() => pending.promise);
+  h.journey.update(context(owner, row("a", 3, "approved"), {}, "a"));
+  const syncing = h.journey.syncStatus();
+  await h.journey.run(async () => {});
+  pending.resolve(row("a", 3, "approved"));
+  assert.equal(await syncing, null);
+  assert.equal(h.changes.length, 0);
 });

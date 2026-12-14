@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 ships Chromium dependencies for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -53,12 +54,18 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: uv sync --frozen
+      - name: Install video test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
       - name: Check backend
         working-directory: backend
         run: |
           uv run ruff check .
           uv run python manage.py makemigrations --check --dry-run
-          uv run pytest -q
+          uv run python scripts/run_scenario_suite.py
+          uv run coverage json
+          uv run python scripts/check_coverage.py
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
@@ -68,3 +75,15 @@ jobs:
           pnpm test
           pnpm typecheck
           pnpm build
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run isolated browser journeys
+        run: bash scripts/test-capture-browser.sh
+      - name: Save browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-journey-traces
+          path: frontend/test-results/
+          if-no-files-found: ignore

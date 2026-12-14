@@ -70,7 +70,8 @@ def setup(settings):
     )
     prospect = Prospect.objects.create(phone="+523312345678", advisor=owner)
     conversation = Conversation.objects.create(
-        browser_id=uuid.uuid4(), prospect=prospect, declared_phone=prospect.phone
+        browser_id=uuid.uuid4(), prospect=prospect, declared_phone=prospect.phone,
+        verified_phone=prospect.phone, phone_verified_at=timezone.now(),
     )
     start = (timezone.localtime() + timedelta(days=3)).replace(
         hour=10, minute=0, second=0, microsecond=0

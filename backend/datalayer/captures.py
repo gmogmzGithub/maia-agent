@@ -7,19 +7,27 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from datalayer.capture_approval import approval_matches, commercial_data
+from datalayer import capture_video
+from datalayer.capture_approval import (
+    active_agreement,  # noqa: F401 - retained import contract
+    commercial_data,
+)
 from datalayer.capture_catalog import CONTRACT_TEXT, CONTRACT_VERSION, KINDS, UPLOAD_LIMITS
 from datalayer.capture_errors import CaptureError
+from datalayer.capture_events import record_change as event
 from datalayer.capture_mail import can_retry, configuration
 from datalayer.capture_schemas import CaptureData
+from datalayer.deliveries import audience, retry_capture_delivery
+from datalayer.deliveries import delivery as delivery  # noqa: F401 - existing callers
 from datalayer.models import (
     Advisor,
     Capture,
     CaptureAgreement,
-    CaptureDelivery,
     Property,
     normalize_zone,
 )
+from datalayer.owner_notices import request_acceptance  # noqa: F401 - retained import contract
+from datalayer.team_notices import capture_notice as notify  # noqa: F401 - existing Python callers
 
 BASE_MUNICIPALITIES = {
     normalize_zone(x)
@@ -36,83 +44,6 @@ BASE_MUNICIPALITIES = {
         "Zapotlanejo",
     ]
 }
-
-
-def active_agreement(capture):
-    return (
-        capture.agreements.filter(ended_at__isnull=True, expires_at__gt=timezone.now())
-        .order_by("-accepted_at")
-        .first()
-    )
-
-
-def event(capture, actor, action, summary=""):
-    from datalayer.property_records import record_capture
-
-    record_capture(capture, actor, action, summary)
-
-
-def delivery(channel, key, recipient, subject, body, capture=None, attachment=None):
-    from worker.tasks import deliver_capture_message
-
-    row, created = CaptureDelivery.objects.get_or_create(
-        event_key=key,
-        defaults={
-            "channel": channel,
-            "recipient": recipient,
-            "subject": subject,
-            "body": body,
-            "capture": capture,
-            "attachment": attachment or {},
-        },
-    )
-    if created:
-        deliver_capture_message.defer(delivery_id=row.pk)
-    return row
-
-
-@transaction.atomic
-def request_acceptance(capture):
-    """Queue one immutable contract copy for this approval, never accept on an email click."""
-    if capture.status != "approved":
-        raise ValueError("La solicitud debe estar aprobada antes de solicitar aceptación.")
-    from datalayer.capture_contract import contract_snapshot
-
-    snapshot = contract_snapshot(capture)
-    row = delivery(
-        "email",
-        f"capture:{capture.pk}:{capture.revision}:acceptance-request",
-        capture.owner.email,
-        "Tu propiedad fue aprobada: revisa el acuerdo de exclusividad",
-        f"Hola, {capture.data.get('name', 'propietario')}.\n\n"
-        f"Nuestro equipo aprobó tu propiedad: {snapshot['title']}.\n"
-        "Adjuntamos el contrato de exclusividad de demostración. "
-        "El plazo de seis meses comienza cuando lo aceptes, no al recibir este correo.\n\n"
-        "Entra a Mis propiedades para revisar el acuerdo y aceptar la exclusividad:\n"
-        f"{snapshot['review_url']}\n\n"
-        "Si se solicita, inicia sesión con la cuenta que usaste para subir el inmueble. "
-        "La liga abrirá directamente esta solicitud. Abrirla no acepta el contrato.\n\n"
-        "Después de tu aceptación, el equipo podrá publicar el inmueble. "
-        "Este PDF es una copia para revisión, todavía no está aceptado.\n\nMaia",
-        capture,
-        attachment=snapshot,
-    )
-    capture.deliveries.filter(
-        channel="email", attachment__kind="capture_contract", status="pending"
-    ).exclude(pk=row.pk).update(status="superseded", error_code="new_approval")
-    return row
-
-
-def notify(capture, action):
-    advisor = capture.advisor
-    return delivery(
-        "telegram",
-        f"capture:{capture.pk}:{capture.revision}:{action}",
-        advisor.telegram_chat_id if advisor else "",
-        "Captación: " + action,
-        f"Solicitud {capture.pk}\n{capture.data.get('title') or KINDS[capture.data.get('kind', 'house')][0]}\nRequiere revisión del equipo.\n{settings.PUBLIC_BASE_URL}/crm?capture={capture.pk}",
-        capture,
-    )
 
 
 def output(capture, staff=False):
@@ -135,6 +66,7 @@ def output(capture, staff=False):
         else None,
         "pending_request": capture.pending_request,
         "created_at": capture.created_at.isoformat(),
+        "submitted_at": capture.submitted_at.isoformat() if capture.submitted_at else None,
         "updated_at": capture.updated_at.isoformat(),
         "assets": [
             {
@@ -147,6 +79,7 @@ def output(capture, staff=False):
             }
             for a in capture.assets.all()
         ],
+        "video": capture_video.projection(capture),
         "agreement": {
             "version": agreement.version,
             "accepted_at": agreement.accepted_at.isoformat(),
@@ -160,7 +93,15 @@ def output(capture, staff=False):
         if capture.valuation_communicated_at or staff
         else "",
     }
+    from datalayer.owner_notices import projection
+    data["owner_notices"] = projection(capture)
+    from datalayer.owner_notices import timeline
+    data["owner_updates"] = timeline(capture)
+    from datalayer.publication_authorization import projection as publication_projection
+    data["publication_authorization"] = publication_projection(capture)
     if staff:
+        from datalayer.capture_work import capture_work
+        data["work"] = {key: value for key, value in capture_work(capture).items() if key != "actions"}
         data.update(
             owner={
                 "email": capture.owner.email,
@@ -178,6 +119,9 @@ def output(capture, staff=False):
                 {
                     "id": row.pk,
                     "channel": row.channel,
+                    "audience": audience(row),
+                    "subject": row.subject,
+                    "created_at": row.created_at.isoformat(),
                     "status": row.status,
                     "error_code": row.error_code,
                     "provider": row.provider,
@@ -226,7 +170,9 @@ def save_draft(owner, data, request_id, revision=None):
     if capture.owner_id != owner.pk or capture.status != "draft":
         raise ValueError("Solo puedes editar tus borradores.")
     check_revision(capture, revision)
-    capture.data = CaptureData.model_validate(data).model_dump(mode="json")
+    values = CaptureData.model_validate(data)
+    capture_video.apply_link_change(capture, values.videos)
+    capture.data = values.model_dump(mode="json")
     validate_reference(owner, capture.data)
     capture.revision += 1
     capture.save()
@@ -235,20 +181,26 @@ def save_draft(owner, data, request_id, revision=None):
 
 @transaction.atomic
 def submit(capture_id, owner, revision):
+    from datalayer.models import User
+    from datalayer.phone_verification import owner_verified
+
+    owner = User.objects.select_for_update().get(pk=owner.pk)
     capture = Capture.objects.select_for_update().get(pk=capture_id, owner=owner)
     if capture.status != "draft":
         return capture
     check_revision(capture, revision)
     if not owner.email_verified_at or not owner.phone:
         raise ValueError("Verifica tu email y completa el teléfono antes de enviar.")
+    if not owner_verified(owner):
+        raise ValueError("Verifica tu celular por WhatsApp antes de enviar a revisión.")
     check_complete(capture)
+    capture_video.check_submission(capture)
     capture.status = "submitted"
     capture.advisor = Advisor.objects.filter(is_default=True).first()
     capture.submitted_at = timezone.now()
     capture.revision += 1
     capture.save()
     event(capture, owner, "submitted")
-    notify(capture, "Nueva solicitud")
     return capture
 
 
@@ -326,6 +278,8 @@ def sync_property(capture):
     prop.details["plans"] = [
         f"/api/capture/assets/{a.pk}" for a in capture.assets.filter(kind="plan")
     ]
+    if video := capture_video.public_url(capture):
+        prop.details["capture_video"] = video
     prop.full_clean()
     prop.save()
     capture.property = prop
@@ -349,9 +303,13 @@ def review(capture_id, actor, payload):
         .select_related("owner", "advisor")
         .get(pk=capture_id)
     )
+    from datalayer.access import administrator, require_record
+    require_record(actor, capture, "capture")
+    if "advisor_id" in payload and not administrator(actor) and payload["advisor_id"] != capture.advisor_id:
+        raise ValueError("Solo el administrador puede reasignar expedientes.")
     check_revision(capture, payload.get("revision"))
     action = payload.get("action")
-    if capture.property_id and action not in {"valuation", "resolve_request"}:
+    if capture.property_id and action not in {"valuation", "resolve_request", "assign"}:
         from datalayer.closings import ensure_offer_open
 
         ensure_offer_open(Property.objects.select_for_update().get(pk=capture.property_id))
@@ -359,29 +317,7 @@ def review(capture_id, actor, payload):
         raise ValueError("La solicitud todavía es un borrador del propietario.")
     if action == "retry_delivery":
         row = capture.deliveries.select_for_update().get(pk=payload.get("delivery_id"))
-        if not can_retry(row):
-            raise ValueError(
-                "Este aviso no admite reenvío. Revisa su resultado y la configuración de correo."
-            )
-        if (
-            row.channel == "email"
-            and row.attachment.get("kind") == "capture_contract"
-            and not approval_matches(capture, row.attachment)
-        ):
-            raise ValueError("La aprobación cambió. No se reenviará un contrato anterior.")
-        from worker.tasks import deliver_capture_message
-
-        row.recipient = (
-            capture.owner.email
-            if row.channel == "email"
-            else capture.advisor.telegram_chat_id
-            if capture.advisor
-            else ""
-        )
-        row.status = "pending"
-        row.error_code = ""
-        row.save()
-        deliver_capture_message.defer(delivery_id=row.pk)
+        retry_capture_delivery(row)
         event(capture, actor, "retry_delivery", f"Aviso {row.pk}")
         return capture
     if action == "update":
@@ -389,6 +325,7 @@ def review(capture_id, actor, payload):
 
         data = CaptureData.model_validate(payload.get("data", capture.data))
         data.check_complete()
+        capture_video.apply_link_change(capture, data.videos)
         validate_reference(capture.owner, data.model_dump(mode="json"), complete=True)
         unpublish(capture)
         capture.agreements.filter(ended_at__isnull=True).update(ended_at=timezone.now())
@@ -430,11 +367,18 @@ def review(capture_id, actor, payload):
             action
         ]
         capture.pending_request = {}
+        if action == "withdraw" and capture.property_id:
+            Property.objects.filter(pk=capture.property_id).update(withdrawn_at=timezone.now())
     elif action == "publish":
         from datalayer.inventory import set_publication
 
         set_publication(capture.property_id, True)
         capture.status = "published"
+    elif action == "assign":
+        if not administrator(actor) or not payload.get("advisor_id"):
+            raise ValueError("El administrador debe seleccionar al asesor responsable.")
+        if int(payload["advisor_id"]) == capture.advisor_id:
+            return capture
     elif action == "resolve_request":
         capture.pending_request = {}
     elif action != "valuation":
@@ -459,11 +403,14 @@ def review(capture_id, actor, payload):
         capture.valuation_communicated_at = (
             timezone.now() if payload.get("communicated") is True else None
         )
+    from datalayer.publication_authorization import authorize
+    if action in {"approve", "renew"}:
+        authorize(capture, actor, payload.get("authorize_publication") is True)
+    elif action in {"update", "withdraw", "reject"}:
+        capture.publication_authorization = {}
     capture.revision += 1
     capture.save()
     event(capture, actor, action, str(payload.get("summary", "")))
-    if action in {"approve", "renew"}:
-        request_acceptance(capture)
     return capture
 
 
@@ -505,7 +452,8 @@ def accept(capture_id, owner, revision, version):
     capture.revision += 1
     capture.save()
     event(capture, owner, "accepted")
-    notify(capture, "Exclusividad aceptada")
+    from datalayer.publication_authorization import queue
+    queue(capture)
     return capture
 
 
@@ -535,7 +483,6 @@ def owner_request(capture_id, owner, kind, message):
     capture.revision += 1
     capture.save()
     event(capture, owner, kind, message)
-    notify(capture, "Solicitud del propietario")
     return capture
 
 
@@ -550,4 +497,3 @@ def expire(capture_id):
     capture.revision += 1
     capture.save()
     event(capture, None, "expired")
-    notify(capture, "Exclusividad vencida")

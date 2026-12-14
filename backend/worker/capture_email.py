@@ -29,8 +29,14 @@ def email_html(row):
         "",
     )
     label = (
-        "Revisar mi propiedad y el acuerdo"
-        if row.attachment
+        "Activar mi acceso al equipo"
+        if row.attachment.get("kind") == "team_invitation"
+        else "Ver actualización de mi propiedad"
+        if row.attachment.get("notice") == "update"
+        else "Ver mi propiedad publicada"
+        if row.attachment.get("notice") == "published"
+        else "Revisar mi propiedad y el acuerdo"
+        if row.attachment.get("kind") in {"capture_contract", "owner_notice"}
         else ("Verificar mi email" if "#verify=" in link else "Recuperar mi acceso")
     )
     cta = (
@@ -66,27 +72,26 @@ def send_resend(row, pdf=None, client=None):
                 "content": base64.b64encode(pdf).decode("ascii"),
             }
         ]
+    owned = client is None
+    http = client
     try:
-        with (
-            httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False)
-            if client is None
-            else client as http
-        ):
-            response = http.post(
-                "https://api.resend.com/emails",
-                json=payload,
-                headers={
-                    "Authorization": "Bearer " + settings.RESEND_API_KEY,
-                    "Idempotency-Key": f"capture-mail/{row.pk}/{row.attempts}",
-                },
-            )
+        if http is None:
+            http = httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False)
+        response = http.post(
+            "https://api.resend.com/emails",
+            json=payload,
+            headers={
+                "Authorization": "Bearer " + settings.RESEND_API_KEY,
+                "Idempotency-Key": f"capture-mail/{row.pk}/{row.attempts}",
+            },
+        )
         if response.status_code in {400, 401, 403, 404, 413, 422, 429}:
             return MailResult("failed", f"resend_http_{response.status_code}")
         if not 200 <= response.status_code < 300:
             return MailResult("uncertain", "resend_result_unknown")
         value = response.json()
         provider_id = value.get("id") if isinstance(value, dict) else None
-        if not isinstance(provider_id, str) or not 1 <= len(provider_id) <= 128:
+        if not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 128:
             return MailResult("uncertain", "resend_receipt_missing")
         return MailResult("sent", provider_id=provider_id)
     except httpx.ConnectError:
@@ -94,3 +99,6 @@ def send_resend(row, pdf=None, client=None):
     except Exception:
         # Never expose response bodies, request headers, tokens or message contents.
         return MailResult("uncertain", "resend_result_unknown")
+    finally:
+        if owned and http is not None:
+            http.close()

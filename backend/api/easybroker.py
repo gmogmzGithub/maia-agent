@@ -1,5 +1,4 @@
 """Session and CSRF protected CRM endpoints. No synchronous provider requests."""
-
 from functools import wraps
 
 from django.conf import settings
@@ -7,6 +6,7 @@ from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.http import JsonResponse
 
 from api.capture import body, endpoint
+from datalayer.access import administrator
 from datalayer.closings import ClosingConflict, staff
 from datalayer.easybroker import connections, imports, schemas
 from datalayer.models import EasyBrokerConnection, EasyBrokerListing, EasyBrokerSyncRun
@@ -43,7 +43,7 @@ def connection_list(request):
                     connections.connection_output(r)
                     for r in EasyBrokerConnection.objects.order_by("name")
                 ],
-                "admin": request.user.is_superuser,
+                "admin": administrator(request.user, legacy=False),
                 "public_enabled": settings.EASYBROKER_PUBLIC_ENABLED,
             }
         )
@@ -96,6 +96,9 @@ def import_list(request):
     )
     if request.GET.get("connection_id"):
         rows = rows.filter(connection_id=request.GET["connection_id"])
+    if request.GET.get("attention") == "1":
+        from datalayer.crm_attention import pending_imports
+        rows = rows.filter(pk__in=pending_imports().values("pk"))
     offset = max(0, int(request.GET.get("offset", 0)))
     return JsonResponse(
         {

@@ -1,3 +1,4 @@
+from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
 
 
@@ -103,6 +104,15 @@ def deliver_capture_message(delivery_id: int):
 
 
 @app.periodic(cron="* * * * *")
+@app.task(name="maintain_capture_videos", queue="maintenance", lock="capture-video-processing",
+          queueing_lock="capture-video-queued")
+def maintain_capture_videos(timestamp: int):
+    from worker.capture_video import maintain
+
+    maintain()
+
+
+@app.periodic(cron="* * * * *")
 @app.task(name="maintain_captures", queue="notifications", queueing_lock="maintain-captures")
 def maintain_captures(timestamp: int):
     from datetime import timedelta
@@ -110,13 +120,45 @@ def maintain_captures(timestamp: int):
     from django.utils import timezone
 
     from datalayer.captures import expire
-    from datalayer.models import AccountThrottle, Capture, CaptureDelivery
+    from datalayer.deliveries import DeliveryAttempt
+    from datalayer.models import AccountThrottle, Capture
+    from datalayer.phone_verification import maintain as maintain_phone_verification
 
+    maintain_phone_verification()
     for capture_id in Capture.objects.filter(status__in=["accepted", "published"]).values_list(
         "pk", flat=True
     ):
         expire(capture_id)
-    CaptureDelivery.objects.filter(
-        status="sending", updated_at__lt=timezone.now() - timedelta(minutes=10)
-    ).update(status="uncertain", error_code="interrupted_send")
+    DeliveryAttempt.recover_interrupted()
     AccountThrottle.objects.filter(started_at__lt=timezone.now() - timedelta(days=1)).delete()
+
+
+
+
+@app.task(name="publish_authorized_capture", queue="notifications",
+          retry=RetryStrategy(max_attempts=4, wait=10))
+def publish_authorized_capture(capture_id: str):
+    from django.db import transaction
+    from django.utils import timezone
+
+    from datalayer.models import Capture
+    from datalayer.publication_authorization import publish
+    try:
+        publish(capture_id)
+    except Exception:
+        with transaction.atomic():
+            row = Capture.objects.select_for_update().get(pk=capture_id)
+            auth = row.publication_authorization
+            if auth.get("state") in {"queued", "technical_error"}:
+                attempts = auth.get("attempts", 0) + 1
+                row.publication_authorization = {
+                    **auth, "attempts": attempts,
+                    "state": "failed" if attempts >= 4 else "technical_error",
+                    "reason": "Fallaron los intentos automáticos. Revisa el expediente y publica manualmente." if attempts >= 4 else "No pudimos completar la publicación. Reintentaremos de forma segura.",
+                    "failed_at": timezone.now().isoformat(),
+                }
+                row.save(update_fields=["publication_authorization"])
+                if attempts in {1, 4}:
+                    from datalayer.capture_events import record_change as record_capture
+                    record_capture(row, None, "publication_failed" if attempts >= 4 else "publication_retrying")
+        raise

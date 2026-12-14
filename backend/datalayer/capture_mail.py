@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
+from datalayer.deliveries import can_retry  # noqa: F401 - existing callers
 from datalayer.models import CaptureDelivery, CaptureMailEvent
 
 EVENT_STATUS = {
@@ -55,14 +56,6 @@ def configuration():
         "issues": issues,
         "webhook_ready": provider == "resend" and bool(settings.RESEND_WEBHOOK_SECRET),
     }
-
-
-def can_retry(row):
-    if row.channel == "email" and row.status == "stored":
-        return configuration()["ready"]
-    return row.status in {"failed", "blocked"} and not (
-        row.channel == "email" and row.error_code.startswith("webhook_")
-    )
 
 
 @transaction.atomic

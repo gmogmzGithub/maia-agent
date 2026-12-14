@@ -1,5 +1,4 @@
 """Staff-bound Google authorization; credentials never cross the API boundary."""
-
 import base64
 import hashlib
 import secrets
@@ -15,6 +14,7 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuthIsStaff
 
+from datalayer.access import Access
 from datalayer.models import Advisor, CalendarAuthorization, CalendarConnection
 from worker.google_calendar import (
     SCOPES,
@@ -122,6 +122,7 @@ def callback(request, state: str = "", code: str = "", error: str = ""):
                 candidate="",
                 created_at__gt=timezone.now() - timedelta(minutes=10),
             )
+            Access(request.user).require_calendar(row.advisor_id)
             if not secrets.compare_digest(
                 row.state_hash, hashlib.sha256(secret.encode()).hexdigest()
             ):

@@ -19,3 +19,12 @@ def approval_matches(capture, snapshot):
         and commercial_data(capture.data) == snapshot.get("data")
         and capture.verified_at.isoformat() == snapshot.get("reviewed_at")
     )
+
+
+def active_agreement(capture):
+    from django.utils import timezone
+    return (
+        capture.agreements.filter(ended_at__isnull=True, expires_at__gt=timezone.now())
+        .order_by("-accepted_at")
+        .first()
+    )

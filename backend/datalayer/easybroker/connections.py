@@ -1,5 +1,4 @@
 """Short configuration transactions, encrypted credentials and durable sync requests."""
-
 import hashlib
 import hmac
 import uuid
@@ -10,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from datalayer.access import administrator
 from datalayer.closings import ClosingConflict, staff
 from datalayer.easybroker.normalization import digest
 from datalayer.easybroker.sync import invalidate, request_sync
@@ -59,7 +59,7 @@ def decrypt(connection):
 def authorize(actor, admin=False):
     staff(actor)
     current = User.objects.select_for_update(no_key=True).get(pk=actor.pk)
-    if admin and not current.is_superuser:
+    if admin and not administrator(current, legacy=False):
         raise PermissionDenied("Solo administradores pueden configurar conexiones.")
     return current
 

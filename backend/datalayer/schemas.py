@@ -237,6 +237,7 @@ class ConversationOutput(Schema):
     messages: list[MessageOutput]
     pending_contact: ContactCandidate | None = None
     contact_registered: bool = False
+    contact_verification_simulated: bool = False
     automation_paused: bool = False
     human_requested: bool = False
     has_interest: bool = False

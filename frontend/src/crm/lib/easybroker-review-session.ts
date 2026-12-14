@@ -30,6 +30,12 @@ function mergeRevisions<T extends { id: string; revision: number }>(
 
 /** Own selection, ordered reads and confirmation independently of React rendering. */
 export class EasyBrokerReviewSession {
+  private pendingOnly = false;
+  setPendingOnly(value: boolean) {
+    if (this.pendingOnly === value) return;
+    this.pendingOnly = value;
+    void this.page(0);
+  }
   private state = {
     accounts: { items: [], admin: false, public_enabled: false } as Accounts,
     listings: { items: [], count: 0, next_offset: null } as Listings,
@@ -80,7 +86,7 @@ export class EasyBrokerReviewSession {
       offset = this.state.offset;
     const [accounts, listings] = await Promise.all([
       this.io.request<Accounts>(`${root}/connections`),
-      this.io.request<Listings>(`${root}/imports?offset=${offset}`),
+      this.io.request<Listings>(`${root}/imports?offset=${offset}${this.pendingOnly ? "&attention=1" : ""}`),
     ]);
     if (!this.current(epoch) || read !== this.reads) return;
     this.patch({
@@ -112,6 +118,16 @@ export class EasyBrokerReviewSession {
     } catch (error) {
       if (this.current(epoch) && read === this.reads && !this.state.busy)
         this.patch({ error });
+    }
+  };
+  sync = async () => {
+    if (this.state.busy || !this.active) return;
+    const epoch = this.epoch, selection = this.selection, selected = this.state.selected;
+    await Promise.all([this.overview(), this.references()]);
+    if (selected) {
+      const row = await this.io.request<BrokerListing>(`${root}/imports/${selected.id}`);
+      if (this.current(epoch) && selection === this.selection && !this.state.busy && this.state.selected?.id === row.id && row.revision >= this.state.selected.revision)
+        this.patch({ selected: row });
     }
   };
   refresh = async () => {

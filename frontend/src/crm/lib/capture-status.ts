@@ -1,7 +1,7 @@
 import type { Capture } from "@/shared/lib/capture";
 
 export const captureTabs = [
-  { id: "review", label: "Por revisar" },
+  { id: "review", label: "Por atender" },
   { id: "process", label: "En proceso" },
   { id: "published", label: "Publicadas" },
   { id: "all", label: "Todas" },
@@ -67,7 +67,11 @@ const states: Record<
     icon: "✎",
   },
 };
-export function captureState(status: string) {
+export function captureState(status: string, work?: Capture["work"]) {
+  if (status === "accepted" && work?.publication) {
+    const publication = work.publication;
+    return {label: publication.ready ? "Lista para publicar" : publication.pending ? "Publicación requiere revisión" : "Publicación en preparación", next: publication.reason, tone: publication.ready ? "ready" : "waiting", icon: publication.ready ? "✓" : "◷"};
+  }
   return (
     states[status] || {
       label: "Estado no reconocido",
@@ -78,15 +82,13 @@ export function captureState(status: string) {
   );
 }
 export function captureTabForStatus(status: string): CaptureTab {
-  if (status === "submitted") return "review";
-  if (status === "approved" || status === "accepted") return "process";
+  if (status === "submitted" || status === "accepted") return "review";
+  if (status === "approved") return "process";
   if (status === "published") return "published";
   return "all";
 }
 export function capturesInTab(rows: Capture[], tab: CaptureTab) {
-  return tab === "all"
-    ? rows
-    : rows.filter((row) => captureTabForStatus(row.status) === tab);
+  return tab === "all" ? rows : rows.filter(row => row.work?.tabs ? row.work.tabs.includes(tab) : row.work?.tab ? row.work.tab === tab : tab === "review" ? row.status === "submitted" || row.status === "accepted" || !!row.pending_request?.kind : captureTabForStatus(row.status) === tab);
 }
 export function captureTitle(capture: Capture) {
   return String(

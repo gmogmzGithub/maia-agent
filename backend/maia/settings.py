@@ -31,6 +31,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "api.crm_access.CRMAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -87,6 +88,15 @@ TURN_TIMEOUT_SECONDS = 60
 WHATSAPP_ACCESS_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 WHATSAPP_BUSINESS_ACCOUNT_ID = os.getenv("WHATSAPP_BUSINESS_ACCOUNT_ID", "")
+WHATSAPP_OWNER_APPROVAL_TEMPLATE = os.getenv("WHATSAPP_OWNER_APPROVAL_TEMPLATE", "")
+WHATSAPP_OWNER_PUBLISHED_TEMPLATE = os.getenv("WHATSAPP_OWNER_PUBLISHED_TEMPLATE", "")
+WHATSAPP_OWNER_UPDATE_TEMPLATE = os.getenv("WHATSAPP_OWNER_UPDATE_TEMPLATE", "")
+WHATSAPP_OWNER_LANGUAGE = os.getenv("WHATSAPP_OWNER_LANGUAGE", "es_MX")
+WHATSAPP_AUTH_TEMPLATE = os.getenv("WHATSAPP_AUTH_TEMPLATE", "")
+WHATSAPP_AUTH_LANGUAGE = os.getenv("WHATSAPP_AUTH_LANGUAGE", "es_MX")
+PHONE_VERIFICATION_SIMULATED = os.getenv("PHONE_VERIFICATION_SIMULATED", "false").lower() == "true"
+if PHONE_VERIFICATION_SIMULATED and not DEBUG:
+    raise RuntimeError("La verificación simulada de celular requiere DEBUG y solo sirve para desarrollo")
 WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "")
 META_APP_SECRET = os.getenv("META_APP_SECRET", "")
 WHATSAPP_WEBHOOK_VERIFY_TOKEN = os.getenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "")
@@ -98,6 +108,7 @@ GOOGLE_REDIRECT_URI = os.getenv(
     "GOOGLE_REDIRECT_URI", "http://localhost:3000/api/calendar/callback"
 )
 CALENDAR_ENCRYPTION_KEY = os.getenv("CALENDAR_ENCRYPTION_KEY", "")
+GOOGLE_CALENDAR_API_ROOT = "https://www.googleapis.com/calendar/v3/"
 EASYBROKER_ENCRYPTION_KEY = os.getenv("EASYBROKER_ENCRYPTION_KEY", "")
 # Enable only after the complete privacy/delivery acceptance suite passes.
 EASYBROKER_PUBLIC_ENABLED = os.getenv("EASYBROKER_PUBLIC_ENABLED", "false").lower() == "true"
@@ -120,6 +131,9 @@ PROCRASTINATE_IMPORT_PATHS = ["worker.tasks"]
 
 # Captación: archivos privados entregados por una vista con autorización.
 MEDIA_ROOT = Path(os.getenv("CAPTURE_MEDIA_ROOT", str(BASE_DIR / "media")))
+CAPTURE_VIDEO_BUCKET = os.getenv("CAPTURE_VIDEO_BUCKET", "")
+CAPTURE_VIDEO_REGION = os.getenv("CAPTURE_VIDEO_REGION", "")
+CAPTURE_VIDEO_S3_ENDPOINT = os.getenv("CAPTURE_VIDEO_S3_ENDPOINT", "")
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.filebased.EmailBackend")

@@ -157,9 +157,11 @@ function Facts({
 }
 
 export default function Closings({
+  administrator = true,
   initialOfferId,
   onInventoryChange,
 }: {
+  administrator?: boolean;
   initialOfferId: number | null;
   onInventoryChange: () => void;
 }) {
@@ -269,6 +271,7 @@ export default function Closings({
   }, [filters, offset]);
   useEffect(() => {
     let active = true;
+    if (!administrator) return;
     const timer = setTimeout(() => {
       api<{ items: { id: string; label: string }[] }>(
         `/crm/closings/identities?q=${encodeURIComponent(identityQuery)}`,
@@ -282,7 +285,7 @@ export default function Closings({
       active = false;
       clearTimeout(timer);
     };
-  }, [identityQuery, creating, selected?.id]);
+  }, [identityQuery, creating, selected?.id, administrator]);
   useEffect(() => {
     let active = true;
     setIntentId("");
@@ -475,9 +478,9 @@ export default function Closings({
         </p>
       )}
       <div className="crm-actions">
-        <button className="button primary" disabled={busy} onClick={begin}>
+        {administrator && <button className="button primary" disabled={busy} onClick={begin}>
           + Operación histórica
-        </button>
+        </button>}
       </div>
       <div className="closing-layout" data-detail={!!selected || creating}>
         <aside>

@@ -10,6 +10,18 @@ _Avoid_: Brokerage
 Persona del equipo de una inmobiliaria que atiende operaciones y realiza el trabajo comercial que requiere intervención humana.
 _Avoid_: Broker, agente humano
 
+**Administrador de la inmobiliaria**:
+Persona del equipo que supervisa la operación completa, asigna responsables, resuelve excepciones y administra la configuración. Su intervención no constituye una aprobación adicional obligatoria para cada acción del asesor.
+_Avoid_: Asesor responsable, propietario del inmueble
+
+**Pendiente operativo**:
+Acción humana que falta para hacer avanzar un expediente o una operación, con responsable, siguiente paso y momento desde el que espera atención. Una espera automática o de un tercero no equivale por sí sola a una acción pendiente de la persona que consulta.
+_Avoid_: Total de registros, no leído, fallo técnico sin acción definida
+
+**Publicación autorizada al aceptar exclusividad**:
+Autorización previa del equipo para publicar una captación cuando el propietario acepte expresamente su acuerdo y sigan vigentes la aprobación y los requisitos. No sustituye la revisión del equipo ni la aceptación del propietario.
+_Avoid_: Aceptación automática del contrato, publicación sin revisión
+
 **Inventario de propiedades**:
 Conjunto de propiedades que una inmobiliaria ofrece en venta o renta. Pertenecer al inventario no implica que la inmobiliaria sea propietaria del inmueble.
 _Avoid_: Stock
@@ -70,6 +82,14 @@ _Avoid_: Oferta de compra del prospecto, cierre de operación
 Persona interesada en comprar o rentar una propiedad.
 _Avoid_: Lead, cliente cuando todavía solo existe interés comercial
 
+**Cita**:
+Visita a un inmueble con prospecto, asesor y horario previstos. Su estado distingue la solicitud, la confirmación y el resultado de la visita.
+_Avoid_: Horario disponible, cuando todavía no se ha solicitado una visita
+
+**Horario disponible**:
+Intervalo en el que podría agendarse una visita conforme a la disponibilidad del inmueble y del asesor. No equivale a una cita ni a una reserva confirmada.
+_Avoid_: Cita, reserva, slot
+
 **Propietario**:
 Persona dueña de un inmueble que desea ofrecerlo en venta o renta mediante la inmobiliaria. Enviar sus datos no acredita por sí solo la titularidad.
 _Avoid_: Prospecto, cuando se refiere a quien ofrece el inmueble
@@ -77,6 +97,9 @@ _Avoid_: Prospecto, cuando se refiere a quien ofrece el inmueble
 **Solicitud de captación**:
 Información que una persona envía para que la inmobiliaria evalúe incorporar un inmueble a su inventario. No equivale a una propiedad publicada.
 _Avoid_: Anuncio publicado, publicación automática
+
+**Video de captación**:
+Material audiovisual opcional de una solicitud de captación. La solicitud admite un solo video, mediante un enlace externo o un archivo cargado.
 
 **Precio solicitado**:
 Importe que el propietario propone para vender o rentar el inmueble. No equivale a una opinión de valor de la inmobiliaria.
@@ -174,6 +197,30 @@ _Avoid_: No desea mensajes, cierre automático de todas las conversaciones
 Acuerdo por el que el propietario concede a la inmobiliaria la comercialización exclusiva de su inmueble en la operación pactada. Se exige tanto para venta como para renta y no transfiere la propiedad del inmueble.
 _Avoid_: Exclusividad de venta, cuando también comprende renta; plan de publicación; propiedad de la inmobiliaria
 
+**Aceptación pendiente de exclusividad**:
+Acción que corresponde al propietario después de que el equipo aprueba su captación: revisar el acuerdo y decidir si lo acepta expresamente. No equivale a verificar su celular ni significa que el inmueble ya esté publicado.
+_Avoid_: Publicación pendiente de verificar, verificación de propiedad, aceptación automática al abrir un aviso
+
+**Notificación**:
+Comunicación motivada por un hecho o una acción pendiente, con audiencia y finalidad propias. Un mismo hecho puede informar al propietario y requerir una acción distinta del equipo.
+_Avoid_: Mensaje enviado como prueba de que la acción comercial se completó
+
+**Alerta al equipo**:
+Notificación dirigida al asesor responsable o al administrador, con información interna autorizada y el siguiente paso. Distingue información de trabajo pendiente; recibirla no resuelve ese trabajo.
+_Avoid_: Aviso al propietario, copia automática del contenido interno al cliente
+
+**Entrega de notificación**:
+Resultado independiente de comunicar un aviso a un destinatario por un canal. La aceptación del proveedor, la entrega y la lectura son hechos distintos; un resultado incierto no autoriza repetir el envío.
+_Avoid_: Notificación como sinónimo de recepción confirmada
+
+**Incidencia de entrega**:
+Problema de una entrega todavía pertinente que requiere revisión. El éxito de otro aviso no lo resuelve; una invitación que perdió vigencia deja de ofrecerse como acción actual.
+_Avoid_: Estado general del canal, nuevo pendiente comercial inferido de un mensaje fallido
+
+**Aviso al propietario**:
+Comunicación sobre cada actualización de su inmueble y su expediente: recepción, revisión, acuerdos, publicación, interés, citas y cierre, por correo y WhatsApp de forma predeterminada. Cada cambio real tiene identidad propia y resultados independientes por canal. Recibir o abrir el aviso no acepta la exclusividad ni publica el inmueble.
+_Avoid_: Seguimiento comercial al prospecto, código de verificación, recordatorio periódico
+
 **Representante autorizado**:
 Persona facultada por el propietario para gestionar la captación del inmueble. La inmobiliaria verifica esa representación antes de publicar.
 _Avoid_: Propietario, cuando actúa en nombre de otra persona
@@ -204,6 +251,18 @@ _Avoid_: Dirección verificada, colonia, cuando solo se describe cómo llegar al
 Resultado de la revisión del equipo que permite solicitar al propietario la aceptación de la exclusividad. No equivale a aceptación ni a publicación. Una corrección comercial exige una nueva revisión.
 _Avoid_: Propiedad publicada, contrato aceptado
 
+**Ficha lista para publicar**:
+Ficha de inventario procedente de captación cuya exclusividad fue aceptada y cuyos requisitos de publicación siguen vigentes, pero que aún no se ha publicado. La aprobación de la solicitud por sí sola no alcanza este estado.
+_Avoid_: Propiedad publicada, solicitud recién aprobada
+
 **Copia de contrato de exclusividad**:
 Documento con el contenido comercial y las condiciones que se presentan al propietario para aceptar la exclusividad. La copia enviada conserva el contenido de su aprobación, aunque después cambie la solicitud.
 _Avoid_: Formulario actual, cuando se habla de una copia ya emitida
+
+**Recorrido del propietario**:
+Trámite del propietario desde el envío de una solicitud de captación hasta la revisión, la aceptación expresa de exclusividad, la publicación y las actualizaciones de su inmueble. Cada etapa conserva quién debe actuar y qué falta para avanzar.
+_Avoid_: Publicación como nombre de todo el trámite, aceptación implícita de exclusividad
+
+**Recorrido del prospecto**:
+Atención de una persona desde su búsqueda de inmueble hasta el contacto, la coordinación de citas y la intervención del equipo cuando corresponda. Explorar inmuebles no implica registrar su identidad ni autorizar seguimiento.
+_Avoid_: Registro obligatorio para explorar, permiso de seguimiento inferido de una consulta

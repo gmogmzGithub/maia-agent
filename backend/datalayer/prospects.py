@@ -1,6 +1,7 @@
 """Prospect capture, ownership and CRM changes. Browser identity stays on Conversation."""
 
 import re
+import uuid
 
 import phonenumbers
 from django.core.exceptions import ValidationError
@@ -12,10 +13,11 @@ from datalayer.models import (
     Advisor,
     Conversation,
     Message,
-    Notification,
     Prospect,
     ProspectEvent,
 )
+from datalayer.notifications import conversation_notice as notice
+from datalayer.phone_verification import contact_verified, evidence_allowed
 from datalayer.schemas import ContactInput, ContactNameInput, InterestInput
 
 
@@ -62,11 +64,15 @@ def prepare_declared_phone(conversation, name=""):
                     phonenumbers.format_number(match.number, phonenumbers.PhoneNumberFormat.E164)
                 )
     if len(phones) == 1:
+        phone = phones.pop()
+        if phone != conversation.contact_candidate.get("phone"):
+            conversation.phone_verification_version = uuid.uuid4()
+            conversation.verified_phone, conversation.phone_verified_at = "", None
         conversation.contact_candidate = {
-            "phone": phones.pop(),
+            "phone": phone,
             "name": name.strip() or conversation.contact_candidate.get("name", ""),
         }
-        conversation.save(update_fields=["contact_candidate", "updated_at"])
+        conversation.save(update_fields=["contact_candidate", "phone_verification_version", "verified_phone", "phone_verified_at", "updated_at"])
 
 
 def is_paused(conversation):
@@ -74,31 +80,6 @@ def is_paused(conversation):
         conversation.prospect_id is not None
         and Prospect.objects.filter(pk=conversation.prospect_id, automation_paused=True).exists()
     )
-
-
-@transaction.atomic
-def notice(conversation, reason, key, summary=""):
-    from worker.dispatch import enqueue_notification
-
-    advisor_id = conversation.advisor_id
-    if conversation.prospect_id:
-        advisor_id = Prospect.objects.get(pk=conversation.prospect_id).advisor_id
-    notification, created = Notification.objects.get_or_create(
-        event_key=key,
-        defaults={
-            "conversation": conversation,
-            "reason": reason,
-            "summary": summary[:1000],
-            "advisor_id": advisor_id,
-        },
-    )
-    if created:
-        if conversation.prospect_id:
-            from django.utils import timezone
-
-            Prospect.objects.filter(pk=conversation.prospect_id).update(updated_at=timezone.now())
-        enqueue_notification(notification.pk)
-    return notification
 
 
 def record_name(conversation, arguments):
@@ -136,6 +117,9 @@ def record_interest(conversation, arguments):
         first = properties.get(data.property_ids[0]) if data.property_ids else None
         conversation.advisor = first.advisor if first and first.advisor_id else default_advisor()
     conversation.interests.add(*new_ids)
+    from datalayer.owner_notices import property_activity
+    for property_id in new_ids:
+        property_activity(property_id, f"interest:{conversation.pk}:{property_id}", "Hay interés en tu propiedad", "Una persona expresó interés en tu inmueble. Tu asesor coordinará la atención y te avisaremos de los siguientes pasos.")
     if data.human_requested:
         conversation.human_requested = True
     conversation.save(
@@ -164,7 +148,7 @@ def record_interest(conversation, arguments):
         )
     return {
         "recorded": True,
-        "contact_registered": bool(conversation.declared_phone),
+        "contact_registered": contact_verified(conversation),
         "human_request_recorded": data.human_requested,
         "pending_confirmation": bool(conversation.contact_candidate),
         "detail": "Solicitud registrada en el CRM. El envío de Telegram tiene su propio estado; no afirmes que fue entregado.",
@@ -179,7 +163,7 @@ def prepare_contact(conversation, arguments):
             "error": "contact_already_registered",
             "detail": "Pide al asesor corregir el número registrado.",
         }
-    if conversation.declared_phone:
+    if conversation.declared_phone and contact_verified(conversation):
         return {
             "contact_registered": True,
             "detail": "El contacto ya está registrado en esta conversación. Continúa sin pedir otra confirmación.",
@@ -189,15 +173,19 @@ def prepare_contact(conversation, arguments):
             "error": "interest_required",
             "detail": "Registra primero el interés o la solicitud humana expresada.",
         }
+    if conversation.verified_phone != phone:
+        conversation.verified_phone, conversation.phone_verified_at = "", None
+    if phone != conversation.contact_candidate.get("phone"):
+        conversation.phone_verification_version = uuid.uuid4()
     conversation.contact_candidate = {
         "phone": phone,
         "name": data.name.strip() or conversation.contact_name,
     }
-    conversation.save(update_fields=["contact_candidate", "updated_at"])
+    conversation.save(update_fields=["contact_candidate", "phone_verification_version", "verified_phone", "phone_verified_at", "updated_at"])
     return {
         "pending_confirmation": True,
         "phone": phone,
-        "detail": "El website muestra el número para que la persona lo confirme. No hay registro de prospecto hasta ese clic; no se envía SMS.",
+        "detail": "El website permite solicitar un código por WhatsApp y verificar el celular. No pidas ni recibas el código en el chat. Preparar el número no lo verifica.",
     }
 
 
@@ -209,12 +197,14 @@ def confirm_contact(conversation_id, owner_browser_id, data):
         pk=conversation_id, browser_id=owner_browser_id
     )
     phone = normalize_phone(data.phone)
-    if conversation.declared_phone == phone:
+    if conversation.declared_phone == phone and contact_verified(conversation):
         return conversation
-    if conversation.declared_phone:
+    if conversation.declared_phone and conversation.declared_phone != phone:
         raise ValidationError({"phone": "El asesor debe corregir el número ya registrado."})
     if phone != conversation.contact_candidate.get("phone"):
         raise ValidationError({"phone": "Confirma el número que aparece en la conversación."})
+    if conversation.verified_phone != phone or not conversation.phone_verified_at or not evidence_allowed(conversation):
+        raise ValidationError({"phone": "Verifica tu celular con el código recibido por WhatsApp."})
     prospect, created = Prospect.objects.get_or_create(
         phone=phone,
         defaults={
@@ -242,18 +232,23 @@ def confirm_contact(conversation_id, owner_browser_id, data):
         ]
     )
     prospect.properties.add(*conversation.interests.all())
+    from datalayer.owner_notices import property_activity
+    for property_id in conversation.interests.values_list("pk", flat=True):
+        property_activity(property_id, f"contact:{conversation.pk}:{property_id}", "Una persona interesada confirmó su contacto", "Una persona interesada en tu inmueble confirmó su contacto. Tu asesor tiene el seguimiento a su cargo.")
     from datalayer.followups import ensure_cycle
 
     ensure_cycle(conversation)
     ProspectEvent.objects.create(
         prospect=prospect,
-        description="Nueva conversación asociada por celular declarado; identidad sin verificar.",
+        description="Verificación simulada de celular, sin comprobar posesión."
+        if conversation.phone_verification_simulated else "Celular verificado por código de WhatsApp; identidad personal sin acreditar.",
     )
     notice(
         conversation,
         "new_prospect" if created else "new_interest",
         f"contact:{conversation.pk}",
-        "Contacto confirmado en el website. Identidad sin verificar.",
+        "Verificación simulada de celular, sin comprobar posesión."
+        if conversation.phone_verification_simulated else "Celular verificado en el website. Identidad personal sin acreditar.",
     )
     Message.objects.create(
         conversation=conversation,
@@ -296,6 +291,11 @@ def save_advisor(data, advisor=None):
 def update_prospect(prospect_id, data, actor):
     list(Conversation.objects.select_for_update().filter(prospect_id=prospect_id).order_by("pk"))
     prospect = Prospect.objects.select_for_update().get(pk=prospect_id)
+    if actor is not None:
+        from datalayer.access import Access
+        access = Access(actor)
+        access.require_record(prospect, "prospect")
+        access.require_assignment(data.advisor_id)
     if data.advisor_id and not Advisor.objects.filter(pk=data.advisor_id).exists():
         raise ValidationError({"advisor_id": "Selecciona un asesor existente."})
     changes = []
