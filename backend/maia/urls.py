@@ -1,12 +1,15 @@
 from django.contrib import admin
 from django.urls import path
 
-from api import capture, capture_mail, closings, easybroker, location
+from api import capture, capture_mail, closings, easybroker, location, phone_verification, team
 from api.auth import login_view, logout_view, session_view
 from api.routes import api
 from api.whatsapp import webhook
 
 urlpatterns = [
+    path("api/team/invitation", team.invitation),
+    path("api/crm/team", team.members),
+    path("api/phone-verification", phone_verification.verification),
     path("api/crm/easybroker/connections", easybroker.connection_list),
     path("api/crm/easybroker/connections/<uuid:connection_id>/actions", easybroker.connection_action),
     path("api/crm/easybroker/connections/<uuid:connection_id>/sync", easybroker.sync),
@@ -35,6 +38,7 @@ urlpatterns = [
     path("api/capture/requests/<uuid:capture_id>/contract", capture.contract_document),
     path("api/capture/requests/<uuid:capture_id>/upload", capture.upload),
     path("api/capture/assets/<uuid:asset_id>", capture.asset),
+    path("api/capture/videos/<uuid:video_id>", capture.video),
     path("api/crm/captures", capture.crm_list),
     path("api/crm/captures/<uuid:capture_id>", capture.crm_detail),
     path("api/whatsapp/webhook", webhook),

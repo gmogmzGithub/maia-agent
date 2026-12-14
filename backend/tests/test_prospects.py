@@ -7,6 +7,7 @@ import pytest
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
+from django.utils import timezone
 
 from datalayer.conversations import receive_message
 from datalayer.models import (
@@ -78,6 +79,8 @@ def register(conversation, property_ids=(), phone=PHONE, human=False):
             conversation, {"property_ids": list(property_ids), "human_requested": human}
         )
         prepare_contact(conversation, {"phone": phone, "name": "PRUEBA · Visitante"})
+        conversation.verified_phone, conversation.phone_verified_at = phone, timezone.now()
+        conversation.save(update_fields=["verified_phone", "phone_verified_at"])
     return confirm_contact(
         conversation.pk,
         conversation.browser_id,
@@ -153,6 +156,9 @@ def test_contact_requires_interest_explicit_confirmation_and_deduplicates(prop):
         ).status_code
         == 422
     )
+    assert post(client, base + "/confirm", {"phone": PHONE, "confirmed": True}, headers).status_code == 422
+    # This test exercises registration after possession was checked; OTP has its own suite.
+    Conversation.objects.filter(pk=conversation.pk).update(verified_phone=PHONE, phone_verified_at=timezone.now())
     first = post(client, base + "/confirm", {"phone": PHONE, "confirmed": True}, headers)
     assert first.status_code == 200 and first.json()["contact_registered"]
     assert Prospect.objects.get().advisor_id == prop.advisor_id
@@ -669,6 +675,8 @@ def test_confirm_rolls_back_if_notification_cannot_be_queued(prop, monkeypatch):
     with transaction.atomic():
         record_interest(conversation, {"property_ids": [prop.pk]})
         prepare_contact(conversation, {"phone": PHONE})
+        conversation.verified_phone, conversation.phone_verified_at = PHONE, timezone.now()
+        conversation.save(update_fields=["verified_phone", "phone_verified_at"])
 
     def fail(*args, **kwargs):
         raise RuntimeError("queue unavailable")

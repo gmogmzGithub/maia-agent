@@ -1,5 +1,4 @@
 """The property is the source of commercial facts, even when no operation closes."""
-
 from datetime import date
 
 from django.core.exceptions import ValidationError
@@ -7,8 +6,9 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
+from datalayer.access import require_buyer, require_record
 from datalayer.closing_schemas import Characteristics, ClosingData
-from datalayer.models import Capture, CaptureEvent, Property, PropertyEvent
+from datalayer.models import Capture, Property, PropertyEvent
 
 
 class PrivatePropertyData(BaseModel):
@@ -116,39 +116,6 @@ def record(offer, actor, action, reason=""):
     )
 
 
-def record_capture(capture, actor, action, reason=""):
-    private = capture_facts(capture.data).model_dump(mode="json")
-    safe = {
-        key: capture.data.get(key)
-        for key in (
-            "operation",
-            "kind",
-            "subtype",
-            "state",
-            "municipality",
-            "neighborhood",
-            "price",
-            "currency",
-            "land_m2",
-            "area_m2",
-            "private_m2",
-        )
-    }
-    safe["private_data"] = private
-    CaptureEvent.objects.create(
-        capture=capture,
-        actor=actor,
-        actor_email=actor.email if actor else "",
-        action=action,
-        summary=reason[:1000],
-        snapshot=safe,
-    )
-    if capture.property_id:
-        offer = Property.objects.get(pk=capture.property_id)
-        if action == "withdraw":
-            offer.withdrawn_at = timezone.now()
-            offer.save(update_fields=["withdrawn_at"])
-        record(offer, actor, action, reason)
 
 
 @transaction.atomic
@@ -160,6 +127,7 @@ def withdraw(actor, offer_id, reason, expected):
         raise ValidationError("Indica el motivo de la retirada, hasta 1000 caracteres.")
     capture = Capture.objects.select_for_update().filter(property_id=offer_id).first()
     offer = Property.objects.select_for_update().get(pk=offer_id)
+    require_record(actor, offer, "property")
     ensure_offer_open(offer)
     if snapshot(offer) != expected:
         raise ClosingConflict("La propiedad cambió. Revisa su ficha antes de continuar.")
@@ -192,6 +160,7 @@ def result(actor, offer_id):
     closings.staff(actor)
     Capture.objects.select_for_update().filter(property_id=offer_id).first()
     offer = Property.objects.select_for_update().get(pk=offer_id)
+    require_record(actor, offer, "property")
     profile = facts(offer)
     return {
         "property": managed_property(offer),
@@ -235,11 +204,14 @@ def prepare(actor, offer_id, value):
     closings.authorized(actor)
     Capture.objects.select_for_update().filter(property_id=offer_id).first()
     offer = Property.objects.select_for_update().get(pk=offer_id)
+    require_record(actor, offer, "property")
     closings.ensure_offer_open(offer)
     if snapshot(offer) != value.get("source"):
         raise closings.ClosingConflict(
             "La ficha cambió. Vuelve a revisar los datos de la propiedad."
         )
+    if value.get("buyer_id"):
+        require_buyer(actor, value["buyer_id"], offer_id)
     when = date.fromisoformat(value["date"])
     data = facts(offer).model_dump(mode="json")
     data.update(
@@ -274,6 +246,7 @@ def restore(actor, offer_id, reason, expected):
     closings.staff(actor)
     capture = Capture.objects.select_for_update().filter(property_id=offer_id).first()
     offer = Property.objects.select_for_update().get(pk=offer_id)
+    require_record(actor, offer, "property")
     closings.ensure_offer_open(offer)
     if snapshot(offer) != expected:
         raise closings.ClosingConflict("La propiedad cambió. Actualiza su ficha.")
@@ -296,7 +269,8 @@ def restore(actor, offer_id, reason, expected):
         capture.verified_at = None
         capture.revision += 1
         capture.save(update_fields=["status", "verified_at", "revision", "updated_at"])
-        record_capture(capture, actor, "restore", reason)
+        from datalayer.capture_events import record_change
+        record_change(capture, actor, "restore", reason)
     else:
         record(offer, actor, "restore", reason)
     return offer

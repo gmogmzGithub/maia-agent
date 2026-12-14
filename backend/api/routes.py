@@ -15,6 +15,7 @@ from api.followups import chat as followup_chat
 from api.followups import crm as followup_crm
 from api.prospects import chat as prospect_chat
 from api.prospects import crm as prospect_crm
+from datalayer.access import commercial_property
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.inventory import (
     managed_property,
@@ -103,7 +104,7 @@ crm = Router(auth=SessionAuthIsStaff())
 
 @crm.get("/properties", response=list[ManagedProperty], operation_id="core_api_crm_properties")
 def crm_properties(request):
-    return [managed_property(prop) for prop in Property.objects.order_by("-updated_at")]
+    return [commercial_property(prop, request.user) for prop in Property.objects.order_by("-updated_at")]
 
 
 @crm.post("/properties", response=ManagedProperty, operation_id="core_api_create_property")

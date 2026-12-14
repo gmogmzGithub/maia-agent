@@ -1438,6 +1438,100 @@
         ]
       }
     },
+    "/api/crm/attention": {
+      "get": {
+        "operationId": "api_appointments_attention_summary",
+        "summary": "Attention Summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/pending-work": {
+      "get": {
+        "operationId": "api_appointments_pending_work",
+        "summary": "Pending Work",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/properties/{property_id}/participants": {
+      "get": {
+        "operationId": "api_appointments_property_participants",
+        "summary": "Property Participants",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "property_id",
+            "schema": {
+              "title": "Property Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/visits/options": {
       "get": {
         "operationId": "api_appointments_public_options",
@@ -3423,6 +3517,11 @@
           "contact_registered": {
             "default": false,
             "title": "Contact Registered",
+            "type": "boolean"
+          },
+          "contact_verification_simulated": {
+            "default": false,
+            "title": "Contact Verification Simulated",
             "type": "boolean"
           },
           "automation_paused": {

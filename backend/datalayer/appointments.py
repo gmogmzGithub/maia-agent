@@ -16,11 +16,11 @@ from datalayer.models import (
     BookingPolicy,
     CalendarConnection,
     Conversation,
-    Notification,
     Property,
     Prospect,
     ProspectEvent,
 )
+from datalayer.notifications import appointment_result as notify_appointment  # noqa: F401 - existing callers
 from worker.google_calendar import CalendarError, GoogleCalendar
 
 LOCAL = ZoneInfo("America/Mexico_City")
@@ -245,48 +245,7 @@ def proposal_output(proposal):
     }
 
 
-def notify_appointment(appointment, key, summary, *, headline=None, notify_client=True):
-    from datalayer.public_history import public_title
-    from worker.dispatch import enqueue_notification
-
-    if notify_client and appointment.conversation.channel == "whatsapp":
-        from datalayer.whatsapp import reply
-
-        if not appointment.conversation.whatsapp_deliveries.filter(
-            event_key=f"visit-result:{key}"
-        ).exists():
-            when = visit_time(appointment.start, appointment.end)
-            if appointment.status == "cancelled":
-                public_summary = f"Listo, tu visita a {public_title(appointment.property)} quedó cancelada. Cuando quieras retomarla, escríbeme."
-            elif appointment.status == "confirmed":
-                public_summary = f"Tu visita a {public_title(appointment.property)} ya quedó agendada para el {when}, hora de Guadalajara. Te recibirá {appointment.advisor.name}."
-            else:
-                public_summary = "Todavía no pude completar el cambio de tu visita. Dejé la solicitud para que tu asesor la revise."
-            reply(appointment.conversation, public_summary, f"visit-result:{key}")
-
-    recipients = {appointment.advisor_id, appointment.prospect.advisor_id} - {None}
-    for advisor_id in recipients:
-        notice, created = Notification.objects.get_or_create(
-            event_key=f"visit:{key}:{advisor_id}",
-            defaults={
-                "conversation": appointment.conversation,
-                "advisor_id": advisor_id,
-                "reason": "appointment",
-                "summary": summary[:1000],
-                "payload": {
-                    "_visit": {
-                        "headline": headline or "Visita requiere atención",
-                        "property": appointment.property.title,
-                        "when": visit_time(appointment.start, appointment.end),
-                        "attention": headline is None,
-                    }
-                },
-            },
-        )
-        if created:
-            enqueue_notification(notice.pk)
-
-
+@transaction.atomic
 def pending_request(conversation, summary):
     from datalayer.prospects import notice
 
@@ -392,8 +351,15 @@ def submit(
     # Global short lock keeps the small pilot simple. No Google call under it.
     policy = booking_policy(lock=True)
     conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+    if actor is not None:
+        from datalayer.access import Access
+        Access(actor).require_appointment(conversation, prop, appointment)
     if not conversation.prospect_id or not conversation.declared_phone:
         reject("Confirma primero el celular en esta conversación.")
+    from datalayer.phone_verification import contact_verified
+
+    if actor is None and not contact_verified(conversation):
+        reject("Verifica primero tu celular por WhatsApp desde el formulario.")
     existing = AppointmentOperation.objects.filter(request_id=request_id).first()
     if existing:
         if existing.appointment.conversation_id != conversation.pk or existing.action != action:
@@ -473,6 +439,8 @@ def submit(
     FollowupCycle.objects.filter(
         prospect_id=conversation.prospect_id, closed_at__isnull=True
     ).update(suspended=True, reason="appointment")
+    from datalayer.owner_notices import appointment_requested
+    appointment_requested(appointment, operation)
     enqueue_appointment(operation.pk)
     return appointment
 

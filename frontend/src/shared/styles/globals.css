@@ -1252,3 +1252,4 @@ td small {
     width: 100%;
   }
 }
+.live-status{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;line-height:1.6;color:#64785f;margin:6px 0 12px;}.live-status>span{font-size:8px;color:#5b845c;}.live-status-retrying,.live-status-retrying>span{color:#956719;}.live-status-paused,.live-status-paused>span{color:#8a8c7f;}

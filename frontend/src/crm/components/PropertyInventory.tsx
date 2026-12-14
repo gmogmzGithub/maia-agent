@@ -1,7 +1,7 @@
 "use client";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, labels, money, type ManagedProperty } from "@/shared/lib/api";
 import "@/crm/styles/inventory.css";
 
@@ -20,11 +20,19 @@ const normalize = (value: string) =>
 
 export default function PropertyInventory({
   properties,
+  canManage = () => true,
   onEdit,
   onOutcome,
   onChange,
+  readyIds = [],
+  readyAvailable = true,
+  attentionOnly = false,
 }: {
   properties: ManagedProperty[];
+  canManage?: (property: ManagedProperty) => boolean;
+  readyIds?: number[];
+  readyAvailable?: boolean;
+  attentionOnly?: boolean;
   onEdit: (property: ManagedProperty) => void;
   onOutcome?: (
     property: ManagedProperty,
@@ -32,9 +40,13 @@ export default function PropertyInventory({
   ) => void;
   onChange: (property: ManagedProperty) => void;
 }) {
+  const [linkedId, setLinkedId] = useState<number | null>(null);
+  useEffect(() => { const value = new URLSearchParams(window.location.search).get("inventory"); if (value) setLinkedId(Number(value)); }, []);
   const [filters, setFilters] = useState(emptyFilters);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState<ManagedProperty | null>(null);
+  const [readyOnly, setReadyOnly] = useState(false);
   const [result, setResult] = useState("");
   const words = normalize(filters.query).trim().split(/\s+/).filter(Boolean);
   const visible = properties.filter((p) => {
@@ -48,6 +60,8 @@ export default function PropertyInventory({
       ].join(" "),
     );
     return (
+      (!linkedId || linkedId === p.id) &&
+      (!(attentionOnly || readyOnly) || readyIds.includes(p.id)) &&
       words.every((word) => text.includes(word)) &&
       (!filters.publication ||
         p.published === (filters.publication === "published")) &&
@@ -56,7 +70,7 @@ export default function PropertyInventory({
       (!filters.municipality || p.municipality === filters.municipality)
     );
   });
-  const activeFilters = Object.values(filters).some(Boolean);
+  const activeFilters = !!linkedId || readyOnly || Object.values(filters).some(Boolean);
 
   async function publish(property: ManagedProperty) {
     setPending(property.id);
@@ -85,6 +99,7 @@ export default function PropertyInventory({
 
   return (
     <section aria-label="Inventario de propiedades">
+      <div className="inventory-filter-summary"><p>Publicar una ficha la hace visible en el catálogo.</p><button className="button secondary" aria-pressed={readyOnly} disabled={!readyAvailable} onClick={() => setReadyOnly(!readyOnly)}>Listas para publicar · {readyAvailable ? readyIds.length : "…"}</button></div>
       <div className="inventory-filters">
         <label className="inventory-query">
           Buscar propiedad
@@ -155,12 +170,13 @@ export default function PropertyInventory({
         {activeFilters && (
           <button
             className="link-button"
-            onClick={() => setFilters(emptyFilters)}
+            onClick={() => { setFilters(emptyFilters); setLinkedId(null); setReadyOnly(false); }}
           >
             Limpiar filtros
           </button>
         )}
       </div>
+      {confirmation && <div className="crm-attention-context"><p>¿{confirmation.published ? "Despublicar" : "Publicar"} <strong>{confirmation.title}</strong>?{confirmation.published ? " Las citas existentes se conservan." : " Será visible en el catálogo público."}</p><button className="button primary" onClick={() => { const property = confirmation; setConfirmation(null); void publish(property); }}>Confirmar</button><button className="link-button" onClick={() => setConfirmation(null)}>Cancelar</button></div>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
       {result && (
         <p className="inventory-action-result" role="status">
@@ -175,7 +191,7 @@ export default function PropertyInventory({
                 <th>Propiedad</th>
                 <th>Operación</th>
                 <th>Precio</th>
-                <th>Publicación</th>
+                <th>Estado comercial</th><th>Publicación y origen</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -189,33 +205,25 @@ export default function PropertyInventory({
                       {p.origin === "easybroker" && " · EasyBroker, última oferta aplicada"}
                     </small>
                   </td>
-                  <td>{labels[p.operation]}</td>
-                  <td>
+                  <td data-label="Operación">{labels[p.operation]}</td>
+                  <td data-label="Precio">
                     {money(p.price, p.currency || "MXN") +
                       " " +
                       (p.currency || "MXN")}
                     {p.operation === "rent" && <small>por mes</small>}
                   </td>
-                  <td>
+                  <td data-label="Estado">{({available:"Disponible",sold:"Vendida",rented:"Rentada",withdrawn:"Retirada"} as Record<string,string>)[p.commercial_status] || p.commercial_status}</td>
+                  <td data-label="Publicación">
+                    <small>{p.origin === "easybroker" ? "EasyBroker" : p.capture_id ? "Captación" : "Alta directa"}</small>
                     <span
                       className={`status-pill ${p.published ? "published" : "draft"}`}
                     >
                       {p.published ? "Publicada" : "No publicada"}
                     </span>
-                    {p.commercial_status !== "available" && (
-                      <small>
-                        {(
-                          {
-                            sold: "Vendida",
-                            rented: "Rentada",
-                            withdrawn: "Retirada",
-                          } as Record<string, string>
-                        )[p.commercial_status] || "Conservada en historial"}
-                      </small>
-                    )}
+
                   </td>
                   <td>
-                    <div className="inventory-row-actions">
+                    {canManage(p) ? <div className="inventory-row-actions">
                       <button
                         className="button secondary"
                         disabled={
@@ -223,7 +231,7 @@ export default function PropertyInventory({
                           p.commercial_status !== "available"
                         }
                         aria-label={`${p.published ? "Despublicar" : "Publicar"} ${p.title}`}
-                        onClick={() => void publish(p)}
+                        onClick={() => setConfirmation(p)}
                       >
                         {pending === p.id
                           ? "Guardando…"
@@ -231,6 +239,7 @@ export default function PropertyInventory({
                             ? "Despublicar"
                             : "Publicar"}
                       </button>
+                      {p.capture_id && <a className="link-button" href={`/crm?capture=${p.capture_id}`}>Ver solicitud ↗</a>}
                       <button
                         className="link-button"
                         disabled={pending === p.id}
@@ -271,7 +280,7 @@ export default function PropertyInventory({
                           Historial
                         </button>
                       )}
-                    </div>
+                    </div> : <span>Expediente del asesor responsable</span>}
                   </td>
                 </tr>
               ))}

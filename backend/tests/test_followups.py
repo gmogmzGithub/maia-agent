@@ -1065,3 +1065,9 @@ def test_retry_pilot_keeps_five_minute_spacing_when_failed_days_are_not_adjacent
     retry, created = start_pilot(cycle.prospect.phone, retry_cycle_id=cycle.pk)
     assert created and cycle_days(retry) == (14, 28)
     assert due_date(retry, 28) - due_date(retry, 14) == timedelta(minutes=5)
+
+
+def test_owner_milestone_templates_never_become_sales_followups(setup, settings):
+    _, cycle, template, _ = setup
+    settings.WHATSAPP_OWNER_APPROVAL_TEMPLATE = template.name
+    assert template_options(cycle) == []

@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -125,6 +126,8 @@ def mark_intent(conversation):
 
 @transaction.atomic
 def ensure_cycle(conversation, *, new=False, actor=None):
+    if conversation.phone_verification_simulated:
+        return None
     if not conversation.prospect_id:
         return None
     if not conversation.intent_started_at:
@@ -213,6 +216,8 @@ def set_permission(conversation, allowed, *, actor=None):
 
 def eligible(cycle, now):
     prospect, conversation = cycle.prospect, cycle.conversation
+    if conversation.phone_verification_simulated:
+        return "simulated_phone"
     if (
         cycle.intent_id
         and SearchIntent.objects.filter(pk=cycle.intent_id, resolved_at__isnull=False).exists()
@@ -337,7 +342,9 @@ def template_options(cycle, day=None):
     options = []
     import re
 
-    templates = WhatsAppTemplate.objects.filter(status="APPROVED")
+    templates = WhatsAppTemplate.objects.filter(status="APPROVED").exclude(name__in=[
+        settings.WHATSAPP_OWNER_APPROVAL_TEMPLATE, settings.WHATSAPP_OWNER_PUBLISHED_TEMPLATE, settings.WHATSAPP_OWNER_UPDATE_TEMPLATE,
+    ])
     if cycle.pilot:
         names = PILOT_TEMPLATES
         if day is not None and DAYS.index(day) < 3:

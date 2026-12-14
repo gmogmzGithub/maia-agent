@@ -1,5 +1,4 @@
 """Staff-only HTTP transport for the closing registry."""
-
 from functools import wraps
 
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
@@ -8,6 +7,7 @@ from django.http import JsonResponse
 
 from api.capture import body, endpoint
 from datalayer import closings
+from datalayer.access import administrator, scope
 from datalayer.models import (
     Closing,
     ClosingRevision,
@@ -53,7 +53,7 @@ def listing(request):
         )
     if request.method != "GET":
         return JsonResponse({}, status=405)
-    rows = ClosingRevision.objects.filter(number=F("closing__revision")).select_related("closing")
+    rows = ClosingRevision.objects.filter(number=F("closing__revision"), closing__in=scope(Closing.objects.all(), request.user, "closing")).select_related("closing")
     for query, field in [
         ("status", "closing__status"),
         ("operation", "operation"),
@@ -76,7 +76,7 @@ def listing(request):
             ],
             "count": rows.count(),
             "can_confirm": closings.can_confirm(request.user),
-            "admin": request.user.is_superuser,
+            "admin": administrator(request.user),
             "user_id": request.user.pk,
         }
     )
@@ -241,6 +241,9 @@ def searches(request):
     if request.method != "GET":
         return JsonResponse({}, status=405)
     prospect_id = int(request.GET["prospect_id"])
+    from datalayer.models import Prospect
+    if not scope(Prospect.objects.filter(pk=prospect_id), request.user, "prospect").exists():
+        return JsonResponse({"items": [], "managed_elsewhere": True})
     return JsonResponse(
         {
             "items": [

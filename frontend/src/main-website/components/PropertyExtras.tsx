@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/shared/lib/api";
 import type { Property } from "@/shared/lib/api";
 import LocationMap from "@/shared/components/LocationMap";
+import PropertyVideo from "@/shared/components/PropertyVideo";
 import "@/shared/styles/capture.css";
 
 export default function PropertyExtras({ property }: { property: Property }) {
@@ -39,6 +40,10 @@ export default function PropertyExtras({ property }: { property: Property }) {
     list(key).filter(
       (x) => x.startsWith("https://") || x.startsWith("/api/capture/assets/"),
     );
+  const storedVideo = typeof details.capture_video === "string" &&
+    /^\/api\/capture\/videos\/[0-9a-f-]{36}$/.test(details.capture_video)
+    ? details.capture_video : null;
+  const videoLinks = links("videos");
   return (
     <>
       {property.subtype && <p>Subtipo: {property.subtype}</p>}
@@ -86,7 +91,6 @@ export default function PropertyExtras({ property }: { property: Property }) {
         )}
       {[
         ["plans", "Planos"],
-        ["videos", "Videos"],
         ["tours", "Recorridos 360°"],
       ].map(
         ([key, label]) =>
@@ -107,6 +111,12 @@ export default function PropertyExtras({ property }: { property: Property }) {
               ))}
             </section>
           ),
+      )}
+      {(storedVideo || videoLinks.length > 0) && (
+        <section>
+          <h2>{videoLinks.length > 1 ? "Videos" : "Video"}</h2>
+          <PropertyVideo url={storedVideo} links={videoLinks} />
+        </section>
       )}
     </>
   );

@@ -1,0 +1,97 @@
+[
+  {
+    "name": "maia_propietario_acuerdo",
+    "language": "es_MX",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Tu propiedad {{1}} fue aprobada. Revisa y acepta el acuerdo de exclusividad para que el equipo pueda publicarla.",
+        "example": {
+          "body_text": [
+            [
+              "Casa con patio"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "URL",
+            "text": "Revisar acuerdo",
+            "url": "https://TU_DOMINIO/propietarios?capture={{1}}",
+            "example": [
+              "https://TU_DOMINIO/propietarios?capture=00000000-0000-4000-8000-000000000001"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "maia_propietario_publicada",
+    "language": "es_MX",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Tu propiedad {{1}} ya está publicada en Maia. Puedes consultar su ficha desde el siguiente botón.",
+        "example": {
+          "body_text": [
+            [
+              "Casa con patio"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "URL",
+            "text": "Ver publicación",
+            "url": "https://TU_DOMINIO/propiedades/{{1}}",
+            "example": [
+              "https://TU_DOMINIO/propiedades/1"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "maia_propietario_actualizacion",
+    "language": "es_MX",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Actualización de {{1}}: {{2}}. Registrada el {{3}}. Consulta tu expediente para ver el estado actual.",
+        "example": {
+          "body_text": [
+            [
+              "Casa con patio",
+              "Recibimos tu aceptación de exclusividad",
+              "13/12/2026 18:00 (hora de Ciudad de México)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "URL",
+            "text": "Ver actualización",
+            "url": "https://TU_DOMINIO/propietarios?capture={{1}}",
+            "example": [
+              "https://TU_DOMINIO/propietarios?capture=00000000-0000-4000-8000-000000000001"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

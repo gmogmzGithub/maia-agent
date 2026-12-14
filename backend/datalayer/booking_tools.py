@@ -93,10 +93,12 @@ def visit_tool(conversation_id, revision, name, arguments):
         )
     if name != "prepare_visit":
         return {"error": "unknown_tool"}
-    if not conversation.declared_phone or not conversation.prospect_id:
+    from datalayer.phone_verification import contact_verified
+
+    if not contact_verified(conversation) or not conversation.prospect_id:
         return {
             "error": "contact_required",
-            "detail": "Pide confirmar su celular con el formulario antes de reservar.",
+            "detail": "Pide verificar su celular por WhatsApp desde el formulario antes de reservar. No pidas el código en el chat.",
         }
     action = arguments.get("action", "create")
     if action not in {"create", "move", "cancel"}:

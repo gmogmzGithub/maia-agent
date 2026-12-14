@@ -1,14 +1,18 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
 import { useEffect, useState } from "react";
 import { api, type Advisor } from "@/shared/lib/api";
 import CalendarConnect from "@/crm/components/CalendarConnect";
 
-export default function Advisors() {
+export default function Advisors({ pendingIds, active = true, administrator = true, ownAdvisorId }: { pendingIds?: number[]; active?: boolean; administrator?: boolean; ownAdvisorId?: number | null }) {
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
   const [editing, setEditing] = useState<Advisor | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [members, setMembers] = useState<{advisor_id:number;email:string;linked:boolean}[]>([]);
+  useEffect(() => { if (administrator) void api<{members:{advisor_id:number;email:string;linked:boolean}[]}>("/crm/team").then(value => setMembers(value.members)).catch(() => setError("No pudimos consultar los accesos.")); }, [administrator]);
   const [busy, setBusy] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
   async function load() {
@@ -31,6 +35,7 @@ export default function Advisors() {
     }
     void load();
   }, []);
+  useLiveRefresh(async () => { setAdvisors(await api<Advisor[]>("/crm/advisors")); }, active && !busy);
   return (
     <section className="crm-workspace">
       <h2>Asesores y avisos privados</h2>
@@ -50,7 +55,7 @@ export default function Advisors() {
           generales.
         </div>
       )}
-      <form
+      {administrator && <form
         key={editing?.id ?? "new"}
         className="editor advisor-editor"
         onSubmit={async (e) => {
@@ -151,9 +156,11 @@ export default function Advisors() {
             {busy ? "Guardando…" : "Guardar asesor"}
           </button>
         </div>
-      </form>
+      </form>}
+      {message && <p role="status">{message}</p>}
+      {!administrator && error && <ErrorNotice>{error}</ErrorNotice>}
       <div className="advisor-list">
-        {advisors.map((a) => (
+        {advisors.filter(a => !pendingIds || pendingIds.includes(a.id)).map((a) => (
           <div key={a.id}>
             <div>
               <strong>{a.name}</strong>
@@ -164,11 +171,16 @@ export default function Advisors() {
                   ? "Chat privado configurado"
                   : "Sin chat de Telegram"}
               </p>
-              <CalendarConnect advisorId={a.id} />
+              {(administrator || a.id === ownAdvisorId) && <CalendarConnect advisorId={a.id} active={active} />}
+              {administrator && <form onSubmit={async event => {
+                event.preventDefault(); setBusy(true); setError("");
+                const values = new FormData(event.currentTarget);
+                try { const result = await api<{detail:string}>("/crm/team", {method:"POST", body:JSON.stringify({advisor_id:a.id,email:values.get("email")})}); setMessage(result.detail); } catch(error) { setError(error instanceof Error ? error.message : "No pudimos preparar la invitación."); } finally { setBusy(false); }
+              }}>{members.find(member => member.advisor_id === a.id)?.linked ? <p>Acceso vinculado: {members.find(member => member.advisor_id === a.id)?.email}</p> : <><label>Email de acceso<input name="email" type="email" required defaultValue={members.find(member => member.advisor_id === a.id)?.email}/></label><button className="button secondary" disabled={busy}>Enviar invitación de acceso</button></>}</form>}
             </div>
-            <button className="link-button" onClick={() => setEditing(a)}>
+            {administrator && <button className="link-button" onClick={() => setEditing(a)}>
               Editar
-            </button>
+            </button>}
           </div>
         ))}
       </div>

@@ -1,4 +1,6 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -6,6 +8,8 @@ import Header from "@/shared/components/Header";
 import { api, ApiError, type ApiIssue, money, session } from "@/shared/lib/api";
 import {
   captureAction,
+  captureVideoLinks,
+  uploadAsset,
   initialData,
   statusLabels,
   type Capture,
@@ -16,14 +20,21 @@ import {
   type LocationPoint,
 } from "@/shared/lib/capture";
 import OwnerAccount from "@/main-website/components/OwnerAccount";
+import OwnerPendingActions from "@/main-website/components/OwnerPendingActions";
+import OwnerUpdates from "@/main-website/components/OwnerUpdates";
+import OwnerNoticeStatus from "@/main-website/components/OwnerNoticeStatus";
+import OwnerPhone from "@/main-website/components/OwnerPhone";
 import LocationFields from "@/shared/components/LocationFields";
 import CaptureMedia from "@/main-website/components/CaptureMedia";
+import CaptureVideo from "@/main-website/components/CaptureVideo";
+import PropertyVideo from "@/shared/components/PropertyVideo";
 import { useCaptureUploads } from "@/main-website/hooks/useCaptureUploads";
 import {
   DEFAULT_UPLOAD_LIMITS,
   type MediaKind,
 } from "@/main-website/lib/capture-upload-queue";
 import { OwnerCaptureJourney } from "@/main-website/lib/owner-capture-journey";
+import { videoIsProcessing } from "@/main-website/lib/owner-draft";
 import "@/shared/styles/capture.css";
 
 const steps = [
@@ -57,6 +68,15 @@ export default function OwnerCapture() {
   const verificationPanel = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const currentOwner = useRef<Owner | null>(owner);
+  currentOwner.current = owner;
+  useLiveRefresh(async () => {
+    const expected = owner?.email;
+    const result = await api<{ account: Owner | null }>("/capture/account");
+    if (currentOwner.current?.email !== expected) return;
+    if (!result.account) { setOwner(null); setRows([]); setCapture(null); setShowForm(false); }
+    else if (result.account.email === expected && JSON.stringify(result.account) !== JSON.stringify(currentOwner.current)) setOwner(result.account);
+  }, !!owner && !busy);
   const [error, setErrorMessage] = useState("");
   const [errorIssues, setErrorIssues] = useState<ApiIssue[]>([]);
   const setError = (failure: unknown) => {
@@ -96,6 +116,12 @@ export default function OwnerCapture() {
         request: api,
         session,
         changed: setCapture,
+        draftChanged: (row, data) => {
+          setCapture(row);
+          setData(data);
+          if (row.location !== undefined && data.location_ref === row.data.location_ref)
+            setLocation(row.location);
+        },
         rows: setRows,
         feedback: (value) => {
           if (value.busy !== undefined) setBusy(value.busy);
@@ -218,7 +244,32 @@ export default function OwnerCapture() {
     void loadRows().catch((e) => setError(e));
     void journey.resumePending();
   }, [owner?.email, owner?.verified, journey]);
+  const liveState = useLiveRefresh(async () => {
+    await loadRows();
+    if (showForm) {
+      const next = await journey.syncStatus();
+      if (next) {
+        if (next.revision !== capture?.revision || next.status !== capture?.status) setAccepted(false);
+        setData(next.data);
+      }
+    }
+  }, !!owner?.verified && !showAccount && !verifyToken && !busy && (!showForm || (!!capture && capture.status !== "draft")));
   const persist = journey.persist;
+  const videoProcessing = videoIsProcessing(capture?.video);
+  const reviewStep = step === steps.length - 1;
+  const phonePending = owner?.verified && !owner.phone_verified;
+  const updateOwnerPhone = (account: Owner) => {
+    if (owner && account.phone !== owner.phone)
+      setData((value) => ({ ...value, phone_confirmed: false }));
+    setOwner(account);
+  };
+  useEffect(() => {
+    if (!showForm || !videoProcessing) return;
+    const timer = window.setInterval(() => {
+      void journey.refreshVideo().catch(() => {});
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [journey, showForm, videoProcessing]);
   const uploadLimits = catalog?.upload_limits || DEFAULT_UPLOAD_LIMITS;
   const uploads = useCaptureUploads({
     scope: `${owner?.email || "anonymous"}:${draftId}`,
@@ -281,14 +332,14 @@ export default function OwnerCapture() {
     };
   }, [ready, owner?.email, owner?.verified, requestedCaptureId, journey]);
   useEffect(() => {
-    if (requestedCaptureId === capture?.id && capture.status === "approved") {
+    if (showForm && requestedCaptureId === capture?.id && capture.status === "approved") {
       acceptancePanel.current?.scrollIntoView({
         block: "start",
         behavior: "instant",
       });
       acceptancePanel.current?.focus({ preventScroll: true });
     }
-  }, [requestedCaptureId, capture?.id, capture?.status]);
+  }, [showForm, requestedCaptureId, capture?.id, capture?.status]);
   const clearRequestedCapture = () => {
     setRequestedCaptureId("");
     journey.cancelOpen();
@@ -564,6 +615,11 @@ export default function OwnerCapture() {
             </button>
           </section>
         )}
+        {owner?.verified && !showAccount && <LiveStatus state={liveState} />}
+        {ready && owner?.verified && !showForm && !showAccount && !verifyToken && <OwnerPendingActions rows={rows} onOpen={row => { selectCapture(row); setRequestedCaptureId(row.id); }} />}
+        {owner?.verified && !(showForm && !readOnly && reviewStep) && (
+          <OwnerPhone key={owner.email} owner={owner} compact={owner.phone_verified} onAccount={updateOwnerPhone} />
+        )}
         {(showAccount || (verifyToken && !owner)) && (
           <div className="capture-auth-wrap" ref={accountPanel} tabIndex={-1}>
             {requestedCaptureId && (
@@ -617,10 +673,9 @@ export default function OwnerCapture() {
                     </button>
                   </div>
                   {owner &&
-                    rows.map((row) => (
-                      <button
-                        key={row.id}
-                        className="capture-list-item"
+                    [...rows].sort((a,b) => Number(b.status === "approved") - Number(a.status === "approved")).map((row) => (
+                      <div key={row.id} className="owner-property-group"><button
+                        className={`capture-list-item owner-property-card ${row.status === "approved" ? "needs-action" : ""}`}
                         onClick={() => selectCapture(row)}
                       >
                         <strong>
@@ -630,11 +685,13 @@ export default function OwnerCapture() {
                               "Nuevo inmueble",
                           )}
                         </strong>
-                        <span>{statusLabels[row.status]}</span>
+                        <span className={row.status === "approved" ? "owner-action-label" : ""}>{row.status === "approved" ? "Acción pendiente · Aceptar exclusividad" : statusLabels[row.status]}</span>
+                        {row.status === "approved" && <><span>Revisa el acuerdo para que el equipo pueda publicar tu propiedad.</span><span className="owner-card-cta">Revisar acuerdo ↗</span></>}
+                        {["approved", "published"].includes(row.status) && <OwnerNoticeStatus notices={row.owner_notices} notice={row.status === "approved" ? "approval" : "published"} />}
                         <small>
                           {new Date(row.updated_at).toLocaleDateString("es-MX")}
                         </small>
-                      </button>
+                      </button><OwnerUpdates updates={row.owner_updates}/></div>
                     ))}
                   {owner && !rows.length && (
                     <p>Tus borradores y solicitudes aparecerán aquí.</p>
@@ -692,6 +749,8 @@ export default function OwnerCapture() {
                           />
                         ))}
                       </div>
+                      <PropertyVideo url={capture.video?.url} links={captureVideoLinks(data)} />
+                      <OwnerUpdates updates={capture.owner_updates}/>
                       <p>Solicitud: {capture.id}</p>
                       <p>Teléfono registrado: {owner?.phone}</p>
                       {capture.status === "approved" && (
@@ -700,7 +759,7 @@ export default function OwnerCapture() {
                           ref={acceptancePanel}
                           tabIndex={-1}
                         >
-                          <h3>Exclusividad por seis meses</h3>
+                          <p className="eyebrow">Acción pendiente</p><h3>Revisa y acepta la exclusividad</h3><p>El equipo aprobó tu propiedad. Falta tu aceptación para que podamos publicarla. El acuerdo dura seis meses desde que lo aceptes.</p>
                           <a
                             href={`/api/capture/requests/${capture.id}/contract`}
                             className="button secondary"
@@ -869,8 +928,19 @@ export default function OwnerCapture() {
                                 location_confirmed: true,
                               }));
                             setStep(step + 1);
-                          } else
+                          } else if (!phonePending)
                             ensureAccount(async () => {
+                              const current = await api<{ account: Owner }>("/capture/account");
+                              updateOwnerPhone(current.account);
+                              if (!current.account.phone_verified) {
+                                const panel = document.getElementById("owner-phone");
+                                panel?.scrollIntoView({ block: "center" });
+                                panel?.focus({ preventScroll: true });
+                                return;
+                              }
+                              if (owner && owner.phone !== current.account.phone) {
+                                return;
+                              }
                               const saved = await persist();
                               const sent = await captureAction(saved, "submit");
                               setCapture(sent);
@@ -1098,7 +1168,22 @@ export default function OwnerCapture() {
                                   );
                                 }}
                               />
-                              {linkList("videos", "Videos (opcional)")}
+                              <CaptureVideo
+                                key={JSON.stringify([draftId, captureVideoLinks(data)])}
+                                video={capture?.video}
+                                links={captureVideoLinks(data)}
+                                canUpload={catalog.video_upload_enabled === true}
+                                busy={busy || uploads.running}
+                                saveLink={(link) => ensureAccount(() => journey.updateVideo((row) =>
+                                  captureAction(row, "video_link", { links: link ? [link] : [] }),
+                                ))}
+                                upload={(file) => ensureAccount(() => journey.updateVideo((row) =>
+                                  uploadAsset(row.id, "video", file, crypto.randomUUID(), undefined, row.revision),
+                                ))}
+                                cancel={() => ensureAccount(() => journey.updateVideo((row) =>
+                                  captureAction(row, "video_cancel"),
+                                ))}
+                              />
                               {linkList("tours", "Recorrido 360° (opcional)")}
                             </>
                           )}
@@ -1227,12 +1312,16 @@ export default function OwnerCapture() {
                                 </label>
                               </div>
                               {owner && (
-                                <p>
-                                  Contacto privado: {owner.email} ·{" "}
-                                  {owner.phone}
-                                </p>
+                                <p>Contacto privado: {owner.email}</p>
                               )}
-                              {check(
+                              {owner?.verified && (
+                                <OwnerPhone key={owner.email} owner={owner} onAccount={updateOwnerPhone} review />
+                              )}
+                              <PropertyVideo url={capture?.video?.url} links={captureVideoLinks(data)} />
+                              {videoProcessing && (
+                                <p role="status">Espera a que termine el video para enviar la solicitud.</p>
+                              )}
+                              {(!owner || owner.phone_verified) && check(
                                 "phone_confirmed",
                                 "Confirmo que el teléfono de mi cuenta está bien escrito",
                               )}
@@ -1274,20 +1363,22 @@ export default function OwnerCapture() {
                           >
                             Guardar y salir
                           </button>
-                          <button
-                            className="button primary"
-                            disabled={
-                              busy || uploads.running || locationPending
-                            }
-                          >
-                            {busy
-                              ? "Guardando…"
-                              : step === 5
-                                ? "Enviar a revisión"
-                                : step === 1
-                                  ? "Confirmar ubicación y continuar →"
-                                  : "Continuar →"}
-                          </button>
+                          {(!reviewStep || !phonePending) && (
+                            <button
+                              className="button primary"
+                              disabled={
+                                busy || uploads.running || locationPending || (reviewStep && videoProcessing)
+                              }
+                            >
+                              {busy
+                                ? "Guardando…"
+                                : reviewStep
+                                  ? "Enviar a revisión"
+                                  : step === 1
+                                    ? "Confirmar ubicación y continuar →"
+                                    : "Continuar →"}
+                            </button>
+                          )}
                         </div>
                       </form>
                     </>

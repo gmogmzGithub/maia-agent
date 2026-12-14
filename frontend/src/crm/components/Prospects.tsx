@@ -1,4 +1,5 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 
@@ -474,7 +475,8 @@ function ProspectEditor({
   );
 }
 
-export default function Prospects() {
+export default function Prospects({ attention, active = true, administrator = true, ownAdvisorId }: { attention?: import("@/crm/lib/attention").Attention | null; active?: boolean; administrator?: boolean; ownAdvisorId?: number | null }) {
+  const [formDirty, setFormDirty] = useState(false);
   const [rows, setRows] = useState<Prospect[]>([]);
   const [requests, setRequests] = useState<CRMConversation[]>([]);
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
@@ -485,7 +487,7 @@ export default function Prospects() {
   const [loaded, setLoaded] = useState(false);
   const selection = useRef({ selected, anonymousId: anonymous?.id });
   selection.current = { selected, anonymousId: anonymous?.id };
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (quiet = false) => {
     try {
       const [leads, pending, team] = await Promise.all([
         api<Prospect[]>("/crm/prospects"),
@@ -507,6 +509,7 @@ export default function Prospects() {
       }
       setError("");
     } catch (e) {
+      if (quiet) throw e;
       setError(
         e instanceof Error ? e.message : "No pudimos cargar prospectos.",
       );
@@ -516,11 +519,12 @@ export default function Prospects() {
   }, [selected, anonymous?.id]);
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 10000);
-    return () => clearInterval(timer);
+
   }, [refresh]);
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("conversation");
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("prospect")) setSelected(Number(params.get("prospect")));
+    const id = params.get("conversation");
     if (!id) return;
     void api<CRMConversation>(`/crm/conversations/${encodeURIComponent(id)}`)
       .then((c) => {
@@ -529,9 +533,10 @@ export default function Prospects() {
       })
       .catch(() => setError("No encontramos la conversación del aviso."));
   }, []);
+  useLiveRefresh(async () => { await refresh(true); }, active && !formDirty);
   return (
-    <section className="crm-workspace">
-      <FollowupSettings />
+    <section className="crm-workspace" onChangeCapture={event => { if ((event.target as HTMLElement).closest("form")) setFormDirty(true); }}>
+      {administrator && <FollowupSettings />}
       <div className="workspace-heading">
         <div>
           <h2>Prospectos y solicitudes</h2>
@@ -557,11 +562,12 @@ export default function Prospects() {
             {!rows.length && (
               <p>Los contactos aparecerán cuando confirmen su celular.</p>
             )}
-            {rows.map((p) => (
+            {rows.filter(p => !attention || attention.prospect_ids.includes(p.id)).map((p) => (
               <button
                 key={p.id}
                 className={`prospect-row ${selected === p.id ? "selected" : ""}`}
                 onClick={() => {
+                  setFormDirty(false);
                   setSelected(p.id);
                   setDetail(null);
                   setAnonymous(null);
@@ -579,7 +585,7 @@ export default function Prospects() {
             ))}
             <h3>Solicitudes sin celular</h3>
             {!requests.length && <p>No hay solicitudes registradas.</p>}
-            {requests.map((c) => (
+            {requests.filter(c => !attention || attention.prospects.includes(c.id)).map((c) => (
               <button
                 key={c.id}
                 className={`prospect-row ${anonymous?.id === c.id ? "selected" : ""}`}
@@ -610,8 +616,9 @@ export default function Prospects() {
                   <ProspectEditor
                     key={detail.id}
                     value={detail}
-                    advisors={advisors}
+                    advisors={administrator ? advisors : advisors.filter(advisor => advisor.id === ownAdvisorId)}
                     saved={(next) => {
+                      setFormDirty(false);
                       setDetail(next);
                       void refresh();
                     }}

@@ -77,6 +77,15 @@ export class CaptureReviewSession {
     });
     this.patch({ rows, loaded: true });
   };
+  sync = async () => {
+    if (this.state.busy || !this.active) return;
+    const selection = this.selection, selected = this.state.selected;
+    await this.load();
+    if (selected && this.current(selection, selected.id) && !this.state.busy) {
+      const row = this.state.rows.find(candidate => candidate.id === selected.id);
+      if (row && row.revision >= selected.revision) this.patch({ selected: row });
+    }
+  };
   refresh = async () => {
     if (this.state.busy) return;
     const selected = this.state.selected;

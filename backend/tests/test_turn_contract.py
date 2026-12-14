@@ -201,6 +201,7 @@ def test_visit_control_must_reference_own_current_proposal(home):
     c = new_turn("Confirmemos")
     prospect = Prospect.objects.create(phone="+523312345678")
     c.prospect, c.declared_phone = prospect, prospect.phone
+    c.verified_phone, c.phone_verified_at = prospect.phone, timezone.now()
     c.save()
     own = visit_proposal(c, home)
     other = new_turn("Otra conversación")

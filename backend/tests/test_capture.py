@@ -32,12 +32,12 @@ def test_approval_queues_one_email_with_frozen_pdf_and_direct_link(owner, settin
 
     settings.PUBLIC_BASE_URL = "https://maia.example.com"
     capture, staff = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     assert row.recipient == owner.email
     assert f"/propietarios?capture={capture.pk}" in row.body
     assert row.attachment["version"] == CONTRACT_VERSION
     assert request_acceptance(capture).pk == row.pk
-    assert capture.deliveries.filter(channel="email").count() == 1
+    assert capture.deliveries.filter(channel="email", attachment__kind="capture_contract").count() == 1
     original = row.attachment["text"]
     monkeypatch.setattr(capture_catalog, "CONTRACT_TEXT", "NO DEBE CAMBIAR EL PDF EN COLA")
     deliver(row.pk)
@@ -59,7 +59,7 @@ def test_approval_queues_one_email_with_frozen_pdf_and_direct_link(owner, settin
 
 def test_outdated_approval_email_is_not_sent(owner):
     capture, staff = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     review(
         capture.pk, staff, {"action": "update", "revision": capture.revision, "data": capture.data}
     )
@@ -71,7 +71,7 @@ def test_outdated_approval_email_is_not_sent(owner):
 
 def test_pdf_failure_does_not_send_an_email_without_contract(owner, monkeypatch):
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
 
     def fail(_):
         raise RuntimeError("render failed")
@@ -85,7 +85,7 @@ def test_pdf_failure_does_not_send_an_email_without_contract(owner, monkeypatch)
 
 def test_contract_email_uncertainty_does_not_duplicate_sends(owner, monkeypatch):
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     calls = []
 
     def fail(self):
@@ -103,7 +103,7 @@ def test_contract_file_mail_is_stored_not_reported_as_delivered(owner, settings,
     settings.EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
     settings.EMAIL_FILE_PATH = str(tmp_path / "mail")
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     deliver(row.pk)
     row.refresh_from_db()
     assert row.status == "stored"
@@ -193,6 +193,8 @@ def owner(settings, tmp_path):
         "some-long-safe-password",
         phone="+523312345678",
         email_verified_at=timezone.now(),
+        verified_phone="+523312345678",
+        phone_verified_at=timezone.now(),
     )
 
 
@@ -332,6 +334,7 @@ def test_minimum_photos_verified_email_and_catalog(owner):
     with pytest.raises(ValueError, match="cinco"):
         submit(capture.pk, owner, capture.revision)
     owner.email_verified_at = None
+    owner.save(update_fields=["email_verified_at"])
     with pytest.raises(ValueError, match="email"):
         submit(capture.pk, owner, capture.revision)
     assert len(KINDS) == 19

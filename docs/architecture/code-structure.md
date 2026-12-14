@@ -183,6 +183,10 @@ La separación usa funciones y una sesión con estado por conversación. No intr
 
 ## Sexto incremento: captación
 
+La verificación de celular acordada el 13 de diciembre usa `api/phone_verification.py` para sesión y CSRF, `datalayer/phone_verification.py` para pruebas de posesión y límites persistentes, y `worker/phone_verification.py` para el envío HTTP de autenticación fuera de transacciones. `PhoneVerification.tsx` y `OwnerPhone.tsx` viven en `main-website/components`. Los códigos no pasan por el agente ni se guardan en claro. Propietarios verifican antes de enviar a revisión; prospectos antes de registrar contacto o reservar desde el website. Las reglas y la aceptación externa pendiente están en [cuentas y verificación](../design/cuentas-y-verificacion.md).
+
+El POC admite simulación explícita con `compose.poc.yaml`, únicamente con `DEBUG` de desarrollo. `PhoneVerification.simulated` y `phone_verification_simulated` en cuentas/conversaciones separan esa evidencia de la posesión real. Desactivar el modo invalida su autorización; `followups.ensure_cycle` y `eligible` bloquean seguimiento real desde conversaciones simuladas. El frontend muestra el código de prueba y distingue ese estado. No hay fallback automático de Meta a simulación.
+
 `api/capture.py` transporta cuenta, solicitudes, archivos y revisión; `datalayer/capture_schemas.py` valida el formulario y `capture_catalog.py` comparte el catálogo. `datalayer/captures.py` concentra revisión, incorporación, aceptación versionada y vencimiento; `capture_assets.py` autoriza las mutaciones de archivos y `capture_media.py` normaliza imágenes sin publicar originales. La dirección privada no pasa a la proyección del inventario.
 
 `worker/capture_delivery.py` entrega avisos durables por email o Telegram. `maintain_captures` usa la cola existente para vencimientos. Las consultas públicas comprueban la exclusividad vigente incluso antes del mantenimiento. Los resultados inciertos no se reenvían automáticamente.
@@ -252,3 +256,53 @@ El [modelo técnico aprobado](../design/easybroker-modelo-tecnico.md) se impleme
 `public_history.accept_reply` prepara conjuntamente texto, fichas, presentación, continuidad y fuentes bajo los bloqueos de oferta que conserva la transacción del turno. Si cambió la información pública, descarta también la propuesta estructurada anterior; validar esa propuesta intacta podría recuperar texto que ya se había sustituido. `message_fields` prepara referencias y fuentes para una sola inserción del mensaje. `turns.py` conserva revisión de conversación, persistencia y ejecución; la comprobación final de WhatsApp sigue inmediatamente antes del transporte.
 
 `crm/lib/easybroker-review-session.ts` concentra selección, paginación, orden de lecturas, exclusión de escrituras simultáneas y reconciliación de revisiones. Una escritura confirmada permanece confirmada aunque falle la actualización posterior. `EasyBroker.tsx` adapta React y conserva formularios, temporizadores y presentación; el transporte HTTP y el de pruebas cruzan la misma interfaz de la sesión. La [validación de esta reorganización](../testing/refactorizacion-easybroker.md) conserva contratos, esquema y decisiones comerciales.
+
+### Aceptación atómica del celular
+
+`datalayer/phone_verification.py` concentra la identidad del desafío y la aceptación de propietario y contacto. Sus operaciones `confirm_owner` y `confirm_contact` comprueban la identidad vigente bajo bloqueo, guardan evidencia y efectos persistentes, y consumen el desafío en una sola transacción. El transporte HTTP conserva autorización de sesión, validación de entrada y representación; no suministra callbacks de escritura. Los intentos incorrectos se guardan aunque la respuesta sea un error y el envío sigue fuera de transacción.
+
+`PhoneVerification.tsx` delimita internamente cada sesión por propósito, cuenta, conversación y teléfono. Al cambiar esa identidad reinicia el desafío e invalida respuestas pendientes. Los formularios proporcionan los datos de identidad sin construir claves de remontaje. Las pruebas cambian las propiedades del mismo formulario y comprueban respuestas tardías de lectura, envío y confirmación.
+
+### Navegación y agenda del CRM
+
+`datalayer/capture_work.py` decide las acciones de captación, requisitos y clasificación. `pending_work.py` construye la bandeja; `crm_attention.py` deriva de esas mismas acciones los identificadores por sección, sin volver a calcular sus condiciones. `GET /crm/attention` exige sesión staff y devuelve identificadores, sin credenciales ni detalles de Google. Las autorizaciones pendientes se limitan al actor y su sesión. El filtro de importaciones se aplica antes de paginar. Los indicadores se actualizan tras escrituras confirmadas y consultas periódicas; un fallo de consulta se muestra como indisponibilidad.
+
+`crm/pages/Inventory.tsx` conserva las secciones visitadas al cambiar de vista. `crm/components/VisitCalendar.tsx` presenta Mes, Semana y Día; `crm/lib/calendar.ts` concentra fechas de Guadalajara, intervalos diarios y distribución de citas simultáneas. Los huecos del calendario no expresan disponibilidad. `Appointments.tsx` conserva creación, confirmaciones y reglas existentes; las lecturas fallidas después de una escritura no convierten la operación confirmada en fallo. El [diseño acordado](../design/crm-navegacion-y-agenda.md) conserva el alcance y la aceptación manual pendiente.
+
+### Avisos y acciones del propietario
+
+`datalayer/capture_events.py` registra el cambio confirmado, su historial y sus avisos en una misma transacción. `property_records.py` conserva el historial de la oferta sin retirarla ni preparar comunicaciones. `owner_notices.py` concentra avisos, incluido el correo del acuerdo y WhatsApp; `deliveries.py` prepara entregas durables sin depender de las escrituras de captación. `set_publication` conserva el punto común de publicación desde Captación e Inventario; cada transición real tiene su propio aviso y repetir el mismo estado no lo duplica. Una invitación obsoleta se omite y un aviso incierto no se reenvía automáticamente.
+
+`worker/owner_whatsapp.py` ejecuta las plantillas transaccionales configuradas; `worker/capture_delivery.py` comprueba vigencia y evidencia del celular antes de reclamar el envío, y mantiene HTTP fuera de la transacción. La simulación del POC termina como `simulated` sin solicitudes de red. Los eventos firmados existentes de WhatsApp también actualizan estas entregas, con correlación por intento y sin retrocesos de entrega confirmada. Las plantillas de propietario no participan en el seguimiento comercial.
+
+`OwnerPendingActions` prioriza los acuerdos pendientes y `OwnerNoticeStatus` distingue los resultados de los canales. `OwnerPhone` adopta un formato compacto cuando está verificado. El acceso al acuerdo conserva la sesión propietaria y requiere aceptación expresa; los enlaces no aceptan contratos. Ver [diseño y habilitación real](../design/avisos-propietario-exclusividad.md).
+
+### Actualización automática de lecturas
+
+`shared/hooks/useLiveRefresh.ts` actualiza consultas visibles cada dos segundos, sin recargar la página. Ejecuta una consulta por instancia a la vez, agrupa avisos de cambios locales y vuelve a consultar al recuperar foco, conexión o visibilidad. Ante fallos conserva los últimos datos y aumenta la espera hasta treinta segundos. No reintenta escrituras ni ejecuta acciones comerciales. `LiveStatus` muestra conexión, pausa o reconexión, sin simular ceros.
+
+El CRM consulta inventario e indicadores juntos. Captación reconcilia lista y expediente mediante `CaptureReviewSession.sync`, sin cambiar la selección ni activar un estado de escritura. Los formularios pendientes de guardar mantienen su edición y pausan la sustitución del detalle. Citas, Prospectos, Asesores, conexiones y EasyBroker participan solo cuando su sección está activa. Propietarios actualiza cuenta, solicitudes y estados de expedientes enviados; nunca sustituye un borrador con cambios locales. `OwnerCaptureJourney.syncStatus` invalida respuestas iniciadas antes de otra acción o cambio de cuenta. El catálogo conserva filtros y páginas cargadas al incorporar cambios.
+
+Es actualización por consultas periódicas, no un canal push: en condiciones normales el cambio se ve dentro de unos dos segundos más la latencia de red. No añade procesos ni conexiones persistentes. La sesión y los permisos existentes autorizan cada lectura.
+
+## Agilidad y responsabilidades
+
+`datalayer/access.py` concentra los alcances por responsable y la proyección comercial compartida. `api/crm_access.py` deniega a los asesores capacidades desconocidas antes del despacho HTTP; las listas y archivos aplican además su autorización específica. `datalayer/pending_work.py` deriva acciones del estado comercial, sin usar lecturas de avisos como resolución. `publication_authorization.py` verifica la autorización previa bajo la transacción de publicación. `datalayer/team.py` conserva invitaciones individuales de un solo uso; `api/team.py` transporta las solicitudes. La pantalla de invitación y la bandeja pertenecen a `crm`.
+
+
+### Correcciones de la revisión de arquitectura operativa
+
+La decisión de captación incluye acciones, requisitos y pertenencia a grupos. Una ficha publicada con una incidencia puede aparecer también en Por atender. Una publicación automática en preparación no se cuenta como una acción humana de publicación. Despublicar una ficha cuya autorización quedó cancelada vuelve a mostrar la acción manual si conserva requisitos. La cancelación impide que un trabajo anterior la publique otra vez, sin ocultar la acción al equipo.
+
+`datalayer/access.Access` concentra responsabilidad, colaboración en citas, contactos vinculados y configuración administrativa. Las funciones existentes de acceso conservan sus entradas como adaptaciones a esa política. `api/crm_access.py` reconoce capacidades HTTP y traduce identificadores hacia la política; no decide qué asesores colaboran ni quién puede vincular compradores. Las escrituras de inventario, prospectos y cierre también comprueban esa política cuando reciben un actor. Los comandos internos existentes sin actor conservan su contrato. El asesor original de una cita conserva su acceso aunque cambien los responsables del inmueble y prospecto.
+
+
+## Notificaciones por audiencia y entrega compartida
+
+`datalayer/notifications.py` selecciona audiencias para cambios de captación y resultados de citas. `owner_notices.py` conserva correo y WhatsApp predeterminados, hechos públicos seguros, contrato y vigencia; `team_notices.py` conserva el responsable y las instrucciones internas. Captación emite el evento una vez, sin depender de una segunda llamada del comando para avisar al equipo. La publicación manual y automática pasan por el mismo evento de publicación.
+
+`datalayer/deliveries.py` concentra preparación durable, audiencia, elegibilidad de reintentos e incidencias. La clase `DeliveryAttempt` comparte comienzo, confirmación y recuperación entre `CaptureDelivery` y `Notification`, manteniendo tablas e identificadores. `worker/telegram_transport.py` contiene la única implementación de envío Telegram, con validación de chat privado antes de transmitir el contenido. Los recibos adelantados no se sobrescriben con un resultado HTTP tardío.
+
+El mantenimiento convierte los envíos de esos dos registros que llevan diez minutos en curso a `uncertain`, sin reenviarlos. WhatsApp conversacional conserva su recuperación de dos minutos y sus reglas de ventana, pausa y seguimiento; OTP e invitaciones conservan su finalidad. No se unifican a la fuerza las tablas ni se añade otro proceso.
+
+Pendientes conserva cada incidencia de captación todavía pertinente, incluidos rebote, spam y supresión de correo. Un éxito posterior no oculta otro aviso fallido. Las incidencias del equipo se muestran al responsable autorizado; una alerta de cita conserva el identificador de la cita y permite reintentar desde Pendientes sin conceder acceso a la conversación ajena. Los avisos de captación nuevos resuelven el asesor vigente al enviar; los de citas conservan los destinatarios de esa visita. No se reenvían históricos durante una consulta ni se convierten simulaciones en envíos reales.

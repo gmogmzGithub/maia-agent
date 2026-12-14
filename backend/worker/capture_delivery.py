@@ -1,6 +1,7 @@
 """Durable capture notifications, never retrying uncertain sends automatically."""
 
 import logging
+import uuid
 
 import httpx
 from django.conf import settings
@@ -9,6 +10,7 @@ from django.db import transaction
 
 from datalayer.capture_approval import approval_matches
 from datalayer.capture_mail import apply_events, configuration
+from datalayer.deliveries import DeliveryAttempt
 from datalayer.models import CaptureDelivery
 from worker.capture_email import email_html, send_resend
 
@@ -24,12 +26,60 @@ def deliver(delivery_id, client=None):
         )
         if row.status != "pending":
             return
+        if row.attachment.get("kind") == "team_invitation":
+            from datalayer.models import Advisor
+            if not Advisor.objects.filter(pk=row.attachment.get("advisor_id"), invitation_nonce=row.attachment.get("nonce"), invitation_email=row.recipient, user__isnull=True).exists():
+                row.status, row.error_code = "superseded", "invitation_no_longer_current"
+                row.save()
+                return
+        if row.attachment.get("kind") == "team_notice":
+            from datalayer.team_notices import current_capture_notice
+            if not current_capture_notice(row):
+                row.status, row.error_code = "superseded", "notice_no_longer_current"
+                row.save()
+                return
+            # The current assignee receives an unsent operational alert, not its previous owner.
+            row.recipient = row.capture.advisor.telegram_chat_id if row.capture.advisor else ""
         if row.attachment.get("kind") == "capture_contract":
             capture = row.capture
             if not approval_matches(capture, row.attachment):
                 row.status, row.error_code = "superseded", "approval_no_longer_current"
                 row.save()
                 return
+        if row.attachment.get("kind") == "owner_notice":
+            from datalayer.owner_notices import current
+            if not current(row.capture, row.attachment):
+                row.status, row.error_code = "superseded", "notice_no_longer_current"
+                row.save()
+                return
+        if row.channel == "whatsapp":
+            if not row.capture_id or row.attachment.get("kind") != "owner_notice":
+                row.status, row.error_code = "blocked", "unsupported_whatsapp_notice"
+                row.save()
+                return
+            from datalayer.owner_notices import whatsapp_block
+            from worker import owner_whatsapp
+            reason = whatsapp_block(row)
+            if reason:
+                row.status, row.error_code = "blocked", reason
+                row.save()
+                return
+            from datalayer.phone_verification import simulated
+            if row.attachment.get("simulated") or simulated():
+                row.attachment = {**row.attachment, "simulated": True}
+                row.status, row.provider, row.error_code = "simulated", "simulation", ""
+                row.save()
+                return
+            if not owner_whatsapp.configured(row.attachment.get("notice")):
+                row.status, row.error_code = "blocked", "whatsapp_template_or_configuration_missing"
+                row.save()
+                return
+            row.provider, row.provider_id = "meta", ""
+            row.attachment = {**row.attachment, "send_token": uuid.uuid4().hex}
+        elif row.channel not in {"email", "telegram"}:
+            row.status, row.error_code = "blocked", "unsupported_channel"
+            row.save()
+            return
         if not row.recipient or (row.channel == "telegram" and not settings.TELEGRAM_BOT_TOKEN):
             row.status, row.error_code = "blocked", "recipient_or_provider_missing"
             row.save()
@@ -42,9 +92,9 @@ def deliver(delivery_id, client=None):
                 return
             row.provider = "resend" if settings.CAPTURE_EMAIL_PROVIDER == "resend" else "django"
             row.provider_id = ""
-            row.attempts += 1
-        row.status = "sending"
-        row.save()
+        if row.channel == "telegram":
+            row.provider, row.provider_id = "telegram", ""
+        DeliveryAttempt(row).start()
     status, error = "uncertain", "send_result_unknown"
     provider_id = ""
     try:
@@ -86,42 +136,22 @@ def deliver(delivery_id, client=None):
                 and settings.EMAIL_BACKEND == "django.core.mail.backends.filebased.EmailBackend"
             ):
                 status = "stored"
-        else:
-            with (
-                httpx.Client(timeout=15, follow_redirects=False)
-                if client is None
-                else client as http
-            ):
-                base = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}"
-                check = http.post(base + "/getChat", json={"chat_id": row.recipient}).json()
-                chat = check.get("result", {})
-                if (
-                    not check.get("ok")
-                    or chat.get("type") != "private"
-                    or str(chat.get("id")) != row.recipient
-                ):
-                    status, error = "failed", "private_chat_required"
-                else:
-                    response = http.post(
-                        base + "/sendMessage",
-                        json={
-                            "chat_id": row.recipient,
-                            "text": row.subject + "\n" + row.body,
-                            "link_preview_options": {"is_disabled": True},
-                        },
-                    ).json()
-                    if response.get("ok") and response.get("result", {}).get("message_id"):
-                        status, error = "sent", ""
-                    elif response.get("ok") is False and 400 <= response.get("error_code", 0) < 500:
-                        status, error = "failed", "telegram_rejected"
+        elif row.channel == "whatsapp":
+            from worker.owner_whatsapp import send
+            status, error, provider_id = send(row, client=client)
+        elif row.channel == "telegram":
+            from worker.telegram_transport import send
+            status, error, provider_id = send({
+                "chat_id": row.recipient,
+                "text": row.subject + "\n" + row.body,
+                "link_preview_options": {"is_disabled": True},
+            }, client=client)
     except httpx.ConnectError:
         status, error = "failed", "connection_failed"
     except Exception as exc:
         # Provider exceptions may contain credential-bearing URLs. Log only the type.
         error = type(exc).__name__[:80]
-    CaptureDelivery.objects.filter(pk=row.pk, status="sending").update(
-        status=status, error_code=error, provider_id=provider_id
-    )
+    DeliveryAttempt(row).finish(status, error, provider_id)
     if row.provider == "resend":
         apply_events(row.pk)
     logger.info("capture_delivery id=%s status=%s error=%s", row.pk, status, error)

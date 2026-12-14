@@ -3,6 +3,7 @@ import ErrorNotice from "@/shared/components/ErrorFeedback";
 
 import { useEffect, useState } from "react";
 import { api, type Conversation } from "@/shared/lib/api";
+import PhoneVerification from "./PhoneVerification";
 
 export default function ContactCard({
   conversation,
@@ -32,7 +33,9 @@ export default function ContactCard({
   if (conversation.contact_registered)
     return (
       <section className="contact-registered">
-        <p>Contacto registrado. Puedes seguir conversando aquí.</p>
+        <p>{conversation.contact_verification_simulated
+          ? "Contacto registrado en modo de prueba. La posesión del celular no se comprobó."
+          : "Contacto registrado. Puedes seguir conversando aquí."}</p>
         <label className="check">
           <input
             type="checkbox"
@@ -88,19 +91,17 @@ export default function ContactCard({
       className="contact-card"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (ready) return;
         setBusy(true);
         setError("");
         try {
-          const path = `/conversations/${conversation.id}/contact/${ready ? "confirm" : "prepare"}`;
+          const path = `/conversations/${conversation.id}/contact/prepare`;
           onChange(
             await api<Conversation>(path, {
               method: "POST",
               body: JSON.stringify({
                 phone,
                 name,
-                ...(ready
-                  ? { confirmed: true, whatsapp_followup: followup }
-                  : {}),
               }),
             }),
           );
@@ -117,10 +118,10 @@ export default function ContactCard({
     >
       <strong>
         {ready
-          ? "¿Tu número está bien escrito?"
+          ? "Verifica tu celular"
           : "¿A qué celular te podemos contactar?"}
       </strong>
-      <p>Puedes continuar en el website. No necesitas cambiarte a WhatsApp.</p>
+      <p>Verifica tu número desde este formulario. Después puedes seguir conversando en el website.</p>
       <div className="contact-fields">
         <label>
           Celular
@@ -161,6 +162,9 @@ export default function ContactCard({
           {error}
         </ErrorNotice>
       )}
+      {ready && <PhoneVerification phone={phone}
+        purpose="contact" conversationId={conversation.id} name={name} followup={followup}
+        onVerified={(_, value) => { if (value) onChange(value); }} />}
       <div className="contact-actions">
         <button
           type="button"
@@ -169,13 +173,13 @@ export default function ContactCard({
         >
           Continuar sin compartirlo
         </button>
-        <button className="button primary" disabled={busy}>
+        {!ready && <button className="button primary" disabled={busy}>
           {busy
             ? "Guardando…"
             : ready
               ? "Confirmar mi número"
               : "Revisar número"}
-        </button>
+        </button>}
       </div>
     </form>
   );

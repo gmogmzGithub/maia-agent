@@ -4,6 +4,7 @@ from django.db import transaction
 
 from datalayer.booking_tools import pending_visit_proposal
 from datalayer.memory import latest_reply
+from datalayer.phone_verification import contact_verified
 from datalayer.prospects import is_paused
 
 
@@ -19,7 +20,7 @@ def reply_projection(conversation):
     if conversation.revision > conversation.answered_revision or is_paused(conversation):
         control = None
     kind, proposal_id = None, None
-    if control and control["kind"] == "contact" and not conversation.declared_phone:
+    if control and control["kind"] == "contact" and not contact_verified(conversation):
         kind = "contact"
     elif control and control["kind"] == "visit":
         proposal = pending_visit_proposal(conversation.pk)
@@ -47,7 +48,7 @@ def validate_reply(conversation_id, revision, value, available_cards):
                 conversation.prospect.name
                 if conversation.channel == "whatsapp" and conversation.prospect_id else ""
             ),
-            contact_registered=bool(conversation.declared_phone),
+            contact_registered=contact_verified(conversation),
             interest_expressed=conversation.interest_expressed,
             human_requested=conversation.human_requested,
             visit_id=visit.pk if visit else None,

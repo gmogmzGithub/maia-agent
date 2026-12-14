@@ -5,7 +5,7 @@ import { ConversationSession, type ConversationIO } from "../src/main-website/co
 
 function conversation(id = "one", processing = false): Conversation {
   return { id, processing, criteria: { verified_only: false }, messages: [], contact_registered: false,
-    automation_paused: false, human_requested: false, has_interest: false,
+    contact_verification_simulated: false, automation_paused: false, human_requested: false, has_interest: false,
     visits_processing: false, structured_reply: true };
 }
 function deferred<T>() {

@@ -9,6 +9,8 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from ninja.security import APIKeyCookie
 
+from datalayer.access import administrator, advisor_id
+
 
 def browser_id(request):
     if "browser_id" not in request.session:
@@ -31,6 +33,8 @@ def session_view(request):
             "csrf_token": get_token(request),
             "staff": request.user.is_authenticated and request.user.is_staff,
             "email": request.user.email if request.user.is_authenticated else None,
+            "role": "admin" if administrator(request.user) else "advisor" if advisor_id(request.user) else None,
+            "advisor_id": advisor_id(request.user),
             "ai_configured": bool(settings.ANTHROPIC_API_KEY),
         }
     )

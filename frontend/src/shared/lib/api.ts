@@ -16,6 +16,8 @@ export type Notification = components["schemas"]["NotificationOutput"];
 export type Session = {
   csrf_token: string;
   staff: boolean;
+  role?: "admin" | "advisor" | null;
+  advisor_id?: number | null;
   email: string | null;
   ai_configured: boolean;
 };
@@ -51,6 +53,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw responseError(data, response.status);
   }
   if (data.csrf_token) csrfToken = data.csrf_token;
+  if (write && (path.startsWith("/crm/") || path.startsWith("/capture/requests")) && typeof window !== "undefined")
+    window.dispatchEvent(new Event("maia:crm-updated"));
   return data as T;
 }
 

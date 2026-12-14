@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import { api } from "@/shared/lib/api";
 import { brokerStatus } from "@/crm/lib/easybroker";
@@ -10,7 +11,7 @@ import "@/crm/styles/easybroker.css";
 const when = (date: string | null) =>
   date ? new Date(date).toLocaleString("es-MX") : "Todavía sin comprobar";
 
-export default function EasyBroker({ onChanged }: { onChanged: () => void }) {
+export default function EasyBroker({ onChanged, pendingIds, active = true }: { onChanged: () => void; pendingIds?: string[]; active?: boolean }) {
   const changed = useRef(onChanged);
   changed.current = onChanged;
   const review = useMemo(
@@ -45,13 +46,13 @@ export default function EasyBroker({ onChanged }: { onChanged: () => void }) {
     void review.load();
     return () => review.stop();
   }, [review]);
-  const active = accounts.items.some((account) =>
-    ["queued", "running"].includes(account.last_run?.status || ""),
-  );
+  useEffect(() => { review.setPendingOnly(pendingIds !== undefined); }, [review, pendingIds !== undefined]);
+  const [formDirty, setFormDirty] = useState(false);
+  useLiveRefresh(review.sync, active && !busy && !formDirty);
   useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => void review.refresh(), 5000);
-    return () => clearInterval(timer);
+    const saved = () => { if (active && review.snapshot().busy) setFormDirty(false); };
+    window.addEventListener("maia:crm-updated", saved);
+    return () => window.removeEventListener("maia:crm-updated", saved);
   }, [active, review]);
   const advisorOptions = advisors.map((a) => (
     <option key={a.id} value={a.id}>
@@ -60,7 +61,7 @@ export default function EasyBroker({ onChanged }: { onChanged: () => void }) {
   ));
 
   return (
-    <section className="easybroker-panel" aria-label="EasyBroker">
+    <section className="easybroker-panel" aria-label="EasyBroker" onChangeCapture={event => { if ((event.target as HTMLElement).closest("form")) setFormDirty(true); }}>
       <p>
         Importa cuentas autorizadas. La actualización solo consulta EasyBroker;
         cada oferta necesita revisión antes de publicarse en Maia.

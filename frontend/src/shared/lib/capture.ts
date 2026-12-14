@@ -1,6 +1,7 @@
 import { api, session } from "./api";
 
 export type Catalog = {
+  video_upload_enabled?: boolean;
   upload_limits?: { min_photos: number; max_photos: number; max_plans: number };
   kinds: Record<string, { label: string; subtypes: string[] }>;
   states: string[];
@@ -11,6 +12,9 @@ export type Catalog = {
 };
 export type CaptureValue = string | number | boolean | null | string[];
 export type CaptureData = Record<string, CaptureValue>;
+export function captureVideoLinks(data: CaptureData): string[] {
+  return Array.isArray(data.videos) ? data.videos : [];
+}
 export type LocationPoint = {
   id: string;
   latitude: number | null;
@@ -37,7 +41,19 @@ export type Capture = {
   advisor_id: number | null;
   advisor: { name: string; whatsapp: string } | null;
   assets: Asset[];
+  video?: {
+    attempt_id: string | null;
+    url: string | null;
+    state: "uploading" | "pending" | "ready" | "failed" | null;
+    error: string;
+  };
+  work?: { tabs?: ("review" | "process" | "published" | "all")[]; tab: "review" | "process" | "published" | "all"; publication: { pending: boolean; ready: boolean; reason: string; priority: number } | null };
+  publication_authorization?: { state?: string; reason?: string; authorized_at?: string };
+  owner_updates?: { id: string; title: string; message: string; created_at: string; notice: string; channels: {channel: string; notice: string; status: string}[] }[];
+  owner_notices?: { channel: string; notice: string; status: string }[];
   updated_at: string;
+  submitted_at?: string | null;
+  created_at?: string;
   agreement: {
     text: string;
     version: string;
@@ -62,6 +78,9 @@ export type Capture = {
   deliveries?: {
     id: number;
     channel: string;
+    audience?: "owner" | "team" | "account";
+    subject?: string;
+    created_at?: string;
     status: string;
     error_code: string;
     provider?: string;
@@ -70,7 +89,7 @@ export type Capture = {
     attempts?: number;
   }[];
 };
-export type Owner = { email: string; phone: string; verified: boolean };
+export type Owner = { email: string; phone: string; verified: boolean; phone_verified: boolean; phone_verification_simulated?: boolean };
 export const statusLabels: Record<string, string> = {
   draft: "Borrador",
   submitted: "En revisión",
@@ -109,12 +128,14 @@ export async function uploadAsset(
   file: File,
   requestId: string,
   onUploading?: () => void,
+  revision?: number,
 ): Promise<Capture> {
   const userSession = await session();
   const form = new FormData();
-  form.set("file", await optimizeImage(file));
+  form.set("file", kind === "video" ? file : await optimizeImage(file));
   form.set("kind", kind);
   form.set("request_id", requestId);
+  if (revision !== undefined) form.set("revision", String(revision));
   onUploading?.();
   const response = await fetch(`/api/capture/requests/${captureId}/upload`, {
     method: "POST",
@@ -122,7 +143,7 @@ export async function uploadAsset(
     headers: { "X-CSRFToken": userSession.csrf_token },
     body: form,
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok)
     throw new Error(data.detail || "No pudimos subir este archivo.");
   return data;

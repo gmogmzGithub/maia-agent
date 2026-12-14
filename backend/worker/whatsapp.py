@@ -246,7 +246,12 @@ def sync_templates(client=None):
         for row in rows:
             components = row.get("components", [])
             body = next((c.get("text", "") for c in components if c.get("type") == "BODY"), "")
-            unsupported = any(c.get("type") != "BODY" for c in components)
+            owner_names = {settings.WHATSAPP_OWNER_APPROVAL_TEMPLATE, settings.WHATSAPP_OWNER_PUBLISHED_TEMPLATE, settings.WHATSAPP_OWNER_UPDATE_TEMPLATE} - {""}
+            if row["name"] in owner_names:
+                from worker.owner_whatsapp import supports
+                unsupported = not supports(row["name"], components)
+            else:
+                unsupported = any(c.get("type") != "BODY" for c in components)
             WhatsAppTemplate.objects.update_or_create(
                 name=row["name"],
                 language=row["language"],

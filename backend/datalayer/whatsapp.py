@@ -147,6 +147,8 @@ def reply(conversation, text, key):
 
 
 def apply_status(item):
+    from datalayer.owner_notices import apply_whatsapp_status
+    apply_whatsapp_status(item)
     status = item.get("status")
     rank = {"sent": 1, "delivered": 2, "read": 3}
     query = WhatsAppDelivery.objects.select_for_update().filter(provider_id=item["id"])

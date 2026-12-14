@@ -49,14 +49,22 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
+    crm_role = models.CharField(max_length=12, blank=True, choices=[("admin", "Administrador"), ("advisor", "Asesor")])
     phone = models.CharField(max_length=16, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    phone_verification_simulated = models.BooleanField(default=False)
+    verified_phone = models.CharField(max_length=16, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()
 
 
 class Advisor(models.Model):
+    user = models.OneToOneField(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="advisor_profile")
+    invitation_email = models.EmailField(blank=True)
+    invitation_nonce = models.UUIDField(null=True, blank=True)
+    invited_at = models.DateTimeField(null=True, blank=True)
     name = models.CharField(max_length=120)
     whatsapp = models.CharField(max_length=16, blank=True)
     telegram_chat_id = models.CharField(max_length=32, blank=True)
@@ -195,7 +203,11 @@ class Conversation(models.Model):
     advisor = models.ForeignKey(Advisor, null=True, blank=True, on_delete=models.SET_NULL)
     interests = models.ManyToManyField(Property, blank=True)
     contact_candidate = models.JSONField(default=dict)
+    phone_verification_simulated = models.BooleanField(default=False)
+    phone_verification_version = models.UUIDField(default=uuid.uuid4, editable=False)
     declared_phone = models.CharField(max_length=16, blank=True)
+    verified_phone = models.CharField(max_length=16, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
     contact_name = models.CharField(max_length=120, blank=True)
     name_requested = models.BooleanField(default=False)
     human_requested = models.BooleanField(default=False)
@@ -483,6 +495,7 @@ class Capture(models.Model):
     data = models.JSONField(default=dict)
     status = models.CharField(max_length=24, default="draft")
     revision = models.PositiveIntegerField(default=0)
+    publication_authorization = models.JSONField(default=dict, blank=True)
     reviewed_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.PROTECT, related_name="reviewed_captures"
     )
@@ -517,6 +530,28 @@ class CaptureAsset(models.Model):
             )
         ]
         ordering = ["position", "created_at"]
+
+
+class CaptureVideo(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    capture = models.ForeignKey(Capture, on_delete=models.CASCADE, related_name="videos")
+    status = models.CharField(max_length=12)
+    error = models.CharField(max_length=200, blank=True)
+    cleanup_pending = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["capture"], condition=models.Q(status="ready"),
+                name="unique_ready_capture_video",
+            ),
+            models.UniqueConstraint(
+                fields=["capture"], condition=models.Q(status__in=["uploading", "pending"]),
+                name="unique_pending_capture_video",
+            ),
+        ]
 
 
 class CaptureAgreement(models.Model):
@@ -571,6 +606,20 @@ class AccountThrottle(models.Model):
     key = models.CharField(max_length=64, unique=True)
     started_at = models.DateTimeField()
     count = models.PositiveIntegerField(default=0)
+
+
+class PhoneVerification(models.Model):
+    simulated = models.BooleanField(default=False)
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    subject = models.CharField(max_length=64, db_index=True)
+    ip_hash = models.CharField(max_length=64, db_index=True)
+    phone = models.CharField(max_length=16, db_index=True)
+    purpose = models.CharField(max_length=16)
+    digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=16, default="sending")
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
 
 class GoogleSearchSession(models.Model):

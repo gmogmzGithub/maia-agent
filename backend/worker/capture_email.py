@@ -29,8 +29,11 @@ def email_html(row):
         "",
     )
     label = (
+        "Activar mi acceso al equipo" if row.attachment.get("kind") == "team_invitation" else
+        "Ver actualización de mi propiedad" if row.attachment.get("notice") == "update" else
+        "Ver mi propiedad publicada" if row.attachment.get("notice") == "published" else
         "Revisar mi propiedad y el acuerdo"
-        if row.attachment
+        if row.attachment.get("kind") in {"capture_contract", "owner_notice"}
         else ("Verificar mi email" if "#verify=" in link else "Recuperar mi acceso")
     )
     cta = (

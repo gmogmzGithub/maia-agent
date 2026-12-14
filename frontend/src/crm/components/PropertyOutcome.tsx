@@ -76,7 +76,7 @@ export default function PropertyOutcome({
   const [reason, setReason] = useState("");
   const [isTest, setIsTest] = useState(false);
   const [buyer, setBuyer] = useState("");
-  const [prospects, setProspects] = useState<Prospect[]>([]);
+  const [prospects, setProspects] = useState<Pick<Prospect, "id" | "name" | "phone">[]>([]);
   const [preview, setPreview] = useState<ClosingPreview | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -112,7 +112,7 @@ export default function PropertyOutcome({
         if (mounted.current) setCurrency(row.profile.currency || "MXN");
       })
       .catch(fail);
-    void api<Prospect[]>("/crm/prospects")
+    void api<Pick<Prospect, "id" | "name" | "phone">[]>(`/crm/properties/${offerId}/participants`)
       .then((rows) => {
         if (mounted.current) setProspects(rows);
       })
@@ -126,11 +126,11 @@ export default function PropertyOutcome({
     setIntents([]);
     setIntent("");
     if (operation?.data.buyer_id && operation.status === "confirmed")
-      void api<{ items: typeof intents }>(
+      void api<{ items: typeof intents; managed_elsewhere?: boolean }>(
         `/crm/closings/searches?prospect_id=${operation.data.buyer_id}`,
       )
         .then((row) => {
-          if (active) setIntents(row.items);
+          if (active) { setIntents(row.items); if (row.managed_elsewhere) setNotice("La búsqueda sigue a cargo del asesor del prospecto."); }
         })
         .catch(fail);
     return () => {

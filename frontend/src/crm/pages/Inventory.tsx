@@ -1,19 +1,23 @@
 "use client";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 import LocationFields from "@/shared/components/LocationFields";
 import type { CaptureData, Catalog, LocationPoint } from "@/shared/lib/capture";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Header from "@/shared/components/Header";
 import {
   api,
+  ApiError,
   session,
   type Advisor,
   type ManagedProperty,
   type PropertyInput,
   type Session,
 } from "@/shared/lib/api";
+import PendingWork from "@/crm/components/PendingWork";
 import Captures from "@/crm/components/Captures";
 import Closings from "@/crm/components/Closings";
 import PropertyOutcome from "@/crm/components/PropertyOutcome";
@@ -24,13 +28,17 @@ import Appointments from "@/crm/components/Appointments";
 import PropertyInventory from "@/crm/components/PropertyInventory";
 import EasyBroker from "@/crm/components/EasyBroker";
 import "@/crm/styles/prospects.css";
+import "@/crm/styles/workspace.css";
+import { type Attention, sections } from "@/crm/lib/attention";
 
 function Editor({
   value,
   onSave,
   onCancel,
+  allowedAdvisorId,
 }: {
   value: ManagedProperty | null;
+  allowedAdvisorId?: number | null;
   onSave: () => void;
   onCancel: () => void;
 }) {
@@ -353,10 +361,10 @@ function Editor({
           <select
             name="advisor_id"
             required
-            defaultValue={value?.advisor_id ?? ""}
+            defaultValue={value?.advisor_id ?? allowedAdvisorId ?? ""}
           >
             <option value="">Seleccionar asesor responsable</option>
-            {advisors.map((a) => (
+            {advisors.filter(a => allowedAdvisorId == null || a.id === allowedAdvisorId).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
@@ -506,15 +514,21 @@ function Editor({
 
 export default function Crm() {
   const [tab, setTab] = useState<
+    | "pending"
     | "inventory"
     | "prospects"
     | "advisors"
     | "appointments"
     | "captures"
     | "easybroker"
-  >("inventory");
+  >("pending");
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const section = params.get("section");
+    if (sections.some(item => item.id === section)) setTab(section as typeof tab);
+    if (params.has("prospect")) setTab("prospects");
+    if (params.has("appointment")) setTab("appointments");
+    if (params.has("inventory")) setTab("inventory");
     if (params.has("capture")) setTab("captures");
     if (params.has("closing") || params.has("closing_offer"))
       setTab("inventory");
@@ -535,6 +549,7 @@ export default function Crm() {
     const operation = new URLSearchParams(window.location.search).get(
       "closing",
     );
+    if (operation && new URLSearchParams(window.location.search).has("resume")) { setLegacyOperations(true); return; }
     if (operation)
       void api<{ offer_id: number | null }>(`/crm/closings/${operation}`)
         .then((row) => {
@@ -545,6 +560,12 @@ export default function Crm() {
         })
         .catch(() => {});
   }, []);
+  const [visited, setVisited] = useState<string[]>(["inventory"]);
+  useEffect(() => { setVisited(current => current.includes(tab) ? current : [...current, tab]); }, [tab]);
+  const [attention, setAttention] = useState<Attention | null>(null);
+  const [attentionError, setAttentionError] = useState(false);
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const propertyReads = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [properties, setProperties] = useState<ManagedProperty[]>([]);
   const [error, setError] = useState("");
@@ -553,14 +574,30 @@ export default function Crm() {
   );
   const [loggingIn, setLoggingIn] = useState(false);
   const loadProperties = async () => {
+    const read = ++propertyReads.current;
     try {
-      setProperties(await api<ManagedProperty[]>("/crm/properties"));
+      const rows = await api<ManagedProperty[]>("/crm/properties");
+      if (read === propertyReads.current) setProperties(rows);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "No pudimos cargar las propiedades.",
       );
     }
   };
+  const liveState = useLiveRefresh(async () => {
+    const read = ++propertyReads.current;
+    try {
+      const [nextProperties, nextAttention] = await Promise.all([
+        api<ManagedProperty[]>("/crm/properties"), api<Attention>("/crm/attention"),
+      ]);
+      if (read !== propertyReads.current) return;
+      setProperties(nextProperties); setAttention(nextAttention); setAttentionError(false);
+    } catch (error) {
+      setAttentionError(true);
+      if (error instanceof ApiError && [401,403].includes(error.status)) { setUser(null); setProperties([]); setAttention(null); }
+      throw error;
+    }
+  }, !!user?.staff);
   useEffect(() => {
     void session()
       .then((s) => {
@@ -574,7 +611,7 @@ export default function Crm() {
     <>
       <Header crm className="crm-site-header" />
       <main
-        className={`crm-main${tab === "captures" ? " crm-main-captures" : ""}`}
+        className={`crm-main${user?.staff ? " crm-redesigned" : ""}${tab === "captures" ? " crm-main-captures" : ""}`}
       >
         {!loaded ? (
           <p>Cargando…</p>
@@ -640,19 +677,8 @@ export default function Crm() {
             <div className="crm-heading">
               <div>
                 <p className="eyebrow">Tu inmobiliaria</p>
-                <h1>
-                  {tab === "easybroker"
-                    ? "EasyBroker"
-                    : tab === "inventory"
-                      ? "Inventario de propiedades"
-                      : tab === "prospects"
-                        ? "Atención a prospectos"
-                        : tab === "appointments"
-                          ? "Citas y disponibilidad"
-                          : tab === "captures"
-                            ? "Captación"
-                            : "Equipo y notificaciones"}
-                </h1>
+                <h1>{sections.find(section => section.id === tab)?.label}</h1>
+                <p>{sections.find(section => section.id === tab)?.description}</p><LiveStatus state={liveState} />
                 {tab === "inventory" && (
                   <p>
                     {properties.length} propiedades ·{" "}
@@ -680,27 +706,21 @@ export default function Crm() {
                 )}
               </div>
             </div>
-            <nav className="crm-tabs" aria-label="Secciones del CRM">
-              {(
-                [
-                  ["inventory", "Propiedades"],
-                  ["prospects", "Prospectos"],
-                  ["advisors", "Asesores"],
-                  ["appointments", "Citas"],
-                  ["captures", "Captación"],
-                  ["easybroker", "EasyBroker"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  className={tab === id ? "active" : ""}
-                  aria-current={tab === id ? "page" : undefined}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
+            <nav className="crm-sidebar" aria-label="Secciones del CRM">
+              <div className="crm-sidebar-label">ESPACIO DE TRABAJO</div>
+              {sections.filter(section => user.role !== "advisor" || section.id !== "easybroker").map(({ id, label, icon }) => (
+                <div className={`crm-nav-row ${tab === id ? "active" : ""}`} key={id}>
+                  <button aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); setAttentionOnly(false); }}>
+                    <span className="crm-nav-icon" aria-hidden="true">{icon}</span><span>{label}</span>
+                  </button>
+                  {attentionError ? <span className="crm-badge-warning" title="Conteo no disponible" aria-label={`${label}: conteo no disponible`}>!</span>
+                    : attention && (attention[id] || []).length > 0 ? <button className="crm-attention-badge" aria-label={`${label}: ${(attention[id] || []).length} pendientes`} onClick={() => { setTab(id); setAttentionOnly(true); }}>{(attention[id] || []).length}</button> : null}
+                  {id === "easybroker" && !!attention?.connection_warnings && <span title="Hay conexiones que requieren revisión" className="crm-badge-warning">⚠</span>}
+                </div>
               ))}
+              <p className="crm-sidebar-note">Los indicadores muestran tareas por atender.</p>
             </nav>
+            {attentionOnly && <div className="crm-attention-context" role="status">{sections.find(section => section.id === tab)?.reason} <button className="link-button" onClick={() => setAttentionOnly(false)}>Ver todo</button></div>}
             {user.ai_configured === false && (
               <div className="notice">
                 La búsqueda con filtros funciona. Para activar la conversación,
@@ -709,17 +729,14 @@ export default function Crm() {
               </div>
             )}
             {error && <ErrorNotice>{error}</ErrorNotice>}
-            {tab === "easybroker" ? (
-              <EasyBroker onChanged={() => void loadProperties()} />
-            ) : tab === "captures" ? (
-              <Captures />
-            ) : tab === "appointments" ? (
-              <Appointments />
-            ) : tab === "prospects" ? (
-              <Prospects />
-            ) : tab === "advisors" ? (
-              <Advisors />
-            ) : closingOffer !== null ? (
+            {tab === "pending" && <PendingWork items={attention?.pending || []} available={!!attention && !attentionError} />}
+            {visited.includes("easybroker") && <div hidden={tab !== "easybroker"}><EasyBroker active={tab === "easybroker"} pendingIds={attentionOnly && tab === "easybroker" ? attention?.easybroker : undefined} onChanged={() => void loadProperties()} /></div>}
+            {visited.includes("captures") && <div hidden={tab !== "captures"}><Captures administrator={user.role !== "advisor"} ownAdvisorId={user.advisor_id} active={tab === "captures"} attentionOnly={attentionOnly && tab === "captures"} /></div>}
+            {visited.includes("appointments") && <div hidden={tab !== "appointments"}><Appointments administrator={user.role !== "advisor"} ownAdvisorId={user.advisor_id} active={tab === "appointments"} attentionOnly={attentionOnly && tab === "appointments"} /></div>}
+            {visited.includes("prospects") && <div hidden={tab !== "prospects"}><Prospects administrator={user.role !== "advisor"} ownAdvisorId={user.advisor_id} active={tab === "prospects"} attention={attentionOnly && tab === "prospects" ? attention : null} /></div>}
+            {visited.includes("advisors") && <div hidden={tab !== "advisors"}><Advisors administrator={user.role !== "advisor"} ownAdvisorId={user.advisor_id} active={tab === "advisors"} pendingIds={attentionOnly && tab === "advisors" ? attention?.advisors : undefined} /></div>}
+            <div hidden={tab !== "inventory"}>
+            {closingOffer !== null ? (
               <PropertyOutcome
                 key={closingOffer}
                 offerId={closingOffer}
@@ -752,7 +769,7 @@ export default function Crm() {
                 >
                   Volver a propiedades
                 </button>
-                <Closings
+                <Closings administrator={user.role !== "advisor"}
                   initialOfferId={null}
                   onInventoryChange={() => void loadProperties()}
                 />
@@ -761,6 +778,7 @@ export default function Crm() {
               <Editor
                 key={editing?.id ?? "new"}
                 value={editing}
+                allowedAdvisorId={user.role === "advisor" ? user.advisor_id : undefined}
                 onCancel={() => setEditing(undefined)}
                 onSave={() => {
                   setEditing(undefined);
@@ -770,7 +788,11 @@ export default function Crm() {
             ) : properties.length ? (
               <>
                 <PropertyInventory
+                  readyIds={attention?.inventory || []}
+                  readyAvailable={!!attention && !attentionError}
+                  attentionOnly={attentionOnly && tab === "inventory"}
                   properties={properties}
+                  canManage={property => user.role !== "advisor" || property.advisor_id === user.advisor_id}
                   onOutcome={(property, mode) => {
                     setClosingOffer(property.id);
                     setOutcomeMode(mode);
@@ -792,11 +814,10 @@ export default function Crm() {
                       setTab("captures");
                     } else setEditing(property);
                   }}
-                  onChange={(saved) =>
-                    setProperties((current) =>
-                      current.map((p) => (p.id === saved.id ? saved : p)),
-                    )
-                  }
+                  onChange={(saved) => {
+                    propertyReads.current++;
+                    setProperties(current => current.map(p => p.id === saved.id ? saved : p));
+                  }}
                 />
                 <details>
                   <summary>Operaciones anteriores</summary>
@@ -827,6 +848,7 @@ export default function Crm() {
                 </button>
               </div>
             )}
+            </div>
           </>
         )}
       </main>

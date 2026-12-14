@@ -9,6 +9,7 @@ from ninja.security import SessionAuthIsStaff
 from pydantic import Field
 
 from api.auth import BrowserAuth, browser_id
+from datalayer.access import administrator, scope
 from datalayer.conversations import conversation_output
 from datalayer.followups import (
     FIELDS,
@@ -183,7 +184,7 @@ def update_template(request, template_id: int, data: TemplateInput):
 def channel_review(request):
     return {
         "events": list(
-            WhatsAppEvent.objects.filter(status="review").values("id", "error_code", "received_at")
+            WhatsAppEvent.objects.filter(status="review", **({} if administrator(request.user) else {"pk__in": []})).values("id", "error_code", "received_at")
         ),
         "deliveries": [
             {
@@ -194,7 +195,8 @@ def channel_review(request):
                 "created_at": d.created_at.isoformat(),
             }
             for d in WhatsAppDelivery.objects.filter(
-                status__in=["blocked", "failed", "uncertain"]
+                status__in=["blocked", "failed", "uncertain"],
+                conversation__in=scope(Conversation.objects.all(), request.user, "conversation")
             ).order_by("-created_at")[:100]
         ],
     }

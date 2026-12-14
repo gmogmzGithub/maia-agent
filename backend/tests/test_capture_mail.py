@@ -67,7 +67,7 @@ def callback(
 
 def test_resend_sends_private_pdf_html_and_one_idempotent_request(owner, resend_settings):
     capture, _ = approved(owner, title="Casa <script>alert(1)</script>")
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     seen = []
 
     def handler(request):
@@ -102,7 +102,7 @@ def test_resend_sends_private_pdf_html_and_one_idempotent_request(owner, resend_
 )
 def test_resend_distinguishes_rejection_from_uncertainty(owner, resend_settings, status, expected):
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     deliver(
         row.pk,
         client=httpx.Client(
@@ -120,7 +120,7 @@ def test_resend_distinguishes_rejection_from_uncertainty(owner, resend_settings,
 def test_resend_missing_credentials_blocks_instead_of_falling_back(owner, resend_settings):
     resend_settings.RESEND_API_KEY = ""
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
 
     def never(_):
         pytest.fail("Must not call Resend without configuration")
@@ -133,7 +133,7 @@ def test_resend_missing_credentials_blocks_instead_of_falling_back(owner, resend
 
 def test_signed_callback_before_receipt_recovers_delivery_and_deduplicates(owner, resend_settings):
     capture, _ = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     raw, headers = callback(resend_settings, tag=row.pk)
     browser = Client(enforce_csrf_checks=True)
 
@@ -185,7 +185,7 @@ def test_webhook_rejects_tampered_body(resend_settings):
 
 def test_callbacks_do_not_regress_delivery_or_reenable_bounced_mail(owner, resend_settings):
     capture, staff = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     row.provider, row.provider_id, row.status = "resend", "mail-123", "sent"
     row.save()
     now = timezone.now()
@@ -222,7 +222,7 @@ def test_callbacks_do_not_regress_delivery_or_reenable_bounced_mail(owner, resen
 
 def test_stored_contract_can_be_sent_once_after_real_provider_is_configured(owner, resend_settings):
     capture, staff = approved(owner)
-    row = capture.deliveries.get(channel="email")
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
     row.status = "stored"
     row.save()
     resend_settings.RESEND_API_KEY = ""

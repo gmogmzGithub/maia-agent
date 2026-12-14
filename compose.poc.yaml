@@ -1,0 +1,18 @@
+# Solo desarrollo. Conservar los archivos de correo y Google al iniciar el POC local:
+# docker compose -f compose.yaml -f compose.resend.yaml -f compose.google.yaml -f compose.poc.yaml up -d --build
+# El backend rechaza la simulación si DJANGO_DEBUG está desactivado.
+services:
+  backend:
+    env_file:
+      - path: ${MAIA_SANDBOX_VIDEO_CONFIG:-${HOME}/.local/state/maia-sandbox/video-storage/maia-runtime.vars}
+        required: false
+        format: raw
+    environment:
+      PHONE_VERIFICATION_SIMULATED: "true"
+  worker:
+    env_file:
+      - path: ${MAIA_SANDBOX_VIDEO_CONFIG:-${HOME}/.local/state/maia-sandbox/video-storage/maia-runtime.vars}
+        required: false
+        format: raw
+    environment:
+      PHONE_VERIFICATION_SIMULATED: "true"

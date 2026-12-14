@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Maia · Diseño del CRM</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <button class="icon-button sidebar-close" id="close-menu" aria-label="Cerrar navegación">×</button>
+    <a href="#inventario" class="brand" aria-label="Maia, inventario">maia<span>.</span></a>
+    <div class="workspace"><span class="workspace-icon">M</span><div><strong>Inmobiliaria Maia</strong><small>Espacio de ejemplo</small></div></div>
+    <div class="nav-label">TU OPERACIÓN</div>
+    <nav id="navigation" aria-label="Secciones del CRM"></nav>
+    <div class="sidebar-bottom"><span class="avatar">EM</span><div><strong>Equipo Maia</strong><small>Vista del equipo</small></div><span class="online" title="Datos de ejemplo"></span></div>
+  </aside>
+  <div class="page">
+    <header class="topbar">
+      <button class="icon-button mobile-menu" id="menu" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+      <div class="breadcrumb">Espacio de trabajo <span>/</span> <strong id="breadcrumb">Inventario</strong></div>
+      <div class="prototype-tag"><span></span> Maqueta interactiva <b>Datos ficticios</b></div>
+    </header>
+    <main id="main"></main>
+    <footer class="page-footer">Diseño en revisión · Los cambios de esta maqueta no modifican el CRM real. <button class="text-button" data-action="reset">Restablecer ejemplo</button></footer>
+  </div>
+  <div id="overlay"></div>
+  <dialog id="modal"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

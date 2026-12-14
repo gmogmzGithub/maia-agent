@@ -29,7 +29,7 @@ def google_approval(owner):
         longitude=None,
         location_confirmed=True,
     )
-    return capture, staff, capture.deliveries.get(channel="email")
+    return capture, staff, capture.deliveries.get(channel="email", attachment__kind="capture_contract")
 
 
 def retry(capture, staff, row):

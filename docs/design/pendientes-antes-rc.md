@@ -2,7 +2,11 @@
 
 22 de noviembre de 2026. Punto de partida para el contexto nuevo solicitado por Guillermo. Registra estado y decisiones pendientes; no autoriza contratar servicios, activar mensajes ni publicar importaciones.
 
-## Decisión más reciente: plantillas de WhatsApp
+## Decisión más reciente: verificación simulada para el POC
+
+13 de diciembre de 2026. Todavía no existe un negocio registrado, sitio web ni página de Facebook del proyecto. Guillermo decidió aplazar la verificación empresarial y la recepción real de códigos por WhatsApp. El POC continúa con simulación explícita solo en desarrollo, identificada en pantalla y en los datos; no acredita posesión ni activa seguimiento real. Ver [configuración y recorrido](cuentas-y-verificacion.md#alcance-vigente-del-poc--13-de-diciembre-de-2026). La aceptación real permanece pendiente para RC.
+
+## Plantillas comerciales de WhatsApp
 
 Guillermo rechaza el contenido comercial de las plantillas actuales. Que hayan sido aprobadas por Meta y funcionen técnicamente no significa que sean buenas para dar seguimiento ni que Guillermo apruebe sus textos.
 
@@ -19,7 +23,7 @@ Hay que diseñar mejores plantillas y verificarlas con Santiago. Pueden ser una,
 
 | Frente | Estado y siguiente decisión |
 | --- | --- |
-| Cuentas y celular | Registro, acceso y email existen. Retomar Q2: precisar qué corresponde a propietarios, equipo y prospectos. Después definir e implementar prueba de posesión del celular, canal/proveedor, cambios de número, recuperación, errores y límites. No asumir que todos necesitan la misma cuenta o verificación. |
+| Cuentas y celular | Reglas aprobadas e implementación local de verificación por WhatsApp: propietarios antes de enviar a revisión, prospectos antes de registrar contacto o reservar; borradores sin verificar celular y recuperación por email conservados. Incluye vencimiento, límites, aislamiento por sesión y cambio de número del propietario. El alta real de `maia_verificar_celular` fue rechazada por Meta con `10/2388185`: cuenta aprobada, negocio sin verificar y permisos de gestión/mensajería concedidos. Pendientes: resolver elegibilidad en Meta, aprobar/configurar la plantilla y aceptar entrega real; revisar los recorridos completos de acceso/captación y errores. Ver [diseño y evidencia](cuentas-y-verificacion.md). |
 | Contrato definitivo | Exclusividad/comercialización primero, conforme a Q3. Acordar responsable y texto definitivo; implementar plantillas versionadas, consulta de versiones y conservación del PDF exacto emitido. El texto actual sigue siendo de demostración. No ampliar a compraventa/arrendamiento por inferencia. |
 | Plantillas de WhatsApp | Diseñar pocos mensajes que sirvan al seguimiento y verificarlos con Santiago. No fijar aún número ni contenido. Después tramitar aprobación de Meta, sincronización y pruebas reales. |
 | Operación continua de WhatsApp | Credencial adecuada para operación continua y comprobación del seguimiento real. Su aplazamiento previo sigue vigente; no reactivar ciclos ni permisos por preparar esta etapa. |
@@ -31,7 +35,7 @@ Hay que diseñar mejores plantillas y verificarlas con Santiago. Pueden ser una,
 ## Cómo retomar
 
 1. Leer este documento y `docs/architecture/code-structure.md`; comprobar rama, estado del árbol y versión fusionada antes de editar. No leer archivos de credenciales ni hacer cambios de Git sin autorización vigente.
-2. Empezar por aclarar alcance y pendientes de cuentas. No volver a diseñar EasyBroker como si faltara implementarlo.
+2. Retomar cuentas desde la implementación local y las reglas aprobadas el 13 de diciembre; completar configuración y aceptación real de WhatsApp y revisar los recorridos de acceso/captación. No volver a diseñar EasyBroker como si faltara implementarlo.
 3. Separar decisiones de producto, código pendiente y configuración/aceptación externa. Definir criterios concretos de salida para RC con Guillermo; no declarar RC lista por tener pruebas automáticas aprobadas.
 4. Reservar la revisión del contenido comercial para Santiago. No presentar las plantillas actuales ni una propuesta nueva como aprobadas por él.
 5. Mantener notas de voz, selección de comparables y valoración automática como trabajo posterior. La valoración automática no condiciona GA conforme a Q240.
