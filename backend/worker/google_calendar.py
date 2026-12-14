@@ -119,7 +119,7 @@ class GoogleCalendar:
         try:
             return google_request(
                 method,
-                "https://www.googleapis.com/calendar/v3/" + path,
+                settings.GOOGLE_CALENDAR_API_ROOT + path,
                 client=self.client,
                 headers={"Authorization": "Bearer " + token, **kwargs.pop("headers", {})},
                 **kwargs,

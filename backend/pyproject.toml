@@ -20,7 +20,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-django>=4.9", "ruff>=0.12", "httpx>=0.28"]
+dev = [
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "ruff>=0.12",
+    "httpx>=0.28",
+    "coverage>=7.18.0",
+]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "maia.settings"
@@ -38,3 +44,12 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 ignore = ["E501"]
+
+[tool.coverage.run]
+branch = true
+source = ["agent", "api", "datalayer", "harness", "llm_ops", "worker", "maia"]
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true

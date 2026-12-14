@@ -258,3 +258,11 @@ _Avoid_: Propiedad publicada, solicitud recién aprobada
 **Copia de contrato de exclusividad**:
 Documento con el contenido comercial y las condiciones que se presentan al propietario para aceptar la exclusividad. La copia enviada conserva el contenido de su aprobación, aunque después cambie la solicitud.
 _Avoid_: Formulario actual, cuando se habla de una copia ya emitida
+
+**Recorrido del propietario**:
+Trámite del propietario desde el envío de una solicitud de captación hasta la revisión, la aceptación expresa de exclusividad, la publicación y las actualizaciones de su inmueble. Cada etapa conserva quién debe actuar y qué falta para avanzar.
+_Avoid_: Publicación como nombre de todo el trámite, aceptación implícita de exclusividad
+
+**Recorrido del prospecto**:
+Atención de una persona desde su búsqueda de inmueble hasta el contacto, la coordinación de citas y la intervención del equipo cuando corresponda. Explorar inmuebles no implica registrar su identidad ni autorizar seguimiento.
+_Avoid_: Registro obligatorio para explorar, permiso de seguimiento inferido de una consulta

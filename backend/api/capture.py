@@ -87,8 +87,9 @@ def endpoint(fn):
             return JsonResponse(
                 {"detail": "La información cambió. Actualiza para continuar."}, status=409
             )
-        except (BotoCoreError, ClientError):
-            logger.exception("Capture video storage unavailable")
+        except (BotoCoreError, ClientError) as exc:
+            # Provider diagnostics can contain signed URLs, credentials or private keys.
+            logger.error("Capture video storage unavailable error=%s", type(exc).__name__)
             return JsonResponse({"detail": "No pudimos acceder al video. Intenta de nuevo."}, status=503)
 
     return wrapped

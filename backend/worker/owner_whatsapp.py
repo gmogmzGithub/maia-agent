@@ -60,7 +60,7 @@ def send(row, *, client=None):
         return "failed", whatsapp.provider_error(response), ""
     if response.is_success:
         identifier = response.json().get("messages", [{}])[0].get("id")
-        if identifier:
+        if isinstance(identifier, str) and identifier.strip() and len(identifier) <= 128:
             return "sent", "", identifier
     return "uncertain", "send_result_unknown", ""
 

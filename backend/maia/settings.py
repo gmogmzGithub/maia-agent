@@ -108,6 +108,7 @@ GOOGLE_REDIRECT_URI = os.getenv(
     "GOOGLE_REDIRECT_URI", "http://localhost:3000/api/calendar/callback"
 )
 CALENDAR_ENCRYPTION_KEY = os.getenv("CALENDAR_ENCRYPTION_KEY", "")
+GOOGLE_CALENDAR_API_ROOT = "https://www.googleapis.com/calendar/v3/"
 EASYBROKER_ENCRYPTION_KEY = os.getenv("EASYBROKER_ENCRYPTION_KEY", "")
 # Enable only after the complete privacy/delivery acceptance suite passes.
 EASYBROKER_PUBLIC_ENABLED = os.getenv("EASYBROKER_PUBLIC_ENABLED", "false").lower() == "true"

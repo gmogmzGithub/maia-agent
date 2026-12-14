@@ -32,8 +32,10 @@ def send(phone, code, *, client=None):
         )
         if 400 <= response.status_code < 500:
             return "failed"
-        if response.is_success and response.json().get("messages", [{}])[0].get("id"):
-            return "sent"
+        if response.is_success:
+            identifier = response.json().get("messages", [{}])[0].get("id")
+            if isinstance(identifier, str) and identifier.strip() and len(identifier) <= 256:
+                return "sent"
     except Exception:
         # Do not expose provider bodies, recipient or code in errors or logs.
         pass

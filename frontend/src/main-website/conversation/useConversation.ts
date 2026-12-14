@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, session } from "@/shared/lib/api";
+import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import { ConversationSession } from "./session";
 
 const storageKey = "maia-conversation";
@@ -15,9 +16,14 @@ export default function useConversation() {
       set: (id) => localStorage.setItem(storageKey, id),
       clear: () => localStorage.removeItem(storageKey),
     },
-    id: () => crypto.randomUUID(), schedule: setTimeout, cancel: clearTimeout,
+    id: () => crypto.randomUUID(),
+    schedule: (callback, delay) => globalThis.setTimeout(callback, delay),
+    cancel: (timer) => globalThis.clearTimeout(timer),
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  const conversation = state.conversation;
+  useLiveRefresh(controller.refreshIdle, !!conversation && !conversation.processing &&
+    !conversation.visits_processing && !state.sending);
   useEffect(() => {
     const propertyId = new URLSearchParams(window.location.search).get("propiedad");
     void controller.start(propertyId, () => {
