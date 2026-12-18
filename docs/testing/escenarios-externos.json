@@ -198,7 +198,8 @@
       "title": "Publicar o republicar informa solo transiciones reales",
       "critical": true,
       "tests": [
-        "tests/test_owner_notices.py::test_each_publication_transition_notifies_once_through_both_entries"
+        "tests/test_owner_notices.py::test_each_publication_transition_notifies_once_through_both_entries",
+        "tests/test_operational_work.py::test_manual_and_automatic_publication_compete_without_duplicate_notices"
       ]
     },
     {
@@ -612,7 +613,8 @@
       "title": "Recuperación conserva envíos recientes y recibos confirmados",
       "critical": true,
       "tests": [
-        "tests/test_notification_architecture.py::test_recent_sends_and_confirmed_receipts_survive_recovery"
+        "tests/test_notification_architecture.py::test_recent_sends_and_confirmed_receipts_survive_recovery",
+        "tests/test_notification_architecture.py::test_recovery_leaves_an_authorized_retry_in_progress_with_its_live_worker"
       ]
     },
     {

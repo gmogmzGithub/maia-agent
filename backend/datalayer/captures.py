@@ -373,6 +373,7 @@ def review(capture_id, actor, payload):
         from datalayer.inventory import set_publication
 
         set_publication(capture.property_id, True)
+        capture.refresh_from_db(fields=["publication_authorization"])
         capture.status = "published"
     elif action == "assign":
         if not administrator(actor) or not payload.get("advisor_id"):

@@ -9,12 +9,13 @@ import pytest
 from django.db import connection, transaction
 from django.test import Client
 from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.capture_catalog import CONTRACT_VERSION
 from datalayer.capture_work import capture_work
 from datalayer.captures import accept, output
 from datalayer.crm_attention import attention
-from datalayer.deliveries import DeliveryAttempt, can_retry, incident
+from datalayer.deliveries import DeliveryAttempt, can_retry, incident, retry_capture_delivery
 from datalayer.inventory import set_publication
 from datalayer.models import Advisor, CaptureDelivery, Conversation, Notification
 from datalayer.notifications import capture_event, conversation_notice
@@ -25,6 +26,7 @@ from tests.test_capture import approved
 from tests.test_capture import owner as owner  # noqa: F401
 from tests.test_operational_work import advisor_account
 from worker.capture_delivery import deliver
+from worker.tasks import maintain_captures
 from worker.telegram import claim_notification, deliver_notification
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -145,6 +147,43 @@ def test_recent_sends_and_confirmed_receipts_survive_recovery(owner):
     assert attempt.finish("sent", provider_id="late-http-result") == 0
     row.refresh_from_db()
     assert (row.status, row.provider_id) == ("delivered", "callback-first")
+
+
+def test_recovery_leaves_an_authorized_retry_in_progress_with_its_live_worker(owner):
+    capture, _ = approved(owner)
+    row = capture.deliveries.get(channel="email", attachment__kind="capture_contract")
+    jobs = ProcrastinateJob.objects.filter(task_name="deliver_capture_message", args={"delivery_id": row.pk})
+    previous_job = jobs.get().pk
+    with transaction.atomic():
+        # The previous worker exited after persisting a rejection but before finishing its job.
+        row = CaptureDelivery.objects.select_for_update().get(pk=row.pk)
+        row.status = "failed"
+        row.save(update_fields=["status"])
+        retry_capture_delivery(row)
+        retry_job = jobs.exclude(pk=previous_job).get().pk
+        with connection.cursor() as cursor:
+            cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+            live_worker = cursor.fetchone()[0]
+            cursor.execute("UPDATE procrastinate_jobs SET status = 'doing' WHERE id = %s", [previous_job])
+            cursor.execute(
+                "UPDATE procrastinate_jobs SET status = 'doing', worker_id = %s WHERE id = %s",
+                [live_worker, retry_job],
+            )
+        attempt = DeliveryAttempt(row)
+        attempt.start()
+
+        maintain_captures(0)
+
+        row.refresh_from_db()
+        assert row.status == "sending"
+        assert attempt.finish("sent", provider_id="known-receipt") == 1
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE procrastinate_jobs SET status = 'succeeded' WHERE id = %s", [retry_job])
+        maintain_captures(0)
+        row.refresh_from_db()
+        assert (row.status, row.provider_id) == ("sent", "known-receipt")
+        assert ProcrastinateJob.objects.get(pk=previous_job).status == "todo"
+        transaction.set_rollback(True)
 
 
 def test_unsent_capture_alert_follows_current_advisor(owner, settings):

@@ -123,7 +123,9 @@ def maintain_captures(timestamp: int):
     from datalayer.deliveries import DeliveryAttempt
     from datalayer.models import AccountThrottle, Capture
     from datalayer.phone_verification import maintain as maintain_phone_verification
+    from worker.capture_delivery import recover_stalled_jobs
 
+    recover_stalled_jobs()
     maintain_phone_verification()
     for capture_id in Capture.objects.filter(status__in=["accepted", "published"]).values_list(
         "pk", flat=True

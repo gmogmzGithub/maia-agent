@@ -4,6 +4,8 @@ Estado: **catálogo inicial aprobado con el diseño general**. Los 109 escenario
 de la matriz externa conservan su identidad y resultado. La tabla final registra
 los primeros vínculos con la evidencia existente. [Diseño general](tdd-general.md).
 
+El [análisis por recorrido](../testing/brechas-antes-rc.md) contrasta las obligaciones con las pruebas existentes y detalla los casos normales, límites y fallos pendientes de aceptación.
+
 Cada fila define una obligación comprobable. Al implementar, se registrarán sus
 variantes de actor, estado, datos y tiempo, los IDs esperados de colección y las
 pruebas asociadas. Las situaciones nuevas que descubra la exploración ampliarán
@@ -287,30 +289,34 @@ marca implementada o aprobada sin vincular sus variantes y resultados reales.
 
 ## Evidencia reutilizable para los primeros recorridos
 
-Estas referencias pertenecen a la [matriz externa](../testing/escenarios-externos.json).
-Cada vínculo cubre el caso que describe la matriz. Las obligaciones sin vínculo
+Las referencias incluyen la [matriz externa](../testing/escenarios-externos.json)
+y pruebas de navegador y procesos. Las obligaciones sin vínculo
 todavía requieren revisión de la suite existente o pruebas nuevas. Los vínculos
 no acreditan por sí solos todas las variantes de una obligación.
 
 | Obligación | Escenarios existentes | Evidencia adicional requerida |
 | --- | --- | --- |
+| R01-01 | Alta, verificación y reapertura de borradores con fotos en sesiones separadas de [Chromium](../testing/captacion-navegador.md) | Recibir la verificación en un buzón real |
+| R01-02 | Enlace usado, contraseña anterior y sesión previa en [Chromium](../testing/captacion-navegador.md) | Comprobar en navegador el vencimiento y el enlace emitido antes de otra recuperación |
 | R02-02 | OTP-03, OTP-08, OTP-14 | Confirmación desde dos sesiones en el navegador |
 | R02-03 | OTP-04 | Verificar el instante exacto de vencimiento |
 | R02-04 | OTP-05, OTP-06, OTP-07 | Observar el límite desde el formulario |
 | R02-05 | OTP-01, OTP-14 | Recepción y confirmación física en entorno autorizado |
 | R02-06 | OTP-12, OTP-13 | Aceptación de la configuración del entorno final |
+| R03-01 | Recuperación de cuatro familias de borrador con fotos y acceso privado en [Chromium](../testing/captacion-navegador.md) | Añadir la ubicación rural por referencia, planos y archivos de dispositivos físicos |
+| R03-02 | Dos sesiones, rechazo de la revisión antigua y recuperación local al recargar en [Chromium](../testing/captacion-navegador.md) | Repetir con una carga de archivos en curso |
 | R03-04 | GEO-03, GEO-04, GEO-05 | Edición del punto y alternativa manual en el recorrido completo |
 | R03-05 | FILE-01, FILE-02 | Reproducción tras cancelación en navegador |
 | R03-06 | FILE-04, FILE-07, FILE-08, FILE-09 | Revalidación desde una sesión pública tras caducidad |
 | R04-01 | OTP-10 | Validación y persistencia del borrador en navegador |
 | R04-02 | MAIL-02, OWN-05, OWN-07 | Abrir el enlace y comprobar que el acuerdo sigue pendiente |
-| R04-03 | OWN-08 | Aceptación desde una pantalla con versión obsoleta |
+| R04-03 | OWN-08 y [corrección de precio con el acuerdo anterior abierto](../testing/captacion-navegador.md) | Repetir la invalidación en navegador para una renovación |
 | R04-06 | TEAM-02 | Mostrar el resultado fallido sin perder datos del formulario |
-| R05-02 | TEAM-01, OWN-09 | Competencia real entre acción manual y worker, con dos sesiones |
+| R05-02 | TEAM-01, OWN-09 y competencia del CRM y la tarea automática por el mismo bloqueo de PostgreSQL | Repetir la competencia con la tarea consumida por el worker de laboratorio y observar el resultado en dos navegadores |
 | R05-04 | OWN-09 | Comprobar el resultado desde inventario y expediente |
 | R06-02 | OWN-03, TEAM-03 | Ver el fallo y el siguiente paso en el CRM |
 | R06-03 | OWN-13, OWN-14, MAIL-05, MAIL-08 | Aceptación de callbacks reales en los proveedores acordados |
-| R06-04 | OWN-15, TEAM-04 | Terminación y recuperación de procesos y cola reales |
+| R06-04 | OWN-15, TEAM-04 y [SIGKILL en entrega de captación](../testing/worker-recuperacion.md) | Repetir el corte controlado en el entorno operativo autorizado y comprobar los proveedores previstos |
 | R07-03 | WA-12 | Evaluación de varios turnos con inventario cambiante |
 | R08-02 | OTP-09 y prueba de navegador con permiso desmarcado | Comprobar el caso de consentimiento explícito en navegador |
 | R08-03 | WA-04, OTP-11 y 404 desde otro contexto de navegador | Repetir con otra sesión que declare el mismo número |
@@ -318,6 +324,7 @@ no acreditan por sí solos todas las variantes de una obligación.
 | R09-01 | WA-11, CAL-01 y confirmación repetida en Chromium con Calendar simulado | Aceptación con una cuenta de Calendar real |
 | R09-02 | CAL-04 | Dos sesiones en competencia y resultado visible de ambas |
 | R09-03 | CAL-02, CAL-03 y recuperación en Chromium con cola y procesos reales | Aceptación con una cuenta de Calendar real |
+| R14-02 | [SIGKILL y recuperación de avisos de captación](../testing/worker-recuperacion.md) | Otros tipos de trabajo y corte operativo con la topología de RC |
 | R09-04 | CAL-05, CAL-06, CAL-07 | Comprobar los estados intermedios en la agenda |
 | R10-02 | FUP-04, FUP-08 | Baja y respuesta concurrentes con transporte y cola |
-| R13-01 | Pendiente | Propietario y CRM en dos sesiones independientes, sin F5 |
+| R13-01 | En [Chromium](../testing/captacion-navegador.md), la aceptación desde la sesión propietaria actualiza «Por atender», el indicador y la acción «Publicar inmueble» en CRM sin F5 | Medir el p99 de propagación bajo la carga normal de Q8/Q10 y repetir en el entorno de RC |

@@ -2,11 +2,17 @@
 
 import logging
 import uuid
+from datetime import timedelta
 
 import httpx
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from procrastinate.contrib.django.django_connector import DjangoConnector
+from procrastinate.contrib.django.models import ProcrastinateJob
+from procrastinate.manager import JobManager
 
 from datalayer.capture_approval import approval_matches
 from datalayer.capture_mail import apply_events, configuration
@@ -15,6 +21,29 @@ from datalayer.models import CaptureDelivery
 from worker.capture_email import email_html, send_resend
 
 logger = logging.getLogger(__name__)
+
+
+@transaction.atomic
+def recover_stalled_jobs():
+    """Retake interrupted capture jobs without replaying a claimed delivery."""
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=30)
+    jobs = ProcrastinateJob.objects.filter(task_name="deliver_capture_message", status="doing")
+    stalled = jobs.select_for_update(of=("self",), skip_locked=True).filter(
+        Q(worker__isnull=True) | Q(worker__last_heartbeat__lt=cutoff)
+    )
+    # Commit the delivery outcome and return the same job to the queue together.
+    queue = JobManager(DjangoConnector())
+    for job_id, args in stalled.values_list("pk", "args"):
+        sending = CaptureDelivery.objects.select_for_update().filter(
+            pk=args["delivery_id"], status="sending"
+        )
+        if sending.exists():
+            # An authorized retry may now be sending this delivery on another worker.
+            if jobs.filter(args=args, worker__last_heartbeat__gte=cutoff).exists():
+                continue
+            sending.update(status="uncertain", error_code="interrupted_send", updated_at=now)
+        queue.retry_job_by_id(job_id, retry_at=now)
 
 
 def deliver(delivery_id, client=None):

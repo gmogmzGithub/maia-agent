@@ -475,8 +475,9 @@ En R09-03, Calendar simulado guardó el evento y cerró su conexión. El
 prospecto vio la verificación y la tarea periódica volvió a encolar la
 operación. El worker recuperó el mismo evento. Chromium confirmó una sola
 cita en CRM, una sola escritura en Calendar y el cambio de estado sin F5.
-Pasaron los cuatro recorridos de navegador. Quedan pendientes las pruebas
-de terminación forzada y reinicio de procesos.
+Pasaron los cuatro recorridos de navegador. El [ensayo de terminación de
+worker](../testing/worker-recuperacion.md) añade evidencia de R06-04 y R14-02
+para avisos de captación con SMTP simulado, cola y PostgreSQL reales.
 
 ## Decisiones aplazadas expresamente y cierre
 
