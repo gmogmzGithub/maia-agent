@@ -15,6 +15,18 @@ Resultado final local, tras ejecutar toda la suite desde cero:
 - Ruff correcto; sin migraciones nuevas. La nueva configuración de CI quedó
   preparada; esta evidencia corresponde a ejecución local, no a un run remoto.
 
+La ejecución local posterior a la corrección del worker aprobó 944 pruebas,
+109/109 escenarios modelados y 107/107 críticos. La cobertura fue 95.78% de
+líneas y 90.71% de ramas. TEAM-05 incluye el reintento autorizado con otro
+worker activo. La ejecución omitió las dos comprobaciones opcionales de Haiku real.
+
+OWN-09 incluye la competencia entre la acción de publicar del CRM y la tarea
+automática en dos conexiones reales a PostgreSQL. Se observó el bloqueo en
+ambos órdenes. Si el CRM ganaba, la ficha quedaba publicada y su autorización
+seguía en cola. Tras la corrección, ambas vistas indican publicación y se
+registra una transición con un aviso por canal. La tarea se invoca por su
+entrada registrada en la prueba y los avisos quedan preparados localmente.
+
 ## Qué significa el porcentaje
 
 La [matriz ejecutable](escenarios-externos.json) define **109 escenarios**, con
@@ -94,6 +106,11 @@ El almacenamiento nuevo usa `botocore.stub.Stubber`, que valida operaciones y
 respuestas contra el modelo del SDK, con credenciales ficticias explícitas.
 Eso amplía la comprobación respecto de un objeto Python que imita S3, pero
 no verifica IAM, CORS, red ni durabilidad del servicio real.
+
+El [ensayo de recuperación](worker-recuperacion.md) fuerza además `SIGKILL` al
+worker durante tres entregas de captación. Usa cola y PostgreSQL reales en el
+laboratorio y un servidor SMTP simulado. La aceptación con Telegram, Resend,
+Meta y el worker desplegado conserva sus propios criterios.
 
 ## Fallos reproducidos primero y corregidos
 

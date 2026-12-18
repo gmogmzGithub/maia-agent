@@ -1,10 +1,14 @@
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
+from time import monotonic, sleep
 
 import httpx
 import pytest
 from django.core import signing
 from django.core.exceptions import PermissionDenied
+from django.db import connection, connections, transaction
 from django.test import Client
 
 from datalayer import team
@@ -18,6 +22,7 @@ from tests.test_appointments import setup as setup  # noqa: F401
 from tests.test_capture import approved
 from tests.test_capture import owner as owner  # noqa: F401
 from worker.capture_delivery import deliver
+from worker.tasks import publish_authorized_capture
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -66,6 +71,71 @@ def test_explicit_authorization_publishes_once_after_acceptance(owner):
     assert capture.events.filter(action='automatic_publication').count() == 1
     assert capture.deliveries.filter(attachment__notice='published').count() == 2
     assert not [task for task in pending_work(staff) if task['action'] == 'publish']
+
+
+@pytest.mark.parametrize("first", ["manual", "automatic"])
+def test_manual_and_automatic_publication_compete_without_duplicate_notices(owner, first):
+    capture, staff = approved(owner)
+    authorize(capture, staff, True)
+    capture.save(update_fields=["publication_authorization"])
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    path = f"/api/crm/captures/{capture.pk}"
+    crm = Client()
+    crm.force_login(staff)
+    customer = Client()
+    customer.force_login(owner)
+    assert crm.get(path).json()["publication_authorization"]["state"] == "queued"
+    manual_responses = []
+
+    def manual():
+        manual_responses.append(crm.post(
+            path, {"action": "publish", "revision": capture.revision}, content_type="application/json"
+        ))
+
+    def automatic():
+        publish_authorized_capture(str(capture.pk))
+
+    contender_pid = Queue()
+
+    def compete(operation):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                contender_pid.put(cursor.fetchone()[0])
+            operation()
+        finally:
+            connections.close_all()
+
+    winner, contender = (manual, automatic) if first == "manual" else (automatic, manual)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            winner()
+            result = executor.submit(compete, contender)
+            pid = contender_pid.get(timeout=5)
+            deadline = monotonic() + 5
+            with connection.cursor() as cursor:
+                while True:
+                    cursor.execute("SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))", [pid])
+                    if cursor.fetchone()[0]:
+                        break
+                    assert not result.done(), "Contender should wait for the publication lock"
+                    assert monotonic() < deadline, "Publication lock contention was not observed"
+                    sleep(0.02)
+        result.result(timeout=5)
+
+    (response,) = manual_responses
+    assert response.status_code == 200, response.content
+    assert response.json()["publication_authorization"]["state"] == "published"
+    record = crm.get(path).json()
+    assert record["status"] == record["publication_authorization"]["state"] == "published"
+    owner_record = customer.get(f"/api/capture/requests/{capture.pk}").json()
+    assert owner_record["status"] == owner_record["publication_authorization"]["state"] == "published"
+    assert Client().get(f"/api/properties/{capture.property_id}").status_code == 200
+    assert [event["action"] for event in record["events"]].count("publication_published") == 1
+    assert sorted(
+        notice["channel"] for notice in record["deliveries"]
+        if notice["subject"] in {"Captación: Propiedad publicada", "Tu propiedad ya está publicada"}
+    ) == ["email", "telegram", "whatsapp"]
 
 
 @pytest.mark.parametrize('failure', ['changed', 'request', 'photos', 'withdrawn', 'expired'])

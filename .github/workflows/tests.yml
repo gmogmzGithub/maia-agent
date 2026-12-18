@@ -80,6 +80,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run isolated browser journeys
         run: bash scripts/test-capture-browser.sh
+      - name: Check capture delivery after worker termination
+        run: bash scripts/test-worker-recovery.sh
       - name: Save browser failure traces
         if: failure()
         uses: actions/upload-artifact@v4

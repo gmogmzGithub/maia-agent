@@ -32,6 +32,8 @@ El frontend compila y pasa comprobación de tipos. Sus pruebas existentes pasan.
 
 ## Configuración y recorrido pendiente
 
+Este recorrido ocupa el último lugar en la [cola de pruebas](tablero-antes-rc.md#g-easybroker-al-final-de-la-cola--r11). Primero se completa el TDD aislado. La preparación y conexión de cuentas reales empieza cuando se dispone de membresía e inventario de prueba en dos cuentas autorizadas.
+
 1. Preparar `EASYBROKER_ENCRYPTION_KEY` en servidor y worker, independiente de Calendar; custodiar la clave y su respaldo por separado. No escribir claves en Git ni en historial comercial. Su pérdida requiere reconectar las cuentas.
 2. Actualizar los servicios con este código, ejecutar las migraciones previstas y comprobar nuevamente las rutas por el proxy. Mantener `EASYBROKER_PUBLIC_ENABLED=false` mientras se verifica la aceptación.
 3. Un administrador conecta dos cuentas reales autorizadas desde CRM → EasyBroker. El entorno de cada conexión es explícito. Una organización nueva necesita otra conexión; una rotación no aplica datos hasta demostrar continuidad con un identificador conocido. Si esa prueba es ambigua, permanece bloqueada y requiere corregir la conexión.
