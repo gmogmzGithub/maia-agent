@@ -128,6 +128,12 @@ test("R03-07 permite corregir ubicación y fotos y retomar el borrador con tecla
     await activate(confirmLocation(page));
     await tabTo(page, description, tabKey);
     await page.keyboard.type(text);
+    await page.getByRole("button", { name: "Sugerir con Maia" }).click();
+    const suggestion = page.getByRole("region", { name: "Sugerencia de Maia" });
+    await expect(suggestion).toContainText(text);
+    await expect(description).toHaveValue(text);
+    await suggestion.getByRole("button", { name: "Descartar" }).click();
+    await expect(description).toHaveValue(text);
     await activate(continueButton(page));
 
     const next = continueButton(page);

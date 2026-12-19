@@ -191,6 +191,26 @@ class Providers(BaseHTTPRequestHandler):
 def model_reply(request):
     messages = request["messages"]
     last = messages[-1]["content"]
+    if request.get("system", "").startswith("Eres Maia y ayudas a escribir la descripción pública"):
+        facts = json.loads(last)
+        draft = facts.get("borrador")
+        if draft:
+            text = f"Un espacio para disfrutar: {draft.rstrip('.')}."
+        elif bedrooms := facts.get("recámaras"):
+            text = f"La propiedad cuenta con {bedrooms} {'recámara' if bedrooms == '1' else 'recámaras'}."
+        else:
+            name, value = next(iter(facts.items()))
+            text = f"Un detalle de esta ficha: {name}, {value}."
+        return {
+            "id": "msg_e2e_description",
+            "type": "message",
+            "role": "assistant",
+            "model": request["model"],
+            "content": [{"type": "text", "text": text}],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        }
     text = json.dumps(last, ensure_ascii=False)
     if request.get("tool_choice", {}).get("name") == "select_followup":
         template = json.loads(last)["templates"][0]

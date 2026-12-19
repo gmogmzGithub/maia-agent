@@ -52,6 +52,32 @@ async function draftWithPhotos(owner: BrowserContext, headers: Record<string, st
   return capture;
 }
 
+test("el CRM aplica una sugerencia de descripción solo cuando el asesor la elige", async ({ page, baseURL }) => {
+  await page.route("**/*", route => new URL(route.request().url()).origin === baseURL
+    ? route.continue() : route.abort());
+  await session(page.context(), adminEmail, true);
+  await page.goto("/crm?section=inventory");
+  await page.getByRole("button", { name: /Nueva propiedad/ }).click();
+  const description = page.getByRole("textbox", { name: "Descripción pública" });
+  const suggest = page.getByRole("button", { name: "Sugerir con Maia" });
+  const preview = page.getByRole("region", { name: "Sugerencia de Maia" });
+  await description.fill("Patio privado");
+  await suggest.click();
+  await expect(preview).toContainText("Un espacio para disfrutar: Patio privado.");
+  await expect(description).toHaveValue("Patio privado");
+
+  await description.fill("Jardín privado");
+  await preview.getByRole("button", { name: "Usar este texto" }).click();
+  await expect(description).toHaveValue("Jardín privado");
+  await expect(page.getByRole("alert").filter({ hasText: "La ficha cambió" })).toBeVisible();
+
+  await suggest.click();
+  await expect(preview).toContainText("Un espacio para disfrutar: Jardín privado.");
+  await preview.getByRole("button", { name: "Usar este texto" }).click();
+  await expect(description).toHaveValue("Un espacio para disfrutar: Jardín privado.");
+  await expect(preview).toBeHidden();
+});
+
 test("F1 conserva la revisión cuando la preparación del segundo aviso falla", async ({ browser, baseURL }) => {
   const owner = await browser.newContext({ baseURL });
   const crm = await browser.newContext({ baseURL });

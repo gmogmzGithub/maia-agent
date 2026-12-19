@@ -3,6 +3,7 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
+import DescriptionSuggestion from "@/shared/components/DescriptionSuggestion";
 import LocationFields from "@/shared/components/LocationFields";
 import type { CaptureData, Catalog, LocationPoint } from "@/shared/lib/capture";
 
@@ -44,6 +45,7 @@ function Editor({
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [description, setDescription] = useState(value?.description ?? "");
   const [currency, setCurrency] = useState(value?.currency || "MXN");
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -459,15 +461,24 @@ function Editor({
             defaultValue={value?.public_address}
           />
         </label>
-        <label className="full">
-          Descripción pública
-          <textarea
-            name="description"
-            rows={4}
-            maxLength={5000}
-            defaultValue={value?.description}
+        <div className="full">
+          <DescriptionSuggestion
+            label="Descripción pública"
+            value={description}
+            onChange={setDescription}
+            disabled={saving}
+            readFacts={(form) => {
+              const fields = new FormData(form ?? undefined);
+              return {
+                ...Object.fromEntries(Array.from(fields).filter(([, value]) => typeof value === "string")),
+                furnished: fields.get("furnished") === "true",
+                accepts_pets: fields.get("accepts_pets") === "true",
+                near_schools: fields.get("near_schools") === "true",
+                amenities: fields.get("amenities_known") === "on" ? fields.getAll("amenities").map(String) : [],
+              };
+            }}
           />
-        </label>
+        </div>
         <label className="full">
           Fotografías: una URL por línea
           <textarea

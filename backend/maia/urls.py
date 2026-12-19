@@ -9,6 +9,7 @@ from api import (
     easybroker,
     location,
     phone_verification,
+    property_description,
     team,
 )
 from api.auth import login_view, logout_view, session_view
@@ -42,6 +43,7 @@ urlpatterns = [
     path("api/location/points/<uuid:point_id>", location.point),
     path("api/location/properties/<int:property_id>", location.property_location),
     path("api/capture/catalog", capture.options),
+    path("api/capture/description-suggestion", property_description.suggestion),
     path("api/capture/mail/webhook", capture_mail.webhook),
     path("api/capture/account", capture.account),
     path("api/capture/requests", capture.listing),

@@ -3,6 +3,7 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
+import DescriptionSuggestion from "@/shared/components/DescriptionSuggestion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Header from "@/shared/components/Header";
 import { api, ApiError, type ApiIssue, money, session } from "@/shared/lib/api";
@@ -1094,17 +1095,13 @@ export default function OwnerCapture() {
                               </div>
                               {check("no_maintenance", "Sin mantenimiento")}
                               {field("title", "Título de tu inmueble")}
-                              <label>
-                                Descripción
-                                <textarea
-                                  value={String(data.description || "")}
-                                  maxLength={5000}
-                                  rows={5}
-                                  onChange={(e) =>
-                                    update("description", e.target.value)
-                                  }
-                                />
-                              </label>
+                              <DescriptionSuggestion
+                                key={draftId}
+                                value={String(data.description || "")}
+                                onChange={(description) => update("description", description)}
+                                readFacts={() => data}
+                                disabled={busy}
+                              />
                               {check(
                                 "valuation_requested",
                                 "Solicitar una opinión de valor al equipo",
