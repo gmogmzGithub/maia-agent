@@ -119,9 +119,11 @@ def whatsapp_block(row):
 
 def projection(capture):
     # No phone, provider IDs, approval snapshot or callback token in owner-facing output.
-    rows = capture.deliveries.filter(channel__in=["email", "whatsapp"]).order_by("-created_at")
+    rows = sorted(capture.deliveries.all(), key=lambda row: row.created_at, reverse=True)
     result, seen = [], set()
     for row in rows:
+        if row.channel not in {"email", "whatsapp"}:
+            continue
         kind = row.attachment.get("kind")
         if kind not in {"capture_contract", "owner_notice"}:
             continue
@@ -264,7 +266,10 @@ def appointment_update(appointment, key, *, headline=None):
 
 def timeline(capture):
     result = {}
-    for row in capture.deliveries.filter(channel__in=["email", "whatsapp"]).order_by("created_at", "pk"):
+    rows = sorted(capture.deliveries.all(), key=lambda row: (row.created_at, row.pk))
+    for row in rows:
+        if row.channel not in {"email", "whatsapp"}:
+            continue
         meta = row.attachment
         if meta.get("kind") not in {"owner_notice", "capture_contract"}:
             continue

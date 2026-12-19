@@ -2,7 +2,8 @@ import uuid
 
 import pytest
 
-from datalayer.models import Conversation, Message
+from datalayer.inventory import public_inventory, public_property
+from datalayer.models import Conversation, Message, Property
 from datalayer.whatsapp import queue_reply
 from harness.presentation.properties import (
     property_highlights,
@@ -70,15 +71,21 @@ def test_whatsapp_cards_have_one_public_link_each_and_keep_limit(settings, monke
     conversation = Conversation.objects.create(
         browser_id=uuid.uuid4(), channel="whatsapp", whatsapp_sender="523312345678"
     )
+    for index in range(1, 5):
+        Property.objects.create(
+            title=f"Departamento en Jardines {index}", price=24000, operation="rent",
+            municipality="Zapopan", kind="apartment", published=True,
+        )
+    properties = list(public_inventory().order_by("pk"))
     message = Message.objects.create(
         conversation=conversation,
         role="assistant",
         text="Estas opciones pueden interesarte. ¿Cuál te interesa?",
-        properties=[card(id=i) for i in range(1, 5)],
+        properties=[public_property(prop) for prop in properties],
     )
     queue_reply(conversation, message)
     body = conversation.whatsapp_deliveries.get().payload["text"]["body"]
     assert body.count("Ver propiedad:") == 3
-    assert "/propiedades/4" not in body
+    assert f"/propiedades/{properties[-1].pk}" not in body
     assert "localhost" not in body
     assert body.endswith("¿Cuál te interesa?")

@@ -4,6 +4,7 @@ import type {
   Catalog,
   Owner,
 } from "../../shared/lib/capture";
+import type { UploadAdapter } from "./capture-upload-queue";
 import { reconcileOwnerDraft, restoreOwnerDraft, videoIsProcessing } from "./owner-draft";
 
 type Context = {
@@ -13,6 +14,7 @@ type Context = {
   draftId: string;
 };
 type Feedback = { busy?: boolean; error?: unknown; notice?: string };
+const draftKey = "maia-owner-draft";
 const draftConflict = () => new Error(
   "El borrador cambió en otra pestaña. Abre la solicitud desde Mis propiedades antes de guardar.",
 );
@@ -25,6 +27,7 @@ type JourneyIO = {
   feedback(value: Feedback): void;
   needsAccount(): void;
   blocked(): boolean;
+  storage?(): Pick<Storage, "getItem" | "setItem" | "removeItem">;
 };
 
 /** Owns authorization continuations, revisioned persistence and stale-response guards. */
@@ -86,7 +89,7 @@ export class OwnerCaptureJourney {
   private current(generation: number) {
     return this.active && generation === this.generation;
   }
-  async bootstrap(saved: string | null) {
+  async bootstrap(saved = this.io.storage?.().getItem(draftKey) ?? null) {
     const lifetime = this.lifetime;
     await this.io.session();
     const [catalog, result] = await Promise.all([
@@ -99,6 +102,17 @@ export class OwnerCaptureJourney {
     return this.active && lifetime === this.lifetime
       ? { catalog, owner: result.account, draft }
       : null;
+  }
+  cacheDraft() {
+    const { owner, capture, data, draftId } = this.context;
+    if (!draftId || capture && capture.status !== "draft") return;
+    this.io.storage?.().setItem(draftKey, JSON.stringify({
+      id: draftId, data, ownerEmail: owner?.email || null,
+      capture: capture ? { ...capture, location: undefined } : null,
+    }));
+  }
+  forgetDraft() {
+    this.io.storage?.().removeItem(draftKey);
   }
   async verify(token: string) {
     const owner = this.context.owner;
@@ -223,6 +237,30 @@ export class OwnerCaptureJourney {
     this.context = { ...this.context, capture, data };
     this.io.draftChanged?.(capture, data);
     return conflict;
+  }
+  assetSession(upload: UploadAdapter["upload"]): UploadAdapter {
+    const generation = this.generation;
+    const refresh = async (id: string) => {
+      this.assertCurrent(generation);
+      const row = await this.io.request<Capture>(`/capture/requests/${id}`);
+      this.assertCurrent(generation);
+      return row;
+    };
+    return {
+      prepare: async () => {
+        this.assertCurrent(generation);
+        const capture = this.context.capture;
+        return capture ? refresh(capture.id) : this.persist();
+      },
+      upload: async (id, item, uploading) => {
+        this.assertCurrent(generation);
+        return upload(id, item, uploading);
+      },
+      refresh,
+      changed: (row) => {
+        if (this.current(generation)) this.reconcile(row);
+      },
+    };
   }
   updateVideo = async (change: (capture: Capture) => Promise<Capture>) => {
     const generation = this.generation;

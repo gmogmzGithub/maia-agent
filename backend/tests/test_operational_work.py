@@ -2,29 +2,124 @@ import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
+from threading import Barrier
 from time import monotonic, sleep
 
 import httpx
 import pytest
 from django.core import signing
 from django.core.exceptions import PermissionDenied
-from django.db import connection, connections, transaction
+from django.db import IntegrityError, OperationalError, connection, connections, transaction
 from django.test import Client
+from django.utils import timezone
+from procrastinate.contrib.django import app
+from procrastinate.contrib.django.models import ProcrastinateJob
+from procrastinate.jobs import JobDeferrer
 
 from datalayer import team
 from datalayer.access import scope
+from datalayer.booking_tools import visit_tool
 from datalayer.capture_catalog import CONTRACT_VERSION
-from datalayer.captures import accept, notify, review
+from datalayer.captures import accept, notify, review, submit
+from datalayer.deliveries import delivery
 from datalayer.models import Advisor, CaptureDelivery, Conversation, Prospect, User
 from datalayer.pending_work import pending_work
 from datalayer.publication_authorization import authorize, publish
 from tests.test_appointments import setup as setup  # noqa: F401
-from tests.test_capture import approved
+from tests.test_capture import approved, draft
 from tests.test_capture import owner as owner  # noqa: F401
+from tests.test_increment import browser, post
 from worker.capture_delivery import deliver
-from worker.tasks import publish_authorized_capture
+from worker.tasks import maintain_captures, publish_authorized_capture
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def test_worker_enqueues_notices_in_the_same_transaction_as_the_delivery():
+    worker_connector = app.connector.get_worker_connector()
+    observer = connection.copy()
+
+    def queued(pk):
+        with observer.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM procrastinate_jobs WHERE "
+                "task_name = 'deliver_capture_message' AND args->>'delivery_id' = %s",
+                [str(pk)],
+            )
+            return cursor.fetchone()[0]
+
+    try:
+        with app.replace_connector(worker_connector), app.open():
+            with transaction.atomic():
+                rolled_back = delivery("email", "rollback", "", "synthetic", "")
+                assert queued(rolled_back.pk) == 0
+                transaction.set_rollback(True)
+            assert not CaptureDelivery.objects.filter(pk=rolled_back.pk).exists()
+            assert queued(rolled_back.pk) == 0
+            with transaction.atomic():
+                committed = delivery("email", "commit", "", "synthetic", "")
+                assert queued(committed.pk) == 0
+            assert queued(committed.pk) == 1
+    finally:
+        observer.close()
+
+
+@pytest.mark.parametrize("kind, task", [
+    pytest.param("message", "attend_conversation", id="conversation"),
+    pytest.param("visit", "process_appointment", id="appointment"),
+])
+def test_http_requests_and_jobs_commit_together_or_leave_no_effect(setup, kind, task, monkeypatch):
+    conversation, prop, _, start = setup
+    client, headers = browser()
+    conversation.browser_id = client.session["browser_id"]
+    conversation.save(update_fields=["browser_id"])
+    base = f"/api/conversations/{conversation.pk}"
+    if kind == "message":
+        path = f"{base}/messages"
+        data = {"text": "Prueba de confirmación del turno", "client_message_id": str(uuid.uuid4())}
+        field = "messages"
+    else:
+        proposal = visit_tool(conversation.pk, conversation.revision, "prepare_visit", {
+            "action": "create", "property_id": prop.pk, "start": start.isoformat(),
+        })["proposal"]
+        path = f"{base}/visits/confirm"
+        data = {"proposal_id": proposal["id"], "confirmed": True}
+        field = "appointments"
+
+    observer = connection.copy()
+
+    def visible_jobs():
+        with observer.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM procrastinate_jobs WHERE task_name = %s", [task])
+            return cursor.fetchone()[0]
+
+    def unavailable_queue(*args, **kwargs):
+        raise OperationalError("cola no disponible en la prueba")
+
+    try:
+        with monkeypatch.context() as outage:
+            outage.setattr(JobDeferrer, "defer", unavailable_queue)
+            rejected = post(client, path, data, headers)
+        assert rejected.status_code == 503
+        assert client.get(base).json()[field] == []
+        assert visible_jobs() == 0
+
+        with transaction.atomic():
+            assert post(client, path, data, headers).status_code == 200
+            assert visible_jobs() == 0
+            transaction.set_rollback(True)
+        assert client.get(base).json()[field] == []
+        assert visible_jobs() == 0
+
+        with transaction.atomic():
+            assert post(client, path, data, headers).status_code == 200
+            assert visible_jobs() == 0
+        assert visible_jobs() == 1
+        assert post(client, path, data, headers).status_code == 200
+        assert len(client.get(base).json()[field]) == 1
+        assert visible_jobs() == 1
+    finally:
+        observer.close()
 
 
 def advisor_account(advisor=None, email='advisor@example.test'):
@@ -35,6 +130,129 @@ def advisor_account(advisor=None, email='advisor@example.test'):
     client = Client()
     client.force_login(user)
     return user, row, client
+
+
+def test_approval_notice_outage_rolls_back_revision_and_all_prepared_notices(owner, monkeypatch):
+    from worker import dispatch
+
+    staff = User.objects.create_user("approval@example.test", is_staff=True, crm_role="admin")
+    advisor = Advisor.objects.create(name="Asesor de aprobación", is_default=True)
+    capture = draft(owner)
+    capture = submit(capture.pk, owner, capture.revision)
+    client = Client(raise_request_exception=False)
+    client.force_login(staff)
+    path = f"/api/crm/captures/{capture.pk}"
+    values = {"action": "approve", "revision": capture.revision,
+              "representation_verified": True, "advisor_id": advisor.pk, "review_notes": "Nota"}
+    before = client.get(path).json()
+    enqueue = dispatch.enqueue_capture_delivery
+    ordered = []
+
+    def fail_second_notice(delivery_id):
+        ordered.append(CaptureDelivery.objects.get(pk=delivery_id).channel)
+        if len(ordered) == 2:
+            raise OperationalError("diagnóstico interno de la cola")
+        enqueue(delivery_id)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(dispatch, "enqueue_capture_delivery", fail_second_notice)
+        failed = client.post(path, values, content_type="application/json")
+    assert ordered == ["email", "whatsapp"]
+    assert client.get(path).json() == before
+    assert failed.status_code == 503
+    assert failed.json() == {"detail": "No pudimos completar la solicitud. Intenta de nuevo."}
+
+    retried = client.post(path, values, content_type="application/json")
+    assert retried.status_code == 200
+    result = retried.json()
+    assert result["status"] == "approved" and result["revision"] == capture.revision + 1
+    assert result["review_notes"] == "Nota"
+    old = {delivery["id"] for delivery in before["deliveries"]}
+    assert sorted(delivery["channel"] for delivery in result["deliveries"]
+                  if delivery["id"] not in old) == ["email", "telegram", "whatsapp"]
+
+
+def test_renewal_accepts_the_current_agreement_once_after_failed_notice_preparation(owner, monkeypatch):
+    from worker import dispatch
+
+    capture, staff = approved(owner)
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    crm, first, second = Client(), Client(), Client()
+    crm.force_login(staff)
+    first.force_login(owner)
+    second.force_login(owner)
+    path = f"/api/capture/requests/{capture.pk}"
+    staff_path = f"/api/crm/captures/{capture.pk}"
+    open_pdf = first.get(f"{path}/contract")
+    assert open_pdf.status_code == 200 and b"".join(open_pdf.streaming_content).startswith(b"%PDF")
+    old_revision = first.get(path).json()["revision"]
+    renewed = crm.post(
+        staff_path, {"action": "renew", "revision": old_revision}, content_type="application/json"
+    )
+    assert renewed.status_code == 200
+    revision = renewed.json()["revision"]
+
+    def accept_request(client, reviewed_revision=revision, version=CONTRACT_VERSION):
+        return client.post(
+            path,
+            {"action": "accept", "accepted": True, "revision": reviewed_revision, "version": version},
+            content_type="application/json",
+        )
+
+    assert accept_request(first, old_revision).status_code == 422
+    assert accept_request(second, version="versión-obsoleta").status_code == 422
+    assert second.get(path).json()["agreement"] is None
+    notices_before = crm.get(staff_path).json()["deliveries"]
+    events_before = capture.events.count()
+    enqueue = dispatch.enqueue_capture_delivery
+    queued = []
+
+    def fail_second_notice(delivery_id):
+        queued.append(delivery_id)
+        if len(queued) == 2:
+            raise IntegrityError("falla simulada al preparar el segundo aviso")
+        enqueue(delivery_id)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(dispatch, "enqueue_capture_delivery", fail_second_notice)
+        assert accept_request(first).status_code == 409
+    assert len(queued) == 2
+    after_failure = crm.get(staff_path).json()
+    assert after_failure["status"] == "approved" and after_failure["revision"] == revision
+    assert after_failure["agreement"] is None and after_failure["deliveries"] == notices_before
+    assert capture.events.count() == events_before
+    assert capture.agreements.count() == 1 and capture.agreements.get().ended_at is not None
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM procrastinate_jobs WHERE task_name='deliver_capture_message' "
+            "AND args->>'delivery_id' = ANY(%s)", [[str(pk) for pk in queued]],
+        )
+        assert cursor.fetchone()[0] == 0
+
+    both = Barrier(2)
+
+    def accept_in_session(client):
+        try:
+            both.wait(timeout=5)
+            response = accept_request(client)
+            assert response.status_code == 200, response.content
+            return response.json()
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(accept_in_session, (first, second)))
+    assert all(r["revision"] == revision + 1 and r["status"] == "accepted" for r in responses)
+    assert responses[0]["agreement"] == responses[1]["agreement"]
+    assert responses[0]["agreement"]["version"] == CONTRACT_VERSION
+    assert capture.agreements.count() == 2
+    assert capture.agreements.filter(ended_at__isnull=True).count() == 1
+    assert capture.events.filter(action="accepted").count() == 2
+    notices = crm.get(staff_path).json()["deliveries"]
+    previous_ids = {row["id"] for row in notices_before}
+    assert sorted(row["channel"] for row in notices if row["id"] not in previous_ids) == [
+        "email", "telegram", "whatsapp",
+    ]
 
 
 def test_legacy_capture_remains_manual_and_task_read_does_not_resolve(owner):
@@ -71,6 +289,86 @@ def test_explicit_authorization_publishes_once_after_acceptance(owner):
     assert capture.events.filter(action='automatic_publication').count() == 1
     assert capture.deliveries.filter(attachment__notice='published').count() == 2
     assert not [task for task in pending_work(staff) if task['action'] == 'publish']
+
+
+def test_acceptance_rolls_back_if_automatic_publication_job_cannot_commit(owner, monkeypatch):
+    from worker import dispatch
+
+    capture, staff = approved(owner)
+    authorize(capture, staff, True)
+    capture.save(update_fields=["publication_authorization"])
+    client = Client()
+    client.force_login(owner)
+    path = f"/api/capture/requests/{capture.pk}"
+    data = {"action": "accept", "accepted": True, "revision": capture.revision, "version": CONTRACT_VERSION}
+
+    def jobs():
+        return ProcrastinateJob.objects.filter(task_name="publish_authorized_capture",
+                                               args__capture_id=str(capture.pk)).count()
+
+    original = dispatch.enqueue_publication
+
+    def fail_after_enqueue(capture_id):
+        original(capture_id)
+        assert jobs() == 1
+        raise OperationalError("Fallo sintético antes de confirmar la publicación")
+
+    before = client.get(path).json()
+    event_count = capture.events.count()
+    notice_count = capture.deliveries.count()
+    with monkeypatch.context() as fault:
+        fault.setattr(dispatch, "enqueue_publication", fail_after_enqueue)
+        response = client.post(path, data, content_type="application/json")
+    assert response.status_code == 503
+    assert client.get(path).json() == before and jobs() == 0
+    assert capture.events.count() == event_count and capture.deliveries.count() == notice_count
+
+    for _ in range(2):
+        response = client.post(path, data, content_type="application/json")
+        assert response.status_code == 200
+        assert response.json()["publication_authorization"]["state"] == "queued"
+    assert jobs() == 1
+    publish(capture.pk)
+    publish(capture.pk)
+    assert client.get(path).json()["status"] == "published"
+    assert capture.events.filter(action="automatic_publication").count() == 1
+
+
+@pytest.mark.parametrize("phase", ["before", "after", "live"])
+def test_publication_maintenance_recovers_only_an_interrupted_job(owner, phase):
+    capture, staff = approved(owner)
+    authorize(capture, staff, True)
+    capture.save(update_fields=["publication_authorization"])
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    jobs = ProcrastinateJob.objects.filter(task_name="publish_authorized_capture",
+                                         args={"capture_id": str(capture.pk)})
+    interrupted = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        worker_id = cursor.fetchone()[0]
+        if phase != "live":
+            cursor.execute("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '2 minutes' WHERE id = %s",
+                           [worker_id])
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing', worker_id = %s WHERE id = %s",
+                       [worker_id, interrupted.pk])
+    if phase == "after":
+        publish(capture.pk)
+
+    for _ in range(2):
+        maintain_captures(int(timezone.now().timestamp()))
+
+    interrupted.refresh_from_db()
+    assert interrupted.status == ("doing" if phase == "live" else "failed")
+    assert jobs.filter(status="todo").count() == (1 if phase == "before" else 0)
+    assert jobs.count() == (2 if phase == "before" else 1)
+    if phase == "before":
+        publish_authorized_capture(**jobs.get(status="todo").args)
+    capture.refresh_from_db()
+    assert capture.property.published == (phase != "live")
+    for action in ("automatic_publication", "publication_published"):
+        assert capture.events.filter(action=action).count() == (0 if phase == "live" else 1)
+    notices = capture.deliveries.filter(attachment__notice="published")
+    assert sorted(notices.values_list("channel", flat=True)) == ([] if phase == "live" else ["email", "whatsapp"])
 
 
 @pytest.mark.parametrize("first", ["manual", "automatic"])

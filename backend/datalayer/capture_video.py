@@ -27,7 +27,8 @@ def video_url(video_id):
 
 
 def projection(capture):
-    rows = list(capture.videos.exclude(status="removed").order_by("-created_at")[:2])
+    rows = (capture.read_videos if hasattr(capture, "read_videos")
+            else list(capture.videos.exclude(status="removed").order_by("-created_at")[:2]))
     ready = next((row for row in rows if row.status == "ready"), None)
     latest = next(iter(rows), None)
     return {

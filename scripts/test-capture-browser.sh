@@ -4,6 +4,9 @@ cd -- "$(dirname -- "$0")/.."
 
 project="maia-browser-test-$$"
 compose=(docker compose --env-file /dev/null -f compose.e2e.yaml -p "$project")
+if [[ "${MAIA_E2E_VIDEO:-}" == 1 ]]; then
+    compose+=(-f compose.e2e-video.yaml)
+fi
 cleanup() {
     "${compose[@]}" down -v
 }

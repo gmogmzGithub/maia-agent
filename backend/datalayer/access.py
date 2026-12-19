@@ -3,9 +3,9 @@
 from functools import cached_property
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q
 
-from datalayer.models import Advisor
+from datalayer.models import Advisor, Property
 
 
 class Access:
@@ -184,19 +184,27 @@ def can_read_capture(actor, capture):
     return Access(actor).owns(capture, "capture")
 
 
-def commercial_property(prop, actor):
-    from datalayer.inventory import managed_property
+def commercial_properties(actor):
+    from datalayer.inventory import managed_inventory, managed_property
 
-    value = managed_property(prop)
-    if not Access(actor).owns(prop, "property"):
-        value.update(
-            private_data={},
-            internal_notes="",
-            source_current=None,
-            capture_id=None,
-            closing_id=None,
-        )
-    return value
+    access = Access(actor)
+    inventory = managed_inventory()
+    if not access.administrator():
+        visible = access.scope(Property.objects.filter(pk=OuterRef("pk")), "property")
+        inventory = inventory.annotate(can_view_private=Exists(visible))
+    values = []
+    for prop in inventory:
+        value = managed_property(prop)
+        if not getattr(prop, "can_view_private", True):
+            value.update(
+                private_data={},
+                internal_notes="",
+                source_current=None,
+                capture_id=None,
+                closing_id=None,
+            )
+        values.append(value)
+    return values
 
 
 def require_buyer(actor, buyer_id, offer_id):

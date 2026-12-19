@@ -6,9 +6,11 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field
 
-from datalayer.access import require_buyer, require_record
+from datalayer.access import require_buyer
 from datalayer.closing_schemas import Characteristics, ClosingData
-from datalayer.models import Capture, Property, PropertyEvent
+from datalayer.commercialization import lock_authorized_offer, lock_unchanged_offer
+from datalayer.commercialization import property_snapshot as snapshot
+from datalayer.models import Capture, PropertyEvent
 
 
 class PrivatePropertyData(BaseModel):
@@ -86,25 +88,6 @@ def facts(offer):
     )
 
 
-def snapshot(offer):
-    offer = Property.objects.get(pk=offer.pk)
-    from datalayer.easybroker.publication import source_evidence
-
-    return {
-        "source": source_evidence(offer),
-        "reference": offer.reference,
-        "title": offer.title,
-        "published": offer.published,
-        "withdrawn_at": offer.withdrawn_at.isoformat() if offer.withdrawn_at else None,
-        "asking_price": str(offer.price) if offer.price is not None else None,
-        "asking_currency": offer.currency,
-        "description": offer.description,
-        "internal_notes": offer.internal_notes,
-        "updated_at": offer.updated_at.isoformat(),
-        "facts": facts(offer).model_dump(mode="json"),
-    }
-
-
 def record(offer, actor, action, reason=""):
     return PropertyEvent.objects.create(
         property=offer,
@@ -117,20 +100,17 @@ def record(offer, actor, action, reason=""):
 
 
 
-
 @transaction.atomic
 def withdraw(actor, offer_id, reason, expected):
-    from datalayer.closings import ClosingConflict, ensure_offer_open, staff
+    from datalayer.closings import staff
 
     staff(actor)
     if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
         raise ValidationError("Indica el motivo de la retirada, hasta 1000 caracteres.")
-    capture = Capture.objects.select_for_update().filter(property_id=offer_id).first()
-    offer = Property.objects.select_for_update().get(pk=offer_id)
-    require_record(actor, offer, "property")
-    ensure_offer_open(offer)
-    if snapshot(offer) != expected:
-        raise ClosingConflict("La propiedad cambió. Revisa su ficha antes de continuar.")
+    offer, capture = lock_unchanged_offer(
+        actor, offer_id, expected,
+        conflict_message="La propiedad cambió. Revisa su ficha antes de continuar.",
+    )
     if capture:
         from datalayer.captures import review
 
@@ -158,9 +138,7 @@ def result(actor, offer_id):
     from datalayer.models import Closing
 
     closings.staff(actor)
-    Capture.objects.select_for_update().filter(property_id=offer_id).first()
-    offer = Property.objects.select_for_update().get(pk=offer_id)
-    require_record(actor, offer, "property")
+    offer, _ = lock_authorized_offer(actor, offer_id)
     profile = facts(offer)
     return {
         "property": managed_property(offer),
@@ -202,14 +180,10 @@ def prepare(actor, offer_id, value):
     closings.staff(actor)
     User.objects.select_for_update(no_key=True).get(pk=actor.pk)
     closings.authorized(actor)
-    Capture.objects.select_for_update().filter(property_id=offer_id).first()
-    offer = Property.objects.select_for_update().get(pk=offer_id)
-    require_record(actor, offer, "property")
-    closings.ensure_offer_open(offer)
-    if snapshot(offer) != value.get("source"):
-        raise closings.ClosingConflict(
-            "La ficha cambió. Vuelve a revisar los datos de la propiedad."
-        )
+    offer, _ = lock_unchanged_offer(
+        actor, offer_id, value.get("source"),
+        conflict_message="La ficha cambió. Vuelve a revisar los datos de la propiedad.",
+    )
     if value.get("buyer_id"):
         require_buyer(actor, value["buyer_id"], offer_id)
     when = date.fromisoformat(value["date"])
@@ -244,12 +218,10 @@ def restore(actor, offer_id, reason, expected):
     from datalayer import closings
 
     closings.staff(actor)
-    capture = Capture.objects.select_for_update().filter(property_id=offer_id).first()
-    offer = Property.objects.select_for_update().get(pk=offer_id)
-    require_record(actor, offer, "property")
-    closings.ensure_offer_open(offer)
-    if snapshot(offer) != expected:
-        raise closings.ClosingConflict("La propiedad cambió. Actualiza su ficha.")
+    offer, capture = lock_unchanged_offer(
+        actor, offer_id, expected,
+        conflict_message="La propiedad cambió. Actualiza su ficha.",
+    )
     if (
         not (
             offer.withdrawn_at or capture and capture.status in {"withdrawn", "rejected", "expired"}

@@ -3,18 +3,18 @@
 from django.db import transaction
 from django.utils import timezone
 
-from datalayer.errors import Superseded
-from datalayer.inventory import public_inventory, public_property, search_inventory
 from datalayer.models import Conversation, Prospect
-from datalayer.prospects import is_paused, prepare_contact, record_interest, record_name
+from datalayer.prospects import prepare_contact, record_interest, record_name
+from datalayer.public_inventory import read_public_offer, search_inventory
 from datalayer.schemas import SearchCriteria, SearchRequest
 
 
-def apply_tool(conversation_id, revision, name, arguments):
+def apply_tool(conversation_id, revision, name, arguments, *, execution_id=None):
+    from datalayer.turns import require_active_turn
+
     with transaction.atomic():
         conversation = Conversation.objects.select_for_update().get(pk=conversation_id)
-        if conversation.revision != revision or is_paused(conversation):
-            raise Superseded
+        require_active_turn(conversation, revision, execution_id)
         if name == "stop_followup":
             from datalayer.followups import set_permission
 
@@ -53,13 +53,13 @@ def apply_tool(conversation_id, revision, name, arguments):
                 or type(arguments.get("show_again", False)) is not bool
             ):
                 return {"error": "invalid_arguments"}
-            prop = public_inventory().filter(pk=arguments["property_id"]).first()
+            prop = read_public_offer(arguments["property_id"])
             if not prop:
                 return {"error": "property_not_available"}
             if not arguments.get("show_card", True):
                 return {
-                    "details": public_property(prop),
+                    "details": prop,
                     "presentation": "Responde exclusivamente al dato preguntado, en una frase breve. Para comparar, menciona solo las diferencias solicitadas. Los demás campos son contexto y no se enumeran. Un dato de inventario no se vuelve desconocido por ser una propiedad de prueba; indica esa condición brevemente sin inventar incertidumbre sobre su precio.",
                 }
-            return {"property": public_property(prop)}
+            return {"property": prop}
         return {"error": "unknown_tool"}

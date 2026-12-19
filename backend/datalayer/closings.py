@@ -6,16 +6,21 @@ from datetime import date
 from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from datalayer.access import administrator, require_record
 from datalayer.closing_schemas import ClosingData
+from datalayer.commercialization import (
+    ClosingConflict,
+    ensure_offer_open,
+    lock_authorized_offer,
+    lock_offer,
+)
+from datalayer.commercialization import closing_source_signature as source_signature
 from datalayer.models import (
     Advisor,
-    Capture,
     Closing,
     ClosingRequest,
     ClosingRevision,
@@ -25,16 +30,11 @@ from datalayer.models import (
     OfferClosure,
     PhysicalProperty,
     PhysicalPropertyLink,
-    Property,
     Prospect,
     ProspectEvent,
     SearchIntent,
     User,
 )
-
-
-class ClosingConflict(Exception):
-    pass
 
 
 def staff(actor):
@@ -274,9 +274,7 @@ def create_draft(
     offer = None
     if offer_id:
         # Legacy offers created by existing callers may not have an identity yet.
-        list(Capture.objects.select_for_update().filter(property_id=offer_id))
-        offer = Property.objects.select_for_update().get(pk=offer_id)
-        require_record(actor, offer, "property")
+        offer, _ = lock_authorized_offer(actor, offer_id)
         if not offer.physical_property_id:
             offer.physical_property = PhysicalProperty.objects.create()
             offer.save(update_fields=["physical_property"])
@@ -339,13 +337,6 @@ def delete_draft(actor, closing_id, *, revision):
         raise ClosingConflict("El borrador cambió. Actualiza antes de continuar.")
     ClosingRequest.objects.filter(closing=row).delete()
     row.delete()
-
-
-def ensure_offer_open(offer):
-    if OfferClosure.objects.filter(offer=offer, period=offer.commercialization_round).exists():
-        raise ValidationError(
-            "La oferta terminó por cierre. Requiere reapertura expresa si el cierre fue anulado."
-        )
 
 
 @transaction.atomic
@@ -428,26 +419,6 @@ def duplicates(closing, data):
         .order_by("closing_id")
         .values_list("closing_id", flat=True)
     )
-
-
-def source_signature(closing):
-    if closing.origin != "current" or not closing.offer_id:
-        return None
-    offer = Property.objects.get(pk=closing.offer_id)
-    capture = Capture.objects.filter(property=offer).first()
-    from datalayer.easybroker.publication import source_evidence
-
-    signature = {
-        "external_source": source_evidence(offer),
-        "offer": offer.pk,
-        "updated_at": offer.updated_at.isoformat(),
-        "period": offer.commercialization_round,
-        "capture_revision": capture.revision if capture else None,
-        "agreements": list(capture.agreements.order_by("pk").values("pk", "ended_at", "expires_at"))
-        if capture
-        else [],
-    }
-    return json.loads(json.dumps(signature, cls=DjangoJSONEncoder))
 
 
 def preview(actor, closing_id):
@@ -541,8 +512,7 @@ def command(
     capture = None
     offer = None
     if original.offer_id:
-        capture = Capture.objects.select_for_update().filter(property_id=original.offer_id).first()
-        offer = Property.objects.select_for_update().get(pk=original.offer_id)
+        offer, capture = lock_offer(original.offer_id)
     closing = Closing.objects.select_for_update().get(pk=closing_id)
     require_record(actor, closing, "closing")
     if closing.revision != revision:

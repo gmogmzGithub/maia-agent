@@ -2,11 +2,13 @@
 
 import asyncio
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from django.db import transaction
+from django.db import close_old_connections, connection, transaction
 from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.models import (
@@ -26,11 +28,14 @@ from datalayer.whatsapp import apply_status, queue_reply
 from harness.runtime import attend
 from tests.test_increment import (
     ScriptedClient,
+    browser,
     close_async_connections,  # noqa: F401
     new_turn,
+    post,
     response,
     tool,
 )
+from worker.tasks import maintain_conversations
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -106,7 +111,7 @@ def test_specific_date_uses_tool_without_name_or_contact_side_question(home, mon
     c = new_turn("¿Puedo verla mañana?")
     calls = []
 
-    def availability(cid, revision, name, args):
+    def availability(cid, revision, name, args, *, execution_id):
         calls.append(name)
         return {"options": [{"start": "2026-11-09T11:00:00-06:00"}]}
 
@@ -174,6 +179,87 @@ def test_correcting_output_keeps_name_write_without_repeating_it():
         response(final("Ana, ¿buscas comprar o rentar?", pending={"kind": "clarification", "subject": "operación"})))
     assert c.contact_name == "Ana" and not reply.is_error and len(client.calls) == 3
     assert [e["tool"] for e in Execution.objects.get().tool_events].count("record_name") == 1
+
+
+def test_interrupted_turn_cannot_record_a_late_tool_or_replace_the_recovery_result():
+    conversation = new_turn("Quiero información")
+
+    async def worker_returns_late():
+        await conversation.executions.filter(status="running").aupdate(
+            status="failed", error_code="worker_interrupted",
+        )
+        return response({"type": "tool_use", "id": "late", "name": "record_name", "input": {"name": "Ana"}})
+
+    execute(conversation, worker_returns_late, response(final("Ya registré tu nombre.")))
+    assert conversation.contact_name == ""
+    assert not conversation.messages.filter(role="assistant").exists()
+    assert conversation.executions.get().error_code == "worker_interrupted"
+
+
+@pytest.mark.parametrize("newer_message", [False, True], ids=["current", "newer"])
+@pytest.mark.parametrize("live", [False, True], ids=["interrupted", "live"])
+def test_recovery_preserves_current_conversation_across_competing_workers(live, newer_message):
+    client, headers = browser()
+    started = post(client, "/api/conversations", {}, headers).json()
+    conversation = Conversation.objects.get(pk=started["id"])
+    path = f"/api/conversations/{conversation.pk}"
+    assert post(client, path + "/messages", {
+        "text": "Busco una casa", "client_message_id": str(uuid.uuid4()),
+    }, headers).status_code == 200
+    jobs = ProcrastinateJob.objects.filter(
+        task_name="attend_conversation", args={"conversation_id": str(conversation.pk)},
+    )
+    original = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        worker = cursor.fetchone()[0]
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing', worker_id = %s WHERE id = %s", [worker, original.pk])
+        if not live:
+            cursor.execute("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '2 minutes' WHERE id = %s", [worker])
+    load_turn(conversation.pk, job_id=original.pk)
+    if newer_message:
+        assert post(client, path + "/messages", {
+            "text": "Prefiero rentar", "client_message_id": str(uuid.uuid4()),
+        }, headers).status_code == 200
+
+    def maintenance():
+        close_old_connections()
+        try:
+            maintain_conversations(0)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        list(workers.map(lambda _: maintenance(), range(2)))
+
+    output = client.get(path).json()
+    errors = [message for message in output["messages"] if message["is_error"]]
+    assert len(errors) == int(not live and not newer_message)
+    assert output["processing"] == (live or newer_message)
+    assert jobs.filter(status="todo").count() == int(newer_message)
+    assert jobs.get(pk=original.pk).status == ("doing" if live else "failed")
+
+
+def test_interruption_before_the_first_model_call_reenqueues_the_pending_turn():
+    client, headers = browser()
+    started = post(client, "/api/conversations", {}, headers).json()
+    path = f"/api/conversations/{started['id']}"
+    assert post(client, path + "/messages", {
+        "text": "Sigo buscando", "client_message_id": str(uuid.uuid4()),
+    }, headers).status_code == 200
+    jobs = ProcrastinateJob.objects.filter(
+        task_name="attend_conversation", args={"conversation_id": started["id"]},
+    )
+    original = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing' WHERE id = %s", [original.pk])
+    maintain_conversations(0)
+    maintain_conversations(0)
+    output = client.get(path).json()
+    assert output["processing"]
+    assert [message["role"] for message in output["messages"]] == ["user"]
+    assert jobs.exclude(pk=original.pk).get().status == "todo"
+    assert jobs.get(pk=original.pk).status == "failed"
 
 
 def test_existing_visit_proposal_is_not_attached_to_an_unrelated_reply(home, monkeypatch):

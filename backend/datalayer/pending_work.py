@@ -1,5 +1,6 @@
 """A task is a current domain predicate, never a notification read receipt."""
 
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied
@@ -21,13 +22,29 @@ from datalayer.models import (
 )
 
 
+@dataclass(frozen=True)
+class WorkItem:
+    payload: dict
+    attention: dict[str, int | str | None]
+
+
 def pending_work(actor, session_hash=None):
+    return [item.payload for item in work_items(actor, session_hash)]
+
+
+def work_items(actor, session_hash=None):
+    from datalayer.capture_work import capture_work
+    from datalayer.captures import with_capture_work
+
     now = timezone.now()
     items = {}
 
-    def add(identity, action, title, responsible, since, href, group, reason, **metadata):
+    def add(
+        identity, action, title, responsible, since, href, group, reason, *,
+        attention=None, **metadata,
+    ):
         key = f"{identity}:{action}"
-        items[key] = {
+        payload = {
             "id": key,
             "action": action,
             "title": title,
@@ -39,21 +56,20 @@ def pending_work(actor, session_hash=None):
             "record_id": str(identity),
             **metadata,
         }
+        destinations = attention or {}
+        if metadata.get("prospect_id"):
+            destinations["prospect_ids"] = metadata["prospect_id"]
+        items[key] = WorkItem(payload, destinations)
 
-    captures = scope(
-        Capture.objects.exclude(status="draft")
-        .select_related("advisor", "property")
-        .prefetch_related("deliveries"),
-        actor,
-        "capture",
-    )
+    captures = with_capture_work(scope(Capture.objects.exclude(status="draft"), actor, "capture"))
     for row in captures:
         title = row.data.get("title") or "Solicitud de captación"
         who = row.advisor.name if row.advisor else ""
         href = f"/crm?capture={row.pk}"
-        from datalayer.capture_work import capture_work
-
         for action in capture_work(row)["actions"]:
+            destinations = {"captures": str(row.pk)}
+            if action["action"] == "publish" and action.get("ready"):
+                destinations["inventory"] = action["property_id"]
             add(
                 row.pk,
                 action["action"],
@@ -63,6 +79,7 @@ def pending_work(actor, session_hash=None):
                 href,
                 action["priority"],
                 action["reason"],
+                attention=destinations,
                 **{
                     key: value
                     for key, value in action.items()
@@ -84,13 +101,18 @@ def pending_work(actor, session_hash=None):
                 0,
                 "Asignar asesor" if not row.advisor else "Vincular Telegram del asesor",
             )
+    assigned_prospects = set()
     for row in scope(
-        Conversation.objects.filter(human_requested=True).select_related(
-            "prospect__advisor", "advisor"
-        ),
+        Conversation.objects.filter(human_requested=True)
+        .select_related("prospect__advisor", "advisor")
+        .order_by("updated_at", "pk"),
         actor,
         "conversation",
     ):
+        if row.prospect_id is not None:
+            if row.prospect_id in assigned_prospects:
+                continue
+            assigned_prospects.add(row.prospect_id)
         advisor = row.prospect.advisor if row.prospect_id else row.advisor
         add(
             row.pk,
@@ -103,6 +125,7 @@ def pending_work(actor, session_hash=None):
             else f"/crm?conversation={row.pk}",
             0,
             "Atender solicitud humana",
+            attention={"prospects": str(row.pk)},
             prospect_id=row.prospect_id,
         )
     visits = scope(
@@ -113,12 +136,14 @@ def pending_work(actor, session_hash=None):
         "appointment",
     )
     for row in visits:
+        destinations = {"appointments": str(row.pk)}
         if row.status == "review":
             action, reason, group = "review_visit", "Resolver cita por revisar", 0
         elif row.end <= now:
             action, reason, group = "visit_result", "Registrar resultado de la cita", 0
         elif row.start <= now + timedelta(days=1):
             action, reason, group = "visit", "Próxima cita", 1
+            destinations = {}
         else:
             continue
         add(
@@ -130,6 +155,7 @@ def pending_work(actor, session_hash=None):
             f"/crm?appointment={row.pk}",
             group,
             reason,
+            attention=destinations,
         )
     # A visit advisor can resolve their delivery without gaining conversation access.
     from datalayer.deliveries import can_retry
@@ -166,6 +192,7 @@ def pending_work(actor, session_hash=None):
             else row.conversation.advisor
         )
         appointment_id = row.payload.get("_appointment_id") if row.reason == "appointment" else None
+        conversation_id = str(row.conversation_id) if row.conversation_id in conversation_ids else None
         add(
             f"team-notice:{row.pk}",
             "team_notification",
@@ -182,12 +209,13 @@ def pending_work(actor, session_hash=None):
                 if row.status == "uncertain"
                 else "Revisar destinatario y entrega"
             ),
+            attention={"appointments": appointment_id}
+            if appointment_id
+            else {"prospects": conversation_id},
             prospect_id=row.conversation.prospect_id
             if row.conversation_id in conversation_ids
             else None,
-            conversation_id=str(row.conversation_id)
-            if row.conversation_id in conversation_ids
-            else None,
+            conversation_id=conversation_id,
             appointment_id=appointment_id,
             notification_id=row.pk,
             can_retry=can_retry(row),
@@ -205,6 +233,7 @@ def pending_work(actor, session_hash=None):
             f"/crm?conversation={row.conversation_id}",
             0,
             row.error_code or row.status,
+            attention={"prospects": str(row.conversation_id)},
             prospect_id=row.conversation.prospect_id,
         )
     for row in scope(
@@ -233,6 +262,7 @@ def pending_work(actor, session_hash=None):
                 "/crm?section=easybroker",
                 0,
                 "Revisar ficha importada de EasyBroker",
+                attention={"easybroker": str(row.pk)},
             )
         for row in EasyBrokerConnection.objects.filter(enabled=True).exclude(error_code=""):
             add(
@@ -244,6 +274,7 @@ def pending_work(actor, session_hash=None):
                 "/crm?section=easybroker",
                 0,
                 "Resolver conexión de EasyBroker: " + row.error_code,
+                attention={"connection_warnings": str(row.pk)},
             )
         if WhatsAppEvent.objects.filter(status="review").exists():
             add(
@@ -287,8 +318,11 @@ def pending_work(actor, session_hash=None):
                 f"/crm?calendar_advisor={row.advisor_id}",
                 0,
                 "Confirmar la cuenta de Google autorizada",
+                attention={"advisors": row.advisor_id},
             )
     return sorted(
         items.values(),
-        key=lambda item: (item["priority"], item["since"] or now.isoformat(), item["id"]),
+        key=lambda item: (
+            item.payload["priority"], item.payload["since"] or now.isoformat(), item.payload["id"]
+        ),
     )

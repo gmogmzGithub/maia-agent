@@ -114,6 +114,29 @@ def staff_browser():
     return client, {"HTTP_X_CSRFTOKEN": result.json()["csrf_token"]}, user
 
 
+def test_same_prospect_has_one_pending_attention_after_reassignment(advisor):
+    original, replacement = staff_browser(), staff_browser()
+    for _, _, user in (original, replacement):
+        user.crm_role = "advisor"
+        user.save(update_fields=["crm_role"])
+    advisor.user = original[2]
+    advisor.save(update_fields=["user"])
+    next_advisor = Advisor.objects.create(name="PRUEBA · Reasignado", user=replacement[2])
+    first = register(conversation_for_browser()[2], human=True)
+    second = register(conversation_for_browser()[2], human=True)
+    assert first.prospect_id == second.prospect_id
+    prospect = Prospect.objects.get(pk=first.prospect_id)
+    update_prospect(prospect.pk, update_data(prospect, advisor_id=next_advisor.pk), None)
+
+    def attention(client):
+        response = client.get("/api/crm/pending-work")
+        assert response.status_code == 200
+        return [row for row in response.json() if row["action"] == "attend"]
+
+    assert attention(original[0]) == []
+    assert [row["prospect_id"] for row in attention(replacement[0])] == [prospect.pk]
+
+
 def test_phone_normalization_and_invalid_input():
     assert normalize_phone("33 1234 5678") == PHONE
     assert normalize_phone("+52 (33) 1234-5678") == PHONE

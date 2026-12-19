@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
@@ -11,7 +12,7 @@ from api.auth import BrowserAuth, browser_id
 from datalayer.access import administrator, advisor_id, scope
 from datalayer.conversations import conversation_output
 from datalayer.crm import crm_conversation, notification_output, prospect_output
-from datalayer.models import Advisor, Conversation, Notification, Prospect
+from datalayer.models import Advisor, Conversation, Notification, Property, Prospect
 from datalayer.prospects import confirm_contact, prepare_contact, save_advisor, update_prospect
 from datalayer.schemas import (
     AdvisorInput,
@@ -82,7 +83,10 @@ def configuration(request):
 
 @crm.get("/prospects", response=list[ProspectOutput])
 def prospects(request):
-    return [prospect_output(p) for p in scope(Prospect.objects.all(), request.user, "prospect").order_by("-updated_at")]
+    rows = Prospect.objects.prefetch_related(
+        Prefetch("properties", Property.objects.only("pk"), to_attr="read_properties"),
+    )
+    return [prospect_output(p) for p in scope(rows, request.user, "prospect").order_by("-updated_at")]
 
 
 @crm.get("/prospects/{prospect_id}", response=ProspectDetail)

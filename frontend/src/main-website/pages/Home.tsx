@@ -46,7 +46,7 @@ export default function Home() {
   }, [inventoryView]);
 
   return (
-    <div ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
+    <div id="conversacion" ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
       <Header onPropertiesClick={(event) => {
         if (!hasConversation || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

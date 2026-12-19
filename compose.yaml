@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      PUBLIC_BASE_URL: https://sandbox.elmenlabs.com
+      PUBLIC_BASE_URL: &public_base_url https://sandbox.elmenlabs.com
       CSRF_TRUSTED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,https://sandbox.elmenlabs.com
       DATABASE_URL: postgresql://${POSTGRES_USER:-maia}:${POSTGRES_PASSWORD:-maia_local}@db:5432/${POSTGRES_DB:-maia}
     volumes:
@@ -43,7 +43,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      PUBLIC_BASE_URL: https://sandbox.elmenlabs.com
+      PUBLIC_BASE_URL: *public_base_url
       CSRF_TRUSTED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,https://sandbox.elmenlabs.com
       DATABASE_URL: postgresql://${POSTGRES_USER:-maia}:${POSTGRES_PASSWORD:-maia_local}@db:5432/${POSTGRES_DB:-maia}
     volumes:
@@ -58,6 +58,7 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_URL: http://backend:8000
+      PUBLIC_BASE_URL: *public_base_url
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

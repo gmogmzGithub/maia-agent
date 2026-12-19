@@ -387,6 +387,56 @@ def template_options(cycle, day=None):
     return options
 
 
+def _attempt_eligibility_reason(cycle, expires_at, now):
+    if now >= expires_at:
+        return "expired"
+    return eligible(cycle, now)
+
+
+def _schedule_changed(attempt):
+    return due_date(attempt.cycle, attempt.day) != attempt.due_at
+
+
+def attempt_block_reason(attempt):
+    if _schedule_changed(attempt):
+        return "schedule_changed"
+    return _attempt_eligibility_reason(attempt.cycle, attempt.expires_at, timezone.now())
+
+
+def _prepared_attempt_block_reason(attempt, reason):
+    if reason:
+        return reason
+    if snapshot(attempt.cycle) != attempt.snapshot:
+        return "context_changed"
+    return ""
+
+
+def draft_block_reason(attempt, selected):
+    reason = _prepared_attempt_block_reason(attempt, attempt_block_reason(attempt))
+    if reason:
+        return reason
+    if selected not in template_options(attempt.cycle, attempt.day):
+        return "template_changed"
+    return ""
+
+
+def delivery_block_reason(attempt, *, identify_template):
+    # Eligibility can close or suspend the cycle even when the send time changed.
+    reason = _attempt_eligibility_reason(attempt.cycle, attempt.expires_at, timezone.now())
+    if _schedule_changed(attempt):
+        return "schedule_changed"
+    reason = _prepared_attempt_block_reason(attempt, reason)
+    if reason:
+        return reason
+    identity = identify_template()
+    if not any(
+        (option["name"], option["language"], option["text"]) == identity
+        for option in template_options(attempt.cycle, attempt.day)
+    ):
+        return "template_changed"
+    return ""
+
+
 def context(cycle):
     from django.db.models import Q
 
@@ -439,7 +489,7 @@ def maintain():
                 defaults={"due_at": due, "expires_at": due + send_window(cycle)},
             )
             if created or attempt.status == "queued":
-                reason = "expired" if now >= attempt.expires_at else eligible(cycle, now)
+                reason = _attempt_eligibility_reason(cycle, attempt.expires_at, now)
                 if reason:
                     attempt.status, attempt.reason = "skipped", reason
                     attempt.save(update_fields=["status", "reason", "updated_at"])

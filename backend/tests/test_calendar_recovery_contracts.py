@@ -2,8 +2,10 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.appointments import submit
 from datalayer.models import AppointmentOperation
@@ -144,3 +146,71 @@ def test_calendar_maintenance_enqueues_stale_operations_and_checks_future_visits
         cursor.execute("SELECT task_name FROM procrastinate_jobs")
         names = [row[0] for row in cursor.fetchall()]
     assert "process_appointment" in names and "inspect_appointment" in names
+
+
+@pytest.mark.parametrize("live", [False, True], ids=["interrupted", "live"])
+def test_calendar_maintenance_releases_only_the_interrupted_job(setup, live):
+    conversation, property, _, start = setup
+    visit = submit(conversation, property, start, request_id=uuid.uuid4())
+    operation = visit.operations.get()
+    jobs = ProcrastinateJob.objects.filter(task_name="process_appointment", args={"operation_id": str(operation.pk)})
+    job = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        worker = cursor.fetchone()[0]
+        if not live:
+            cursor.execute("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '2 minutes' WHERE id = %s", [worker])
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing', worker_id = %s WHERE id = %s", [worker, job.pk])
+    AppointmentOperation.objects.filter(pk=operation.pk).update(
+        status="running", updated_at=timezone.now() - timedelta(minutes=2)
+    )
+    maintain()
+    maintain()
+    job.refresh_from_db()
+    assert job.status == ("doing" if live else "failed")
+    assert jobs.filter(status="todo").count() == 1
+
+
+def test_late_worker_cannot_send_after_another_worker_confirms_the_same_visit(setup):
+    conversation, prop, _, start = setup
+    visit = submit(conversation, prop, start, request_id=uuid.uuid4())
+    operation = visit.operations.get()
+    replacement = Calendar()
+
+    class LateWorker(Calendar):
+        def busy(self, start, end):
+            AppointmentOperation.objects.filter(pk=operation.pk).update(
+                updated_at=timezone.now() - timedelta(minutes=2)
+            )
+            process(operation.pk, replacement)
+            return super().busy(start, end)
+
+    previous = LateWorker()
+    process(operation.pk, previous)
+    visit.refresh_from_db()
+    assert visit.status == "confirmed"
+    assert replacement.inserts == 1 and previous.inserts == 0
+
+
+def test_interrupted_transmission_without_a_result_immediately_surfaces_review(setup):
+    conversation, prop, _, start = setup
+    visit = submit(conversation, prop, start, request_id=uuid.uuid4())
+    operation = visit.operations.get()
+    old = timezone.now() - timedelta(minutes=2)
+    AppointmentOperation.objects.filter(pk=operation.pk).update(
+        status="running", sent_at=old, updated_at=old,
+    )
+    job = ProcrastinateJob.objects.get(
+        task_name="process_appointment", args={"operation_id": str(operation.pk)},
+    )
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing' WHERE id = %s", [job.pk])
+    maintain()
+    calendar = Calendar()
+    process(operation.pk, calendar)
+    visit.refresh_from_db()
+    operation.refresh_from_db()
+    assert (visit.status, operation.status) == ("review", "review")
+    assert calendar.inserts == 0
+    with pytest.raises(ValidationError, match="ya no está disponible"):
+        submit(conversation, prop, start, request_id=uuid.uuid4())

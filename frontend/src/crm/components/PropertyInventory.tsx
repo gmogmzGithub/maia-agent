@@ -1,7 +1,7 @@
 "use client";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, labels, money, type ManagedProperty } from "@/shared/lib/api";
 import "@/crm/styles/inventory.css";
 
@@ -43,6 +43,7 @@ export default function PropertyInventory({
   const [linkedId, setLinkedId] = useState<number | null>(null);
   useEffect(() => { const value = new URLSearchParams(window.location.search).get("inventory"); if (value) setLinkedId(Number(value)); }, []);
   const [filters, setFilters] = useState(emptyFilters);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<ManagedProperty | null>(null);
@@ -104,6 +105,7 @@ export default function PropertyInventory({
         <label className="inventory-query">
           Buscar propiedad
           <input
+            ref={searchInput}
             type="search"
             value={filters.query}
             placeholder="Nombre, referencia, colonia o dirección"
@@ -170,7 +172,12 @@ export default function PropertyInventory({
         {activeFilters && (
           <button
             className="link-button"
-            onClick={() => { setFilters(emptyFilters); setLinkedId(null); setReadyOnly(false); }}
+            onClick={() => {
+              setFilters(emptyFilters);
+              setLinkedId(null);
+              setReadyOnly(false);
+              searchInput.current?.focus();
+            }}
           >
             Limpiar filtros
           </button>

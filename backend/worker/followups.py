@@ -4,7 +4,13 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from datalayer.followups import context, due_date, eligible, snapshot, template_options
+from datalayer.followups import (
+    attempt_block_reason,
+    context,
+    draft_block_reason,
+    snapshot,
+    template_options,
+)
 from datalayer.models import FollowupAttempt, Message, WhatsAppDelivery
 from harness.followups import select_template
 from llm_ops.executions import start_execution
@@ -13,14 +19,6 @@ from llm_ops.executions import start_execution
 def skip(attempt, reason, status="skipped"):
     attempt.status, attempt.reason = status, reason
     attempt.save(update_fields=["status", "reason", "updated_at"])
-
-
-def current(attempt):
-    if due_date(attempt.cycle, attempt.day) != attempt.due_at:
-        return "schedule_changed"
-    if timezone.now() >= attempt.expires_at:
-        return "expired"
-    return eligible(attempt.cycle, timezone.now())
 
 
 def process(attempt_id, *, model=None, transport=None):
@@ -37,7 +35,7 @@ def process(attempt_id, *, model=None, transport=None):
         elif attempt.status != "queued":
             return
         else:
-            reason = current(attempt)
+            reason = attempt_block_reason(attempt)
             if reason:
                 skip(attempt, reason)
                 return
@@ -74,12 +72,9 @@ def process(attempt_id, *, model=None, transport=None):
         )
         if attempt.status != "preparing":
             return
-        reason = current(attempt)
-        if reason or snapshot(attempt.cycle) != attempt.snapshot:
-            skip(attempt, reason or "context_changed")
-            return
-        if selected not in template_options(attempt.cycle, attempt.day):
-            skip(attempt, "template_changed", "review")
+        reason = draft_block_reason(attempt, selected)
+        if reason:
+            skip(attempt, reason, "review" if reason == "template_changed" else "skipped")
             return
         msg = Message.objects.create(
             conversation=attempt.cycle.conversation, role="assistant", text=selected["text"]

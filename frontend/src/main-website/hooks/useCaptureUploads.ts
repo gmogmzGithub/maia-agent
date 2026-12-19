@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { api } from "@/shared/lib/api";
-import { uploadAsset, type Capture } from "@/shared/lib/capture";
+import type { Capture } from "@/shared/lib/capture";
 import {
   CaptureUploadQueue,
+  type UploadAdapter,
   type UploadLimits,
 } from "@/main-website/lib/capture-upload-queue";
 
@@ -13,11 +13,8 @@ export function useCaptureUploads(options: {
   blocked: boolean;
   capture: Capture | null;
   limits: UploadLimits;
-  prepare(): Promise<Capture>;
-  changed(capture: Capture): void;
+  begin(): UploadAdapter;
 }) {
-  const latest = useRef(options);
-  latest.current = options;
   const queue = useMemo(() => new CaptureUploadQueue(), [options.scope]);
   const state = useSyncExternalStore(
     queue.subscribe,
@@ -30,18 +27,8 @@ export function useCaptureUploads(options: {
   }, [queue, options.capture, options.limits]);
   useEffect(() => {
     if (!options.enabled || options.blocked) return;
-    void queue.run({
-      prepare: async () => {
-        const existing = latest.current.capture;
-        if (existing) return api<Capture>(`/capture/requests/${existing.id}`);
-        return latest.current.prepare();
-      },
-      upload: (id, item, uploading) =>
-        uploadAsset(id, item.kind, item.file!, item.requestId, uploading),
-      refresh: (id) => api<Capture>(`/capture/requests/${id}`),
-      changed: (capture) => latest.current.changed(capture),
-    });
-  }, [queue, state, options.enabled, options.blocked]);
+    void queue.run(options.begin());
+  }, [queue, state, options.enabled, options.blocked, options.begin]);
   useEffect(() => {
     if (!unfinished) return;
     const warn = (event: BeforeUnloadEvent) => {

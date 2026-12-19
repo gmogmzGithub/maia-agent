@@ -10,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 
-from datalayer import capture_video, capture_video_storage, captures
+from datalayer import capture_video, capture_video_storage, captures, inventory
 from datalayer.models import Capture, CaptureAgreement, User
 from worker import capture_video as video_worker
 
@@ -28,6 +28,7 @@ def s3(settings, monkeypatch):
 
     class Bucket:
         objects = {}
+        signed = {}
 
         def put_object(self, *, Key, Body, **kwargs):
             self.objects[Key] = Body.read()
@@ -43,7 +44,13 @@ def s3(settings, monkeypatch):
         def generate_presigned_url(self, operation, *, Params, ExpiresIn):
             assert operation == "get_object" and ExpiresIn == 300
             assert Params["Key"] in self.objects
-            return f"https://s3.example.com/{Params['Key']}?signed=temporary"
+            url = f"https://s3.example.com/{Params['Key']}?signed={len(self.signed)}"
+            self.signed[url] = (Params["Key"], timezone.now() + timedelta(seconds=ExpiresIn))
+            return url
+
+        def read_signed(self, url, at):
+            key, expiry = self.signed[url]
+            return self.objects.get(key) if at < expiry else None
 
         def get_object(self, *, Bucket, Key, Range):
             content = self.objects[Key]
@@ -121,10 +128,24 @@ def test_video_upload_replaces_only_after_processing_and_obeys_publication(owner
         accepted_at=now,
         expires_at=now + timedelta(days=1),
     )
-    assert outsider.get(url).status_code == 302
-    agreement.ended_at = now
-    agreement.save(update_fields=["ended_at"])
+    issued = outsider.get(url)
+    assert issued.status_code == 302
+    signed_url = issued["Location"]
+    expires = s3.signed[signed_url][1]
+
+    agreement.expires_at = now - timedelta(seconds=1)
+    agreement.save(update_fields=["expires_at"])
     assert outsider.get(url).status_code == 404
+    assert client.get(url).status_code == 302
+    agreement.expires_at = now + timedelta(days=1)
+    agreement.save(update_fields=["expires_at"])
+    assert outsider.get(url).status_code == 302
+
+    inventory.set_publication(capture.property_id, False)
+    assert outsider.get(url).status_code == 404
+    assert client.get(url).status_code == 302
+    assert s3.read_signed(signed_url, expires - timedelta(seconds=1)) == b"mp4"
+    assert s3.read_signed(signed_url, expires) is None
 
 
 def test_legacy_links_survive_unrelated_edits_but_cannot_expand(owner):
@@ -229,7 +250,7 @@ def test_transcode_common_formats_and_preserve_portrait(tmp_path, extension):
 @pytest.mark.skipif(
     not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg required"
 )
-@pytest.mark.parametrize("seconds", [120, 121])
+@pytest.mark.parametrize("seconds", [119, 120, 121])
 def test_video_duration_limit(tmp_path, seconds):
     source, output = tmp_path / "source.mp4", tmp_path / "output.mp4"
     subprocess.run(
@@ -247,9 +268,9 @@ def test_video_duration_limit(tmp_path, seconds):
         ],
         check=True,
     )
-    if seconds == 120:
+    if seconds <= 120:
         video_worker.transcode(source, output)
-        assert float(video_worker.probe(output)["streams"][0]["duration"]) == 120
+        assert float(video_worker.probe(output)["streams"][0]["duration"]) == seconds
     else:
         with pytest.raises(ValueError, match="máximo dos minutos"):
             video_worker.transcode(source, output)

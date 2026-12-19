@@ -2,6 +2,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from ninja import NinjaAPI, Query, Router
 from ninja.errors import HttpError
@@ -15,17 +16,11 @@ from api.followups import chat as followup_chat
 from api.followups import crm as followup_crm
 from api.prospects import chat as prospect_chat
 from api.prospects import crm as prospect_crm
-from datalayer.access import commercial_property
+from datalayer.access import commercial_properties
 from datalayer.conversations import conversation_output, receive_message
-from datalayer.inventory import (
-    managed_property,
-    public_inventory,
-    public_property,
-    save_property,
-    search_inventory,
-    set_publication,
-)
+from datalayer.inventory import managed_property, save_property, set_publication
 from datalayer.models import Conversation, Property
+from datalayer.public_inventory import read_public_offer, search_inventory
 from datalayer.schemas import (
     ConversationOutput,
     ManagedProperty,
@@ -96,7 +91,10 @@ def properties(request, filters: Query[SearchCriteria], offset: int = 0):
     "/properties/{property_id}", response=PublicProperty, operation_id="core_api_property_detail"
 )
 def property_detail(request, property_id: int):
-    return public_property(get_object_or_404(public_inventory(), pk=property_id))
+    offer = read_public_offer(property_id)
+    if offer is None:
+        raise Http404("No Property matches the given query.")
+    return offer
 
 
 crm = Router(auth=SessionAuthIsStaff())
@@ -104,7 +102,7 @@ crm = Router(auth=SessionAuthIsStaff())
 
 @crm.get("/properties", response=list[ManagedProperty], operation_id="core_api_crm_properties")
 def crm_properties(request):
-    return [commercial_property(prop, request.user) for prop in Property.objects.order_by("-updated_at")]
+    return commercial_properties(request.user)
 
 
 @crm.post("/properties", response=ManagedProperty, operation_id="core_api_create_property")

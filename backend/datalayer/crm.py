@@ -1,6 +1,6 @@
 """Staff-only read models. None of these projections are returned to the public chat."""
 
-from datalayer.conversations import message_output
+from datalayer.conversations import messages_output
 from datalayer.prospects import is_paused
 
 
@@ -18,7 +18,7 @@ def crm_conversation(conversation):
         else conversation.advisor_id,
         "criteria": conversation.criteria,
         "property_ids": list(conversation.interests.values_list("pk", flat=True)),
-        "messages": [message_output(m) for m in conversation.messages.all()],
+        "messages": messages_output(conversation.messages.all()),
         "notifications": [
             notification_output(n) for n in conversation.notifications.order_by("-created_at")
         ],
@@ -50,6 +50,9 @@ def notification_output(notification):
 
 
 def prospect_output(prospect, detail=False):
+    property_ids = ([property.pk for property in prospect.read_properties]
+                    if hasattr(prospect, "read_properties")
+                    else list(prospect.properties.values_list("pk", flat=True)))
     result = {
         "id": prospect.pk,
         "phone": prospect.phone,
@@ -59,7 +62,7 @@ def prospect_output(prospect, detail=False):
         "criteria": prospect.criteria,
         "next_step": prospect.next_step,
         "automation_paused": prospect.automation_paused,
-        "property_ids": list(prospect.properties.values_list("pk", flat=True)),
+        "property_ids": property_ids,
         "created_at": prospect.created_at.isoformat(),
         "updated_at": prospect.updated_at.isoformat(),
     }

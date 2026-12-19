@@ -15,7 +15,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -87,6 +87,9 @@ def endpoint(fn):
             return JsonResponse(
                 {"detail": "La información cambió. Actualiza para continuar."}, status=409
             )
+        except OperationalError as exc:
+            logger.error("Capture request unavailable error=%s", type(exc).__name__)
+            return JsonResponse({"detail": "No pudimos completar la solicitud. Intenta de nuevo."}, status=503)
         except (BotoCoreError, ClientError) as exc:
             # Provider diagnostics can contain signed URLs, credentials or private keys.
             logger.error("Capture video storage unavailable error=%s", type(exc).__name__)
@@ -299,7 +302,9 @@ def listing(request):
         return JsonResponse(
             {
                 "captures": [
-                    captures.output(c) for c in request.user.captures.order_by("-updated_at")
+                    captures.output(c) for c in captures.with_capture_output(
+                        request.user.captures.order_by("-updated_at")
+                    )
                 ]
             }
         )
@@ -416,9 +421,10 @@ def crm_list(request):
         {
             "captures": [
                 captures.output(c, staff=True)
-                for c in scope(Capture.objects.exclude(status="draft"), request.user, "capture")
-                .select_related("owner", "advisor")
-                .order_by("-updated_at")
+                for c in captures.with_capture_output(
+                    scope(Capture.objects.exclude(status="draft"), request.user, "capture").order_by("-updated_at"),
+                    staff=True,
+                )
             ]
         }
     )

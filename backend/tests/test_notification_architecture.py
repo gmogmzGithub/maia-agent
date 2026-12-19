@@ -13,7 +13,7 @@ from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.capture_catalog import CONTRACT_VERSION
 from datalayer.capture_work import capture_work
-from datalayer.captures import accept, output
+from datalayer.captures import accept, output, review
 from datalayer.crm_attention import attention
 from datalayer.deliveries import DeliveryAttempt, can_retry, incident, retry_capture_delivery
 from datalayer.inventory import set_publication
@@ -24,7 +24,9 @@ from datalayer.pending_work import pending_work
 from tests.test_appointments import setup as setup  # noqa: F401
 from tests.test_capture import approved
 from tests.test_capture import owner as owner  # noqa: F401
+from tests.test_external_whatsapp import signed_status
 from tests.test_operational_work import advisor_account
+from tests.test_owner_notices import configure
 from worker.capture_delivery import deliver
 from worker.tasks import maintain_captures
 from worker.telegram import claim_notification, deliver_notification
@@ -211,6 +213,65 @@ def test_unsent_capture_alert_follows_current_advisor(owner, settings):
     row.refresh_from_db()
     assert row.recipient == "98765" and row.status == "sent" and row.attempts == 1
     assert len(sent) == 1 and sent[0]["chat_id"] == "98765"
+
+
+def test_publication_deliveries_keep_recipient_permissions_and_independent_channel_states(owner, settings):
+    configure(settings)
+    settings.WHATSAPP_OWNER_PUBLISHED_TEMPLATE = settings.WHATSAPP_OWNER_APPROVAL_TEMPLATE
+    settings.WHATSAPP_BUSINESS_ACCOUNT_ID = "test-business-account"
+    settings.META_APP_SECRET = "synthetic-callback-key"
+    settings.TELEGRAM_BOT_TOKEN = "synthetic-telegram-token"
+    capture, staff = approved(owner)
+    _, old_advisor, old_session = advisor_account(capture.advisor)
+    old_advisor.telegram_chat_id = "12345"
+    old_advisor.save()
+    _, current_advisor, current_session = advisor_account(email="replacement-c4@example.test")
+    current_advisor.telegram_chat_id = "98765"
+    current_advisor.save()
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    capture = review(capture.pk, staff, {"action": "publish", "revision": capture.revision})
+    telegram = capture.deliveries.get(channel="telegram", attachment__action="Propiedad publicada")
+    email = capture.deliveries.get(channel="email", attachment__notice="published")
+    whatsapp = capture.deliveries.get(channel="whatsapp", attachment__notice="published")
+    assert telegram.recipient == "12345"
+    staff_session = Client()
+    staff_session.force_login(staff)
+    path = f"/api/crm/captures/{capture.pk}"
+    reassigned = staff_session.post(
+        path, {"action": "assign", "advisor_id": current_advisor.pk, "revision": capture.revision},
+        content_type="application/json",
+    )
+    assert reassigned.status_code == 200
+    calls = {}
+
+    def transport(request):
+        body = json.loads(request.content)
+        if request.url.path.endswith("/getChat"):
+            assert str(body["chat_id"]) == "98765"
+            return httpx.Response(200, json={"ok": True, "result": {"id": 98765, "type": "private"}})
+        if request.url.path.endswith("/sendMessage"):
+            calls["telegram"] = body
+            return httpx.Response(403, json={"ok": False, "error_code": 403})
+        calls["whatsapp"] = body
+        return httpx.Response(200, json={"messages": [{"id": "wamid.pipeline"}]})
+
+    deliver(email.pk)
+    with httpx.Client(transport=httpx.MockTransport(transport)) as provider:
+        deliver(telegram.pk, client=provider)
+        deliver(whatsapp.pk, client=provider)
+    for status in ("delivered", "read", "failed"):
+        signed_status(settings, whatsapp, calls["whatsapp"]["biz_opaque_callback_data"], status)
+    assert str(calls["telegram"]["chat_id"]) == "98765"
+    assert f"/crm?capture={capture.pk}" in calls["telegram"]["text"]
+    assert current_session.get(path).status_code == 200
+    assert old_session.get(path).status_code == 403
+    assert Client().get(path).status_code == 403
+    notices = {row["id"]: row for row in current_session.get(path).json()["deliveries"]}
+    assert notices[telegram.pk]["status"] == "failed" and notices[telegram.pk]["can_retry"]
+    assert notices[email.pk]["status"] == "sent" and not notices[email.pk]["can_retry"]
+    assert notices[whatsapp.pk]["status"] == "read" and not notices[whatsapp.pk]["can_retry"]
+    pending = current_session.get("/api/crm/pending-work").json()
+    assert any(item["action"] == "notification" and str(telegram.pk) in item["reason"] for item in pending)
 
 
 def test_team_incidents_are_scoped_and_remain_until_their_own_resolution(owner):

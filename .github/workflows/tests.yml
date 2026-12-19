@@ -63,9 +63,15 @@ jobs:
         run: |
           uv run ruff check .
           uv run python manage.py makemigrations --check --dry-run
-          uv run python scripts/run_scenario_suite.py
-          uv run coverage json
-          uv run python scripts/check_coverage.py
+          uv run python scripts/run_scenario_suite.py --evidence-dir "${{ runner.temp }}/maia-f1"
+          uv run python scripts/check_coverage.py "${{ runner.temp }}/maia-f1/coverage.json"
+      - name: Save scenario evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-evidence
+          path: ${{ runner.temp }}/maia-f1/
+          if-no-files-found: ignore
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
@@ -79,6 +85,8 @@ jobs:
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
       - name: Run isolated browser journeys
+        env:
+          MAIA_E2E_VIDEO: "1"
         run: bash scripts/test-capture-browser.sh
       - name: Check capture delivery after worker termination
         run: bash scripts/test-worker-recovery.sh

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from datalayer.errors import Superseded
 from datalayer.memory import read_memory
 from datalayer.models import Conversation, Message
 from datalayer.prospects import is_paused
@@ -20,10 +21,16 @@ async def pending_turn_delay(conversation_id):
     return min(quiet_until, ceiling) - timezone.now().timestamp()
 
 
-def load_turn(conversation_id):
+def load_turn(conversation_id, *, job_id=None):
+    from worker.dispatch import running_job
+
     with transaction.atomic():
         conversation = Conversation.objects.select_for_update(no_key=True).get(pk=conversation_id)
-        if conversation.revision <= conversation.answered_revision or is_paused(conversation):
+        if (
+            conversation.revision <= conversation.answered_revision
+            or is_paused(conversation)
+            or not running_job(job_id)
+        ):
             return None
         snapshot = read_memory(conversation)
         execution = start_execution(
@@ -32,6 +39,38 @@ def load_turn(conversation_id):
             model=settings.ANTHROPIC_MODEL,
         )
         return {**snapshot, "execution_id": execution.pk}
+
+
+def require_active_turn(conversation, revision, execution_id=None):
+    if conversation.revision != revision or is_paused(conversation) or (
+        execution_id is not None and not conversation.executions.filter(
+            pk=execution_id, status="running",
+        ).exists()
+    ):
+        raise Superseded
+
+
+def interrupt_turn(conversation):
+    """Close the recovered execution while the caller holds the conversation lock."""
+    interrupted = conversation.executions.filter(purpose="conversation", status="running")
+    current = interrupted.filter(revision=conversation.revision).exists()
+    interrupted.update(status="failed", error_code="worker_interrupted")
+    if conversation.revision <= conversation.answered_revision or is_paused(conversation):
+        return False
+    if not current:
+        return True
+    message = Message.objects.create(
+        conversation=conversation, role="assistant", is_error=True,
+        text="Se interrumpió mi respuesta. Puedes enviarme otro mensaje para continuar.",
+    )
+    conversation.answered_revision = conversation.revision
+    conversation.pending_since = None
+    conversation.save(update_fields=["answered_revision", "pending_since", "updated_at"])
+    if conversation.channel == "whatsapp":
+        from datalayer.whatsapp import queue_reply
+
+        queue_reply(conversation, message)
+    return False
 
 
 def finish_turn(
@@ -49,6 +88,8 @@ def finish_turn(
 ):
     with transaction.atomic():
         conversation = Conversation.objects.select_for_update(no_key=True).get(pk=conversation_id)
+        if not conversation.executions.filter(pk=turn["execution_id"], status="running").exists():
+            return
         if (
             conversation.revision != turn["revision"]
             or conversation.answered_revision >= turn["revision"]

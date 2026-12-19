@@ -36,16 +36,19 @@ class TurnTools:
                     result = {"error": "ask_permission", "detail": "Propón el cambio de requisitos y espera otro mensaje del prospecto."}
                 else:
                     result = await sync_to_async(apply_tool)(
-                        self.conversation_id, self.revision, call["name"], call["input"]
+                        self.conversation_id, self.revision, call["name"], call["input"],
+                        execution_id=self.turn["execution_id"],
                     )
                     self.search_criteria = result["criteria"]
             elif call["name"] in {"visit_slots", "prepare_visit", "request_visit_help"}:
                 result = await sync_to_async(visit_tool)(
-                    self.conversation_id, self.revision, call["name"], call["input"]
+                    self.conversation_id, self.revision, call["name"], call["input"],
+                    execution_id=self.turn["execution_id"],
                 )
             else:
                 result = await sync_to_async(apply_tool)(
-                    self.conversation_id, self.revision, call["name"], call["input"]
+                    self.conversation_id, self.revision, call["name"], call["input"],
+                    execution_id=self.turn["execution_id"],
                 )
         except CalendarError as exc:
             result = {"error": exc.code, "detail": "Google Calendar requiere revisión; no confirmes cita. Ofrece registrar la solicitud para el asesor."}

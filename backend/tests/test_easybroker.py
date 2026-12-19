@@ -22,6 +22,7 @@ from datalayer.models import (
     EasyBrokerOfferLink,
     ImportedOfferPolicy,
     Property,
+    PropertyEvent,
     User,
 )
 from datalayer.schemas import SearchCriteria
@@ -198,6 +199,71 @@ def test_expiry_is_per_offer_at_exactly_24_hours_and_manual_block_survives(team)
     assert ImportedOfferPolicy.objects.get(offer=prop).manual_block
 
 
+def test_interrupted_sweep_cannot_restore_old_source_or_manual_exclusion(team):
+    first, second = connection(team), connection(team, key="isolated-source-b", name="Cuenta B")
+    old_data = detail()
+    new_data = detail(show_prices=False)
+    old = drain(first, old_data)
+    new = drain(second, new_data)
+    assert old.public_id == new.public_id and old.pk != new.pk
+    offer = approve(team, old)
+    assert public_property(offer)["price"] == "7654321.10"
+    linked = imports.review(team[1], new.pk, schemas.Link(
+        action="link", request_id=uuid.uuid4(), revision=new.revision,
+        operation="sale", offer_id=offer.pk, reason="Identidad verificada por el equipo",
+    ))
+    secondary = next(row for row in linked["links"] if row["role"] == "secondary")
+
+    def claim(run):
+        AccountThrottle.objects.filter(key="easybroker-global").update(
+            started_at=timezone.now() - timedelta(seconds=1),
+        )
+        return sync.claim(run.pk)
+
+    updated_data = detail(updated_at="2026-11-21T12:00:00-06:00", title="Dirección privada cambiada")
+    run = sync.request_sync(first.pk)
+    page = claim(run)
+    assert (page.kind, page.target) == ("statuses", 1)
+    sync.accept(page, ([status(updated_data), status(updated_data)], 2))
+    interrupted = claim(run)
+    assert (interrupted.kind, interrupted.target) == ("detail", old.public_id)
+    assert sync.claim(run.pk) is None
+
+    imports.review(team[1], new.pk, schemas.Primary(
+        action="primary", request_id=uuid.uuid4(), revision=linked["revision"],
+        link_id=secondary["id"], reason="Cuenta B es la fuente autorizada",
+    ))
+    assert not public_inventory().filter(pk=offer.pk).exists()
+    assert approve(team, new).pk == offer.pk
+    public = public_property(public_inventory().get(pk=offer.pk))
+    assert public["price"] is None and public["currency"] is None
+    assert "Calle 123" not in json.dumps(public) and "Nota confidencial" not in json.dumps(public)
+    set_publication(offer.pk, False)
+    old_before_resume, new_before_resume = old.revisions.count(), new.revisions.count()
+
+    run.refresh_from_db()
+    with patch("django.utils.timezone.now", return_value=run.lease_until + timedelta(seconds=1)):
+        resumed = claim(run)
+        assert resumed.kind == "detail" and resumed.target == interrupted.target
+        with pytest.raises(sync.StaleRun):
+            sync.accept(interrupted, updated_data)
+        sync.accept(resumed, updated_data)
+        page = claim(run)
+        assert (page.kind, page.target) == ("statuses", 2)
+        sync.accept(page, ([status(updated_data)], None))
+
+    run.refresh_from_db()
+    assert run.status == "complete" and run.counters == {"seen": 1, "checked": 1, "failed": 0}
+    assert drain(first, updated_data).pk == old.pk
+    assert drain(second, new_data).pk == new.pk
+    assert old.revisions.count() == old_before_resume + 1
+    assert new.revisions.count() == new_before_resume
+    assert Property.objects.count() == 1 and EasyBrokerListing.objects.count() == 2
+    policy = ImportedOfferPolicy.objects.get(offer=offer)
+    assert policy.primary_link.listing_id == new.pk and policy.manual_block
+    assert not public_inventory().filter(pk=offer.pk).exists()
+
+
 @pytest.mark.parametrize(
     "operation",
     [
@@ -358,8 +424,15 @@ def test_expiry_maintenance_recovers_only_expiry_and_not_disconnection(team):
     maintain()
     prop.refresh_from_db()
     assert not prop.published and ImportedOfferPolicy.objects.get(offer=prop).expired
+    events = PropertyEvent.objects.filter(property=prop)
+    expired = events.get(action="source_hidden", reason="source_expired")
+    assert expired.actor_kind == "process" and expired.snapshot["published"] is False
+    assert expired.source["listing_id"] == str(listing.pk)
     listing = drain(row, raw)
     assert public_inventory().filter(pk=prop.pk).exists()
+    recovered = events.get(action="source_recovered", reason="fresh_again")
+    assert recovered.snapshot["published"] is True and recovered.source["run_id"]
+    assert recovered.source["revision"] == listing.revision
     row.refresh_from_db()
     connections.configure(
         team[0],
@@ -367,6 +440,8 @@ def test_expiry_maintenance_recovers_only_expiry_and_not_disconnection(team):
         schemas.Toggle(request_id=uuid.uuid4(), revision=row.revision, action="disconnect"),
     )
     assert not public_inventory().exists()
+    disconnected = events.get(action="source_hidden", reason="connection_changed")
+    assert disconnected.actor_kind == "human" and disconnected.actor_email == team[0].email
     row.refresh_from_db()
     connections.configure(
         team[0],
@@ -375,8 +450,31 @@ def test_expiry_maintenance_recovers_only_expiry_and_not_disconnection(team):
     )
     listing = drain(row, raw)
     assert not public_inventory().exists()
+    assert events.filter(action="source_recovered").count() == 1
     approve(team, listing)
     assert public_inventory().filter(pk=prop.pk).exists()
+
+
+def test_negative_observation_does_not_clear_expiry_without_a_fresh_check(team):
+    from datalayer.easybroker.publication import expire_imports
+
+    row = connection(team)
+    raw = detail()
+    listing = drain(row, raw)
+    prop = approve(team, listing)
+    EasyBrokerListing.objects.filter(pk=listing.pk).update(
+        checked_at=timezone.now() - timedelta(hours=24)
+    )
+    expire_imports()
+
+    drain(row, raw, state="sold")
+    policy = ImportedOfferPolicy.objects.get(offer=prop)
+    assert policy.expired and policy.source_block
+
+    drain(row, raw)
+    policy.refresh_from_db()
+    assert not policy.expired and policy.source_block
+    assert not public_inventory().filter(pk=prop.pk).exists()
 
 
 def test_changed_content_redacts_history_memory_and_keeps_photos_out_of_storage(team):
@@ -409,6 +507,36 @@ def test_changed_content_redacts_history_memory_and_keeps_photos_out_of_storage(
         assert "7654321" not in json.dumps(output) and output["properties"] == []
     memory = read_memory(conv)
     assert "7654321" not in json.dumps(memory)
+
+
+@pytest.mark.parametrize("reader", ["chat", "memory"])
+def test_repeated_offer_in_history_does_not_repeat_public_inventory_reads(team, reader):
+    from django.db import connection as database
+    from django.test.utils import CaptureQueriesContext
+
+    from datalayer.conversations import conversation_output
+    from datalayer.memory import read_memory
+    from datalayer.models import Conversation, Message
+    from datalayer.public_history import persist_cards
+
+    source = connection(team)
+    offer = approve(team, drain(source, detail()))
+    conversation = Conversation.objects.create(browser_id=uuid.uuid4())
+    card = persist_cards([public_property(offer)])
+    read = conversation_output if reader == "chat" else read_memory
+    for length in (1, 12):
+        while conversation.messages.count() < length:
+            Message.objects.create(
+                conversation=conversation, role="assistant", text="Casa disponible.", properties=card
+            )
+        with CaptureQueriesContext(database) as queries:
+            history = read(conversation)["messages"]
+        assert len(history) == length
+        assert all(message["properties"][0]["id"] == offer.pk for message in history)
+        if length == 1:
+            first_count = len(queries)
+        else:
+            assert len(queries) <= first_count + 1
 
 
 def test_omitted_fact_is_preserved_but_null_withdrawal_never_uses_old_offer(team):

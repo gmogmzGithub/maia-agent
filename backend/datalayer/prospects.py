@@ -105,7 +105,7 @@ def record_interest(conversation, arguments):
     if data.name.strip():
         record_name(conversation, {"name": data.name})
     already_requested = conversation.human_requested
-    from datalayer.inventory import public_inventory
+    from datalayer.public_inventory import public_inventory
 
     properties = {p.pk: p for p in public_inventory().filter(pk__in=data.property_ids)}
     if len(properties) != len(set(data.property_ids)):

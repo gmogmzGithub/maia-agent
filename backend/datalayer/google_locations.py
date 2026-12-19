@@ -10,11 +10,24 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from datalayer import property_locations
 from datalayer.capture_approval import commercial_data as commercial_data
 from datalayer.capture_catalog import STATES
 from datalayer.models import GoogleLocation, GoogleLocationUsage, GoogleSearchSession
-
-TTL = timedelta(days=29)
+from datalayer.property_locations import (
+    TTL,
+    point_output,
+    valid_point,
+)
+from datalayer.property_locations import (
+    capture_point as capture_point,
+)
+from datalayer.property_locations import (
+    map_point as map_point,
+)
+from datalayer.property_locations import (
+    validate_reference as validate_reference,
+)
 
 
 class _ProviderLogFilter(logging.Filter):
@@ -203,83 +216,7 @@ def resolve(owner, place_id, session_id):
     return {"fields": fields, "location": point_output(row)}
 
 
-def valid_point(latitude, longitude):
-    import math
-
-    if isinstance(latitude, bool) or isinstance(longitude, bool):
-        raise ValidationError("Punto inválido.")
-    try:
-        lat, lng = float(latitude), float(longitude)
-    except (ValueError, TypeError):
-        raise ValidationError("Punto inválido.") from None
-    if (
-        not math.isfinite(lat)
-        or not math.isfinite(lng)
-        or not (-90 <= lat <= 90 and -180 <= lng <= 180)
-    ):
-        raise ValidationError("Punto inválido.")
-    return lat, lng
-
-
-def map_point(owner, latitude, longitude):
-    lat, lng = valid_point(latitude, longitude)
-    # A map adjustment is not treated as a perpetual licence to Google-derived data.
-    row = GoogleLocation.objects.create(
-        owner=owner,
-        source="map",
-        latitude=lat,
-        longitude=lng,
-        expires_at=timezone.now() + TTL,
-    )
-    return point_output(row)
-
-
-def point_output(row):
-    fresh = row.expires_at > timezone.now() and row.latitude is not None
-    return {
-        "id": str(row.pk),
-        "source": row.source,
-        "expires_at": row.expires_at.isoformat(),
-        "latitude": row.latitude if fresh else None,
-        "longitude": row.longitude if fresh else None,
-        "needs_confirmation": not fresh,
-    }
-
-
-def capture_point(capture):
-    ref = capture.data.get("location_ref")
-    if not ref:
-        return None
-    row = GoogleLocation.objects.filter(pk=ref, owner_id=capture.owner_id).first()
-    return point_output(row) if row else None
-
-
-def validate_reference(owner, data, complete=False):
-    ref = data.get("location_ref")
-    if ref:
-        row = GoogleLocation.objects.filter(pk=ref, owner=owner).first()
-        if not row:
-            raise ValidationError("No encontramos la ubicación de esta cuenta.")
-        if complete and (row.expires_at <= timezone.now() or row.latitude is None):
-            raise ValidationError("Confirma nuevamente el punto del inmueble en el mapa.")
-
-
-def public_point(prop):
-    from datalayer import captures
-    from datalayer.models import Capture
-
-    capture = Capture.objects.filter(property_id=prop.pk).first()
-    if not capture or not prop.published or not captures.active_agreement(capture):
-        return None
-    if not capture.data.get("location_ref"):
-        return prop.public_location or None
-    if capture.exact_location_approved:
-        point = capture_point(capture)
-        return (
-            {"latitude": point["latitude"], "longitude": point["longitude"], "approximate": False}
-            if point and point["latitude"] is not None
-            else None
-        )
+def _public_zone(prop):
     # Resolve a separately declared public zone. Never send the private place id or point.
     query = (
         ", ".join(
@@ -319,30 +256,18 @@ def public_point(prop):
     return {"latitude": row.latitude, "longitude": row.longitude, "approximate": True}
 
 
-def maintain():
-    from datalayer.models import Capture
+def public_point(prop):
+    return property_locations.public_point(prop, lookup_zone=_public_zone)
 
+
+def maintain():
     now = timezone.now()
-    # Exclude already expired data first. In particular, never move an owner's adjustment.
-    GoogleLocation.objects.filter(expires_at__lte=now).update(latitude=None, longitude=None)
+    # Expire old data before attempting to refresh any provider points.
+    property_locations.discard_expired_points(now)
     GoogleSearchSession.objects.filter(expires_at__lte=now).delete()
     if not configured():
         return
-    refs = list(
-        Capture.objects.filter(
-            status__in=["draft", "submitted", "approved", "accepted", "published"]
-        )
-        .exclude(data__location_ref__isnull=True)
-        .values_list("data__location_ref", flat=True)
-    )
-    rows = (
-        GoogleLocation.objects.filter(
-            pk__in=refs, source="google", expires_at__lte=now + timedelta(days=2)
-        )
-        .exclude(place_id="")
-        .order_by("expires_at")[:30]
-    )
-    for row in rows:
+    for row in property_locations.provider_points_due(now):
         try:
             result = google_details(row.place_id)
             lat, lng = valid_point(
@@ -351,6 +276,4 @@ def maintain():
             )
         except (LocationUnavailable, ValidationError):
             continue
-        GoogleLocation.objects.filter(pk=row.pk, source="google").update(
-            latitude=lat, longitude=lng, expires_at=now + TTL, refreshed_at=now
-        )
+        property_locations.record_refresh(row, lat, lng, now=now)

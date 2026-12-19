@@ -3,9 +3,9 @@ from botocore.exceptions import ClientError
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 
 from datalayer.access import can_read_capture
-from datalayer.capture_approval import active_agreement
 from datalayer.capture_video_storage import VideoStorage
 from datalayer.models import CaptureAsset, CaptureVideo
+from datalayer.public_inventory import capture_media_is_public
 
 
 def _require_read(user, capture, *, requires_published_capture=False):
@@ -13,12 +13,7 @@ def _require_read(user, capture, *, requires_published_capture=False):
         can_read_capture(user, capture) or (user.pk == capture.owner_id and user.email_verified_at)
     ):
         return
-    if (
-        (not requires_published_capture or capture.status == "published")
-        and capture.property_id
-        and capture.property.published
-        and active_agreement(capture)
-    ):
+    if capture_media_is_public(capture, video=requires_published_capture):
         return
     raise Http404
 

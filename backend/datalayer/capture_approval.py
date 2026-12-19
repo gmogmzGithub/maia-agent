@@ -23,6 +23,9 @@ def approval_matches(capture, snapshot):
 
 def active_agreement(capture):
     from django.utils import timezone
+
+    if hasattr(capture, "read_agreements"):
+        return next(iter(capture.read_agreements), None)
     return (
         capture.agreements.filter(ended_at__isnull=True, expires_at__gt=timezone.now())
         .order_by("-accepted_at")

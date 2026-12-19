@@ -12,10 +12,12 @@
     "api:generate": "openapi-typescript openapi.json -o src/shared/lib/api-schema.d.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
     "leaflet": "^1.9.4",
     "next": "^16.4.6",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "zod": "4.3.6"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

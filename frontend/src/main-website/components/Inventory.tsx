@@ -4,6 +4,7 @@ import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type SearchResult } from "@/shared/lib/api";
 import type { Catalog } from "@/shared/lib/capture";
@@ -73,7 +74,7 @@ export default function Inventory() {
         <p>
           Propiedades de nuestra inmobiliaria.
           <br />
-          Información clara, a tu ritmo.
+          <Link href="/propiedades/casas-en-zapopan">Casas en Zapopan</Link>
         </p>
       </div>
       <form
