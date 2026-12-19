@@ -1,40 +1,6 @@
 """One operational decision for capture lists, counters and pending work."""
 
-from django.core.exceptions import ValidationError
-
-
-def publication_work(capture):
-    if capture.status != "accepted" or not capture.property_id or capture.property.published:
-        return None
-    from datalayer.closings import ensure_offer_open
-    from datalayer.inventory import ensure_publishable
-
-    reason = ""
-    try:
-        ensure_publishable(capture)
-        ensure_offer_open(capture.property)
-        if capture.property.withdrawn_at:
-            reason = "La propiedad está retirada. Revisa su comercialización."
-        elif capture.pending_request:
-            reason = "Resuelve la solicitud del propietario antes de publicar."
-    except ValidationError as exc:
-        reason = exc.messages[0]
-    auth = capture.publication_authorization
-    queued = auth.get("state") == "queued" and not reason
-    blocked = bool(reason) or auth.get("state") in {"blocked", "technical_error", "failed"}
-    return {
-        "pending": not queued,
-        "ready": not queued and not reason,
-        "reason": reason
-        or (
-            auth.get("reason", "")
-            if blocked
-            else "Publicación automática en preparación"
-            if queued
-            else "Publicar inmueble: exclusividad aceptada"
-        ),
-        "priority": 0 if blocked else 2,
-    }
+from datalayer.publication_authorization import publication_work
 
 
 def capture_work(capture):

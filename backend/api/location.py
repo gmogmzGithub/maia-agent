@@ -2,11 +2,12 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 
 from api.capture import body, endpoint, require_owner, throttle
 from datalayer import google_locations as locations
-from datalayer.access import administrator, advisor_id, can_read_capture
+from datalayer import property_locations
 from datalayer.models import Capture
 
 
@@ -59,9 +60,10 @@ def search(request):
         if not request.user.is_staff:
             return response({"detail": "Se requiere acceso del equipo."}, 403)
         capture = Capture.objects.get(pk=uuid.UUID(value["capture_id"]))
-        if not can_read_capture(request.user, capture):
-            return response({"detail": "No tienes acceso a esta ubicación."}, 403)
-        owner = capture.owner
+        try:
+            owner = property_locations.capture_location_owner(request.user, capture)
+        except PermissionDenied as exc:
+            return response({"detail": str(exc)}, 403)
     action = value.get("action")
     try:
         if action == "suggest":
@@ -78,7 +80,7 @@ def search(request):
         if action == "point":
             return response(
                 {
-                    "location": locations.map_point(
+                    "location": property_locations.map_point(
                         owner, value.get("latitude"), value.get("longitude")
                     )
                 }
@@ -95,7 +97,7 @@ def property_location(request, property_id):
     blocked = throttle(request, "location-public", 180)
     if blocked:
         return blocked
-    from datalayer.inventory import public_inventory
+    from datalayer.public_inventory import public_inventory
 
     prop = public_inventory().get(pk=property_id)
     if prop.origin == "easybroker":
@@ -110,8 +112,6 @@ def property_location(request, property_id):
 
 @endpoint
 def point(request, point_id):
-    from datalayer.models import GoogleLocation
-
     if request.method != "GET":
         return response({}, 405)
     denied = (
@@ -119,11 +119,8 @@ def point(request, point_id):
     )
     if denied:
         return denied
-    row = GoogleLocation.objects.get(
-        pk=point_id, **({} if request.user.is_staff else {"owner": request.user})
-    )
-    if request.user.is_staff and not administrator(request.user) and row.owner_id != request.user.pk:
-        allowed = Capture.objects.filter(advisor_id=advisor_id(request.user), owner_id=row.owner_id)
-        if not any(str(c.data.get("location_ref", "")) == str(row.pk) for c in allowed):
-            return response({"detail": "No tienes acceso a esta ubicación."}, 403)
-    return response({"location": locations.point_output(row)})
+    try:
+        value = property_locations.private_point(request.user, point_id)
+    except PermissionDenied as exc:
+        return response({"detail": str(exc)}, 403)
+    return response({"location": value})

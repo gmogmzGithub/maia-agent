@@ -34,7 +34,6 @@ export default function Chat({ onActivityChange }: { onActivityChange: (active: 
   return (
     <div
       className={`chat-shell landing-chat ${hasMessages ? "has-messages" : "is-empty"}`}
-      id="conversacion"
     >
       <div className="landing-intro">
         <h1>¿Dónde te gustaría vivir?</h1>

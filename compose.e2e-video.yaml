@@ -1,0 +1,28 @@
+services:
+  garage:
+    image: dxflrs/garage:v2.3.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_BUCKET: maia-e2e-video
+      GARAGE_DEFAULT_ACCESS_KEY: GKe2e0e2e0e2e0e2e0e2e0e2e0
+      GARAGE_DEFAULT_SECRET_KEY: e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1
+    volumes:
+      - ./frontend/e2e/garage.toml:/etc/garage.toml:ro
+    healthcheck:
+      test: ["CMD", "/garage", "bucket", "info", "maia-e2e-video"]
+      interval: 1s
+      timeout: 3s
+      retries: 20
+  backend:
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment: &video
+      CAPTURE_VIDEO_BUCKET: maia-e2e-video
+      CAPTURE_VIDEO_REGION: garage
+      CAPTURE_VIDEO_S3_ENDPOINT: http://garage:3900
+      AWS_ACCESS_KEY_ID: GKe2e0e2e0e2e0e2e0e2e0e2e0
+      AWS_SECRET_ACCESS_KEY: e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1e2e1
+      AWS_EC2_METADATA_DISABLED: "true"
+  worker:
+    environment: *video

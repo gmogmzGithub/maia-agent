@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.appointments import date_time
 from datalayer.followups import (
@@ -174,6 +175,51 @@ def test_scheduler_deduplicates_and_records_missed_days(setup):
         assert c.fetchone()[0] == 1
 
 
+def test_followup_queue_failure_leaves_no_attempt_and_maintenance_can_retry(setup, monkeypatch):
+    from worker import dispatch, tasks
+
+    conv, _, template, _ = setup
+    crm, _, _ = staff_browser()
+    path = f"/api/crm/prospects/{conv.prospect_id}/followup"
+    before = crm.get(path)
+    assert before.status_code == 200 and before.json()["attempts"] == []
+    jobs = ProcrastinateJob.objects.filter(task_name="process_followup")
+    enqueue = dispatch.enqueue_followup
+
+    def fail_after_enqueue(attempt_id):
+        enqueue(attempt_id)
+        assert jobs.count() == 1
+        raise OperationalError("Fallo sintético antes de confirmar el seguimiento")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(dispatch, "enqueue_followup", fail_after_enqueue)
+        with pytest.raises(OperationalError):
+            tasks.maintain_followups(0)
+    assert crm.get(path).json() == before.json()
+    assert not jobs.exists() and not WhatsAppDelivery.objects.exists()
+
+    tasks.maintain_followups(0)
+    tasks.maintain_followups(0)
+    missed, due = crm.get(path).json()["attempts"]
+    assert (missed["day"], missed["status"], missed["reason"]) == (1, "skipped", "expired")
+    assert (due["day"], due["status"]) == (5, "queued")
+    assert jobs.count() == 1 and jobs.get().args == {"attempt_id": due["id"]}
+
+    received = []
+
+    def provider(request):
+        received.append(request)
+        return httpx.Response(200, json={"messages": [{"id": "wamid.queue-recovered"}]})
+
+    model = Model(template)
+    with transport(provider) as client:
+        process(due["id"], model=model, transport=client)
+        process(due["id"], model=model, transport=client)
+    assert len(received) == model.calls == 1
+    assert crm.get(path).json()["attempts"][1]["status"] == "sent"
+    assert WhatsAppDelivery.objects.get(conversation=conv).provider_id == "wamid.queue-recovered"
+
+
 @pytest.mark.parametrize("day", range(1, 30))
 def test_exact_28_day_calendar(setup, monkeypatch, day):
     conv, cycle, template, now = setup
@@ -291,6 +337,64 @@ def test_one_hour_window_no_late_delivery(setup, monkeypatch):
     process(a.pk, model=Model(t), transport=transport())
     a.refresh_from_db()
     assert a.status == "skipped" and a.reason == "expired"
+
+
+@pytest.mark.parametrize(
+    "offset,expected",
+    [
+        (timedelta(microseconds=-1), []),
+        (timedelta(0), [("queued", "")]),
+        (timedelta(hours=1, microseconds=-1), [("queued", "")]),
+        (timedelta(hours=1), [("skipped", "expired")]),
+    ],
+)
+def test_repeated_maintenance_respects_both_followup_window_boundaries(setup, monkeypatch, offset, expected):
+    _, cycle, _, _ = setup
+    observed = due_date(cycle, 5) + offset
+    monkeypatch.setattr(timezone, "now", lambda: observed)
+    maintain()
+    maintain()
+    assert list(cycle.attempts.filter(day=5).values_list("status", "reason")) == expected
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM procrastinate_jobs WHERE task_name='process_followup'")
+        assert cursor.fetchone()[0] == int(expected == [("queued", "")])
+
+
+@pytest.mark.parametrize("day", [1, 7, 14, 18, 22, 26, 28], ids=lambda day: f"day-{day}")
+@pytest.mark.parametrize(
+    "offset,status,reason",
+    [
+        (timedelta(microseconds=-1), None, None),
+        (timedelta(), "queued", ""),
+        (timedelta(hours=1, microseconds=-1), "queued", ""),
+        (timedelta(hours=1), "skipped", "expired"),
+    ],
+    ids=["before-open", "at-open", "before-close", "at-close"],
+)
+def test_all_other_natural_followup_days_obey_the_window(setup, monkeypatch, day, offset, status, reason):
+    """Day five has its own contract covering the same four instants."""
+    conversation, cycle, _, _ = setup
+    cycle.started_at = date_time("2026-11-01T08:00:00-06:00")
+    cycle.save(update_fields=["started_at"])
+    conversation.messages.update(created_at=cycle.started_at)
+    window_open = date_time("2026-11-01T11:00:00-06:00") + timedelta(days=day)
+    observed = window_open + offset
+    monkeypatch.setattr(timezone, "now", lambda: observed)
+
+    maintain()
+    maintain()
+
+    rows = cycle.attempts.filter(day=day)
+    if status is None:
+        assert not rows.exists()
+    else:
+        row = rows.get()
+        assert (row.status, row.reason, row.due_at, row.expires_at) == (
+            status, reason, window_open, window_open + timedelta(hours=1)
+        )
+    assert ProcrastinateJob.objects.filter(task_name="process_followup").count() == int(status == "queued")
+    cycle.refresh_from_db()
+    assert cycle.closed_at == (observed if day == 28 and status == "skipped" else None)
 
 
 def test_signed_webhook_only_correct_account_and_deduplicated(setup, settings):
@@ -526,6 +630,24 @@ def test_template_change_before_retry_blocks_send(setup):
     deliver(delivery.pk, client=transport())
     delivery.refresh_from_db()
     assert delivery.status == "skipped" and delivery.error_code == "template_changed"
+
+
+def test_delivery_records_optout_even_when_the_schedule_changed(setup):
+    conv, cycle, template, now = setup
+    pending = attempt(cycle)
+    process(pending.pk, model=Model(template), transport=transport(lambda req: httpx.Response(400)))
+    pending.refresh_from_db()
+    delivery = pending.delivery
+    WhatsAppDelivery.objects.filter(pk=delivery.pk).update(status="queued")
+    Prospect.objects.filter(pk=conv.prospect_id).update(contact_opted_out=True)
+    FollowupPolicy.objects.filter(pk=1).update(send_time=time(12))
+
+    deliver(delivery.pk, client=transport())
+
+    delivery.refresh_from_db()
+    cycle.refresh_from_db()
+    assert (delivery.status, delivery.error_code) == ("skipped", "schedule_changed")
+    assert (cycle.closed_at, cycle.reason) == (now, "opted_out")
 
 
 def test_completed_cycle_never_restarts_automatically(setup, monkeypatch):

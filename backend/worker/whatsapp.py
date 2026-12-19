@@ -79,8 +79,13 @@ def request(method, path, *, client=None, payload=None):
             client.close()
 
 
+def _template_identity(delivery):
+    template = delivery.payload.get("template", {})
+    return template.get("name"), template.get("language", {}).get("code"), delivery.message.text
+
+
 def deliver(delivery_id, client=None):
-    from datalayer.followups import due_date, eligible, snapshot, template_options
+    from datalayer.followups import delivery_block_reason
     from datalayer.whatsapp import canonical_number
 
     with transaction.atomic():
@@ -99,24 +104,9 @@ def deliver(delivery_id, client=None):
         )
         reason = ""
         if attempt:
-            reason = (
-                "expired"
-                if timezone.now() >= attempt.expires_at
-                else eligible(attempt.cycle, timezone.now())
+            reason = delivery_block_reason(
+                attempt, identify_template=lambda: _template_identity(item)
             )
-            if due_date(attempt.cycle, attempt.day) != attempt.due_at:
-                reason = "schedule_changed"
-            if not reason and snapshot(attempt.cycle) != attempt.snapshot:
-                reason = "context_changed"
-            if not reason:
-                template = item.payload.get("template", {})
-                if not any(
-                    o["name"] == template.get("name")
-                    and o["language"] == template.get("language", {}).get("code")
-                    and o["text"] == item.message.text
-                    for o in template_options(attempt.cycle, attempt.day)
-                ):
-                    reason = "template_changed"
         elif is_paused(conversation) or (
             item.revision is not None and conversation.revision != item.revision
         ):

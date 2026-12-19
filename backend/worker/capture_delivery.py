@@ -14,9 +14,8 @@ from procrastinate.contrib.django.django_connector import DjangoConnector
 from procrastinate.contrib.django.models import ProcrastinateJob
 from procrastinate.manager import JobManager
 
-from datalayer.capture_approval import approval_matches
 from datalayer.capture_mail import apply_events, configuration
-from datalayer.deliveries import DeliveryAttempt
+from datalayer.deliveries import DeliveryAttempt, prepare_capture_delivery
 from datalayer.models import CaptureDelivery
 from worker.capture_email import email_html, send_resend
 
@@ -53,34 +52,8 @@ def deliver(delivery_id, client=None):
             .select_related("capture")
             .get(pk=delivery_id)
         )
-        if row.status != "pending":
+        if row.status != "pending" or not prepare_capture_delivery(row):
             return
-        if row.attachment.get("kind") == "team_invitation":
-            from datalayer.models import Advisor
-            if not Advisor.objects.filter(pk=row.attachment.get("advisor_id"), invitation_nonce=row.attachment.get("nonce"), invitation_email=row.recipient, user__isnull=True).exists():
-                row.status, row.error_code = "superseded", "invitation_no_longer_current"
-                row.save()
-                return
-        if row.attachment.get("kind") == "team_notice":
-            from datalayer.team_notices import current_capture_notice
-            if not current_capture_notice(row):
-                row.status, row.error_code = "superseded", "notice_no_longer_current"
-                row.save()
-                return
-            # The current assignee receives an unsent operational alert, not its previous owner.
-            row.recipient = row.capture.advisor.telegram_chat_id if row.capture.advisor else ""
-        if row.attachment.get("kind") == "capture_contract":
-            capture = row.capture
-            if not approval_matches(capture, row.attachment):
-                row.status, row.error_code = "superseded", "approval_no_longer_current"
-                row.save()
-                return
-        if row.attachment.get("kind") == "owner_notice":
-            from datalayer.owner_notices import current
-            if not current(row.capture, row.attachment):
-                row.status, row.error_code = "superseded", "notice_no_longer_current"
-                row.save()
-                return
         if row.channel == "whatsapp":
             if not row.capture_id or row.attachment.get("kind") != "owner_notice":
                 row.status, row.error_code = "blocked", "unsupported_whatsapp_notice"

@@ -45,11 +45,11 @@ def repair_message(calls, detail):
     return {"role": "user", "content": results}
 
 
-async def attend(conversation_id, client=None, *, group_messages=True):
+async def attend(conversation_id, client=None, *, group_messages=True, job_id=None):
     started = time.monotonic()
     if group_messages:
         await debounce(conversation_id)
-    turn = await sync_to_async(load_turn)(conversation_id)
+    turn = await sync_to_async(load_turn)(conversation_id, job_id=job_id)
     if turn is None:
         return
     usage, events, cards = [0, 0], [], []

@@ -120,6 +120,20 @@ test("a late persisted draft cannot replace another account's current capture", 
   await assert.rejects(saving, /cuenta o la solicitud cambió/);
   assert.equal(h.changes.length, 0);
 });
+test("a retired upload session cannot apply files or make another request under a new owner", async () => {
+  const response = deferred();
+  const h = journeyHarness(async () => row());
+  h.journey.update(context(owner, row()));
+  let requests = 0;
+  const upload = h.journey.assetSession(() => { requests++; return response.promise; });
+  const sent = upload.upload("a", {}, () => {});
+  h.journey.update(context({ ...owner, email: "other@example.com" }, row()));
+  response.resolve(row("a", 2));
+  upload.changed(await sent);
+  await assert.rejects(upload.upload("a", {}, () => {}), /cuenta o la solicitud cambió/);
+  assert.equal(requests, 1);
+  assert.deepEqual(h.drafts, []);
+});
 test("video completion adopts a skipped revision and merges independent edits", async () => {
   const pending = { ...row("a", 4), video: { attempt_id: "b", state: "pending" } };
   const ready = {

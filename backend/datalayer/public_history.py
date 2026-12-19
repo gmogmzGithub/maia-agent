@@ -1,12 +1,13 @@
-"""References for imported cards; reproject or suppress old public assertions."""
+"""Reproject saved cards and suppress stale public assertions."""
 
 from dataclasses import dataclass
 
-from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 
-from datalayer.inventory import public_inventory, public_property
 from datalayer.models import Property
+from datalayer.public_inventory import project_cards as project_cards
+from datalayer.public_inventory import public_inventory, versions
 
 CHANGED = "La información de estas propiedades cambió. Consulta las opciones vigentes."
 
@@ -40,10 +41,7 @@ def accept_reply(conversation, turn, text, cards, reply):
         .filter(pk__in=set(expected) | {str(c["id"]) for c in cards})
         .order_by("pk")
     )
-    visible = {p.pk: p for p in public_inventory().filter(pk__in=[c["id"] for c in cards])}
-    refreshed = [
-        public_property(visible[c["id"]], c.get("unconfirmed")) for c in cards if c["id"] in visible
-    ]
+    refreshed = project_cards(cards, skip_stale=False)
     changed = refreshed != cards or versions(expected) != expected
     if changed:
         text = "El inventario cambió mientras buscaba. ¿Revisamos las opciones de nuevo?"
@@ -86,19 +84,6 @@ def accept_reply(conversation, turn, text, cards, reply):
     )
 
 
-def versions(ids):
-    ids = [int(i) for i in ids]
-    imported = set(
-        Property.objects.filter(pk__in=ids, origin="easybroker").values_list("pk", flat=True)
-    )
-    visible = dict(
-        public_inventory()
-        .filter(pk__in=imported)
-        .values_list("pk", "import_policy__public_version")
-    )
-    return {str(i): str(visible[i]) if i in visible else "unavailable" for i in imported}
-
-
 def conversation_sources(conversation):
     message = (
         conversation.messages.exclude(public_sources={})
@@ -127,33 +112,65 @@ def persist_cards(cards):
     ]
 
 
-def project_cards(cards):
-    result = []
-    for card in cards:
-        if card.get("public_revision") is not None:
-            prop = public_inventory().filter(pk=card["id"]).first()
-            if prop:
-                try:
-                    result.append(public_property(prop))
-                except ValidationError:
-                    pass
-        else:
-            result.append(card)
-    return result
-
-
-@transaction.atomic
-def message_projection(message):
-    list(Property.objects.select_for_update().filter(pk__in=message.public_sources).order_by("pk"))
-    changed = bool(
-        message.public_sources and versions(message.public_sources) != message.public_sources
+def _project_message(message, current_cards, sources_changed):
+    cards = [
+        {**current_cards[card["id"]], "unconfirmed": card.get("unconfirmed") or []}
+        for card in message.properties if card["id"] in current_cards
+    ] if not sources_changed else []
+    projected = {card["id"]: card for card in cards}
+    changed = sources_changed or any(
+        saved["id"] not in projected
+        or any(
+            projected[saved["id"]][field] != saved[field]
+            for field in projected[saved["id"]].keys() & saved.keys()
+        )
+        for saved in message.properties
     )
     return {
         "text": CHANGED if changed else message.text,
-        "properties": [] if changed else project_cards(message.properties),
+        "properties": cards,
         "presentation": [{"kind": "text", "text": CHANGED}] if changed else message.presentation,
         "changed": changed,
     }
+
+
+@transaction.atomic
+def project_messages(messages):
+    """Project already scoped messages against one read of their referenced offers."""
+    messages = list(messages)
+    if not messages:
+        return {}
+    source_ids = {int(ref) for message in messages for ref in message.public_sources}
+    card_ids = {card["id"] for message in messages for card in message.properties}
+    list(
+        Property.objects.select_for_update()
+        .filter(pk__in=source_ids | card_ids)
+        .filter(Q(pk__in=source_ids) | Q(origin="easybroker"))
+        .order_by("pk")
+    )
+    current_versions = versions(source_ids)
+    changed = {}
+    visible_card_ids = set()
+    for message in messages:
+        current = {
+            key: current_versions[key]
+            for ref in message.public_sources
+            if (key := str(int(ref))) in current_versions
+        }
+        changed[message.pk] = current != message.public_sources
+        if not changed[message.pk]:
+            visible_card_ids.update(card["id"] for card in message.properties)
+    current_cards = {
+        card["id"]: card for card in project_cards([{"id": pk} for pk in visible_card_ids])
+    }
+    return {
+        message.pk: _project_message(message, current_cards, changed[message.pk])
+        for message in messages
+    }
+
+
+def message_projection(message):
+    return project_messages([message])[message.pk]
 
 
 def public_title(prop):

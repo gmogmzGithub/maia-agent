@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIResponse, type Response } from "@playwright/test";
+import { expect, test, type APIResponse, type Locator, type Page, type Response } from "@playwright/test";
+import { compose, sql, withDatabaseLock } from "./lab";
 
 async function read(response: APIResponse | Response) {
   expect(response.ok(), `HTTP ${response.status()} ${response.url()} ${await response.text()}`).toBeTruthy();
@@ -11,16 +11,41 @@ type CalendarAudit = {
   creates: { id: string; summary: string }[];
   events: { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string } }[];
   lookups: string[];
+  changes: { id: string; method: string }[];
 };
 
 function calendarAudit(): CalendarAudit {
-  const project = process.env.MAIA_E2E_PROJECT;
-  if (!project?.startsWith("maia-browser-test-")) throw new Error("Ejecuta el lanzador del laboratorio");
-  return JSON.parse(execFileSync("docker", [
-    "compose", "--env-file", "/dev/null", "-f", "compose.e2e.yaml", "-p", project,
-    "exec", "-T", "model", "python", "-c",
+  return JSON.parse(compose("exec", "-T", "model", "python", "-c",
     "from urllib.request import urlopen; print(urlopen('http://127.0.0.1:8080/audit/calendar', timeout=5).read().decode())",
-  ], { cwd: "..", encoding: "utf8", timeout: 10_000 }));
+  ));
+}
+
+function calendarControl(data: Record<string, unknown>) {
+  const payload = Buffer.from(JSON.stringify(data)).toString("base64");
+  compose("exec", "-T", "model", "python", "-c",
+    "import base64, sys; from urllib.request import Request, urlopen; "
+    + "urlopen(Request('http://127.0.0.1:8080/audit/calendar', data=base64.b64decode(sys.argv[1])), timeout=5).read()",
+    payload,
+  );
+}
+
+async function verifyContact(page: Page, person: string, phone: string) {
+  const contact = page.locator("form.contact-card");
+  const activate = (control: Locator) => process.env.MAIA_E2E_DEVICE ? control.tap() : control.click();
+  await contact.getByRole("textbox", { name: "Celular", exact: true }).fill(phone);
+  await contact.getByLabel(/Nombre/).fill(person);
+  await expect(contact.getByRole("checkbox", { name: /recibir seguimiento/ })).not.toBeChecked();
+  if (process.env.MAIA_E2E_DEVICE) {
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  await activate(contact.getByRole("button", { name: "Revisar número" }));
+  await activate(contact.getByRole("button", { name: "Generar código de prueba" }));
+  const code = contact.getByLabel("Código de prueba");
+  await expect(code).toHaveText(/^\d{6}$/);
+  await contact.getByLabel("Código de seis dígitos").fill(await code.innerText());
+  await activate(contact.getByRole("button", { name: "Verificar celular", exact: true }));
+  await activate(page.getByText("Mi contacto y preferencias de WhatsApp", { exact: true }));
+  await expect(page.getByText(/Contacto registrado en modo de prueba/)).toBeVisible();
 }
 
 const scenarios = [
@@ -84,18 +109,7 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
       expect(conversation.appointments).toEqual([]);
       expect(await read(await advisor.request.get("/api/crm/prospects"))).toEqual([]);
 
-      const contact = website.locator("form.contact-card");
-      await contact.getByRole("textbox", { name: "Celular", exact: true }).fill(phone);
-      await contact.getByLabel(/Nombre/).fill(person);
-      await expect(contact.getByRole("checkbox", { name: /recibir seguimiento/ })).not.toBeChecked();
-      await contact.getByRole("button", { name: "Revisar número" }).click();
-      await contact.getByRole("button", { name: "Generar código de prueba" }).click();
-      const code = contact.getByLabel("Código de prueba");
-      await expect(code).toHaveText(/^\d{6}$/);
-      await contact.getByLabel("Código de seis dígitos").fill(await code.innerText());
-      await contact.getByRole("button", { name: "Verificar celular", exact: true }).click();
-      await website.getByText("Mi contacto y preferencias de WhatsApp", { exact: true }).click();
-      await expect(website.getByText(/Contacto registrado en modo de prueba/)).toBeVisible();
+      await verifyContact(website, person, phone);
 
       const registered = await read(await prospect.request.get(channel));
       expect(registered.followup_permission).toBe(false);
@@ -176,6 +190,17 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
         });
         expect(Date.parse(events[0].start.dateTime)).toBe(Date.parse(proposal.visit_proposal.start));
         expect(Date.parse(events[0].end.dateTime)).toBe(Date.parse(proposal.visit_proposal.end));
+        if (!lostResponse) {
+          await website.getByRole("link", { name: "Propiedades", exact: true }).click();
+          const back = website.getByRole("button", { name: /Volver a la conversación/ });
+          await expect(back).toBeVisible();
+          await expect(website.getByText(/^Confirmada ·/)).toBeHidden();
+          await back.click();
+          await expect(website.getByText(/^Confirmada ·/)).toBeVisible();
+          expect((await read(await prospect.request.get(channel))).appointments).toMatchObject([
+            { id: appointment.id, status: "confirmed" },
+          ]);
+        }
         return;
       }
 
@@ -234,3 +259,316 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
     }
   });
 }
+
+for (const winner of [0, 1]) {
+  test(`A1 conserva una cita cuando el prospecto ${winner + 1} obtiene el bloqueo primero`, async ({
+    browser, baseURL,
+  }) => {
+    const account = winner === 0 ? "calendar-race-a" : "calendar-race-b";
+    const title = `Casa E2E competencia ${winner === 0 ? "A" : "B"}`;
+    const calendarTitle = `Maia · ${title}`;
+    const crmContext = await browser.newContext({ baseURL });
+    const contexts = await Promise.all([0, 1].map(() => browser.newContext({ baseURL })));
+    try {
+      const csrf = await read(await crmContext.request.get("/api/session"));
+      await read(await crmContext.request.post("/api/auth/login", {
+        headers: { "X-CSRFToken": csrf.csrf_token },
+        data: { email: `${account}@maia-e2e.invalid`, password: "only-for-maia-e2e" },
+      }));
+      const catalog = await read(await crmContext.request.get("/api/properties?municipality=Guadalajara"));
+      const propertyId = catalog.results.find((p: { title: string }) => p.title === title).id;
+      const crm = await crmContext.newPage();
+      await crm.goto("/crm");
+      await crm.getByRole("button", { name: "Citas", exact: true }).click();
+      await expect(crm.getByText("0 visitas registradas")).toBeVisible();
+      let crmLoads = 0;
+      crm.on("load", () => crmLoads++);
+
+      const contenders = await Promise.all(contexts.map(async (context, index) => {
+        const page = await context.newPage();
+        await page.goto(`/propiedades/${propertyId}`);
+        const interest = page.waitForResponse(response =>
+          /\/api\/conversations\/[^/]+\/messages$/.test(response.url())
+          && response.request().method() === "POST");
+        await page.getByRole("link", { name: /Me interesa esta propiedad/ }).click();
+        const conversation = await read(await interest);
+        const path = `/api/conversations/${conversation.id}`;
+        await verifyContact(page, `Prospecto A1 ${winner + 1}.${index + 1}`, `+52331234569${winner * 2 + index}`);
+        const button = page.getByRole("button", { name: "Confirmar visita", exact: true });
+        async function chooseFirstSlot(previous?: string) {
+          const proposal = page.waitForResponse(response =>
+            response.url().endsWith(`${path}/messages`) && response.request().method() === "POST");
+          await page.getByRole("textbox", { name: "Describe la propiedad que buscas" })
+            .fill(`Me funciona el primer horario del inmueble ${propertyId}.`);
+          await page.getByRole("button", { name: "Enviar mensaje" }).click();
+          await read(await proposal);
+          await expect.poll(async () => {
+            const current = await read(await context.request.get(path));
+            const start = current.visit_proposal?.start;
+            return Boolean(start && start !== previous);
+          }, { timeout: 15_000 }).toBe(true);
+        }
+        await chooseFirstSlot();
+        await expect(button).toBeVisible();
+        const start = (await read(await context.request.get(path))).visit_proposal.start;
+        const confirmation = `${path}/visits/confirm`;
+        let arrived = false;
+        let release = () => {};
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        await page.route(`**${confirmation}`, async route => {
+          arrived = true;
+          await gate;
+          await route.continue();
+        });
+        const response = page.waitForResponse(r => r.url().endsWith(confirmation) && r.request().method() === "POST");
+        return { page, context, button, start, path, chooseFirstSlot, arrived: () => arrived, release, response };
+      }));
+      expect(contenders[0].start).toBe(contenders[1].start);
+      const first = contenders[winner];
+      const second = contenders[1 - winner];
+
+      const waiters = () => Number(sql(
+        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+        + "AND query LIKE 'SELECT%core_bookingpolicy%FOR UPDATE%'",
+      ));
+      try {
+        await withDatabaseLock("SELECT id FROM core_bookingpolicy WHERE id=1 FOR UPDATE", async () => {
+          await Promise.all(contenders.map(contender => contender.button.click()));
+          await expect.poll(() => contenders.every(contender => contender.arrived())).toBe(true);
+          first.release();
+          await expect.poll(waiters).toBe(1);
+          second.release();
+          await expect.poll(waiters).toBe(2);
+          expect(calendarAudit().creates.filter(create => create.summary === calendarTitle)).toEqual([]);
+        });
+      } finally {
+        first.release();
+        second.release();
+      }
+
+      const { appointment } = await read(await first.response);
+      const conflict = await second.response;
+      expect(conflict.status()).toBe(422);
+      const dialog = second.page.getByRole("dialog", { name: "No pudimos continuar" });
+      await expect(dialog.getByText("Ese horario ya no está disponible. Elige otro.")).toBeVisible();
+      expect((await read(await second.context.request.get(second.path))).appointments).toEqual([]);
+      await expect(first.page.getByText(/^Confirmada ·/)).toBeVisible({ timeout: 12_000 });
+      await expect(crm.getByText("1 visitas registradas")).toBeVisible({ timeout: 3_000 });
+      expect(crmLoads).toBe(0);
+      const visits = await read(await crmContext.request.get("/api/crm/appointments"));
+      expect(visits).toHaveLength(1);
+      expect(visits[0]).toMatchObject({ id: appointment.id, status: "confirmed" });
+      const audit = calendarAudit();
+      expect(audit.creates.filter(create => create.summary === calendarTitle))
+        .toEqual([{ id: visits[0].observed.id, summary: calendarTitle }]);
+      expect(audit.events.filter(event => event.summary === calendarTitle)).toHaveLength(1);
+
+      await dialog.getByRole("button", { name: "Entendido" }).click();
+      await second.chooseFirstSlot(second.start);
+      await expect(second.button).toBeVisible();
+    } finally {
+      await Promise.all([...contexts, crmContext].map(context => context.close()));
+    }
+  });
+}
+
+test("A2 conserva las ocupaciones hasta verificar cambios y cancelación", async ({ browser, baseURL }) => {
+  test.setTimeout(330_000);
+  const prospect = await browser.newContext({ baseURL });
+  const advisor = await browser.newContext({ baseURL });
+  const title = "Casa E2E cambios de visita";
+  try {
+    const session = await read(await advisor.request.get("/api/session"));
+    const login = await read(await advisor.request.post("/api/auth/login", {
+      headers: { "X-CSRFToken": session.csrf_token },
+      data: { email: "calendar-changes@maia-e2e.invalid", password: "only-for-maia-e2e" },
+    }));
+    const headers = { "X-CSRFToken": login.csrf_token };
+    const catalog = await read(await prospect.request.get("/api/properties?municipality=Tonal%C3%A1"));
+    const property = catalog.results.find((p: { title: string }) => p.title === title);
+    expect(property).toBeDefined();
+    const website = await prospect.newPage();
+    await website.goto(`/propiedades/${property.id}`);
+    const interest = website.waitForResponse(r => /\/api\/conversations\/[^/]+\/messages$/.test(r.url())
+      && r.request().method() === "POST");
+    await website.getByRole("link", { name: /Me interesa esta propiedad/ }).click();
+    const { id: conversation } = await read(await interest);
+    await verifyContact(website, "Prospecto cambios A2", "+523312345697");
+    const channel = `/api/conversations/${conversation}`;
+    const crm = await advisor.newPage();
+    await crm.goto("/crm");
+    await crm.getByRole("button", { name: "Citas", exact: true }).click();
+
+    async function available(day: string) {
+      const open: string[] = [];
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const url = `${channel}/visits/options?property_id=${property.id}&day=${day}&offset=${offset}`;
+        const page = await read(await prospect.request.get(url));
+        open.push(...page.options.map((entry: { start: string }) => new Date(entry.start).toISOString()));
+        offset = page.next_offset;
+      }
+      return open;
+    }
+    const nextMonday = new Date();
+    nextMonday.setUTCDate(nextMonday.getUTCDate() + (8 - nextMonday.getUTCDay()) % 7 + 7);
+    const day = nextMonday.toISOString().slice(0, 10);
+    const [original, , external, , proposed] = await available(day);
+    expect([original, external, proposed].every(Boolean)).toBe(true);
+    const create = await read(await advisor.request.post("/api/crm/appointments", {
+      headers, data: { conversation_id: conversation, property_id: property.id, start: original,
+        request_id: randomUUID(), confirmed: true },
+    }));
+    const clinic = () => advisor.request.get("/api/crm/appointments").then(read)
+      .then(visits => visits.find((a: { id: string }) => a.id === create.id));
+    const visitor = () => prospect.request.get(channel).then(read)
+      .then(result => result.appointments.find((a: { id: string }) => a.id === create.id));
+    async function state(status: string, operation: string, start: string, timeout = 15_000) {
+      await expect.poll(async () => {
+        const [crmVisit, webVisit] = await Promise.all([clinic(), visitor()]);
+        return [crmVisit, webVisit].map(visit => visit && [
+          visit.status, visit.operation_status, new Date(visit.start).toISOString(),
+        ]);
+      }, { timeout }).toEqual([[status, operation, start], [status, operation, start]]);
+    }
+    const change = (action: string, start?: string) => advisor.request.post(
+      `/api/crm/appointments/${create.id}/change`, {
+        headers, data: { action, start, request_id: randomUUID(), confirmed: true },
+      },
+    ).then(read);
+
+    await state("confirmed", "completed", original);
+    await crm.getByLabel("Fecha del calendario").fill(day);
+    await crm.getByRole("button", { name: new RegExp(title) }).click();
+    const drawer = crm.getByRole("complementary", { name: "Detalle de cita" });
+    await expect(website.getByRole("region", { name: "Tus visitas" }).getByText(/^Confirmada ·/)).toBeVisible();
+    const event = (await clinic()).observed.id;
+    calendarControl({
+      id: event, start: { dateTime: external },
+      end: { dateTime: new Date(Date.parse(external) + 3600_000).toISOString() },
+    });
+    await change("move", proposed);
+    await state("review", "review", original);
+    expect((await clinic()).observed.start.dateTime).toBe(external);
+    expect(calendarAudit().changes.filter(item => item.id === event)).toEqual([]);
+    await expect(drawer.getByText("Requiere revisión", { exact: true })).toBeVisible();
+    await expect(website.getByText("El asesor debe revisar esta cita. Conservamos tu solicitud.")).toBeVisible();
+    const reviewing = await available(day);
+    expect(reviewing).not.toContain(original);
+    expect(reviewing).not.toContain(external);
+
+    await change("accept");
+    await state("confirmed", "completed", external);
+    expect(await available(day)).toContain(original);
+    calendarControl({ lose: "PATCH" });
+    await change("move", proposed);
+    await state("confirmed", "verifying", external);
+    await expect(drawer.getByText(/Verificando con Google/)).toBeVisible();
+    await expect(website.getByText(/Estamos verificando la operación con Google/)).toBeVisible();
+    const moving = await available(day);
+    expect(moving).not.toContain(external);
+    expect(moving).not.toContain(proposed);
+    await state("confirmed", "completed", proposed, 135_000);
+    expect(await available(day)).toContain(external);
+
+    calendarControl({ lose: "DELETE" });
+    await change("cancel");
+    await state("confirmed", "verifying", proposed);
+    expect(await available(day)).not.toContain(proposed);
+    await state("cancelled", "completed", proposed, 135_000);
+    expect(await available(day)).toContain(proposed);
+    await expect(drawer.getByText("Cancelada", { exact: true })).toBeVisible();
+    await expect(website.getByText(/^Cancelada ·/)).toBeVisible();
+    const audit = calendarAudit();
+    expect(audit.creates.filter(item => item.id === event)).toHaveLength(1);
+    expect(audit.changes.filter(item => item.id === event)).toEqual([
+      { id: event, method: "PATCH" }, { id: event, method: "DELETE" },
+    ]);
+  } finally {
+    await Promise.all([prospect.close(), advisor.close()]);
+  }
+});
+
+test("B2 agrupa dos solicitudes del mismo prospecto y conserva ambas sesiones privadas", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const sessions = await Promise.all([0, 1, 2, 3, 4].map(() => browser.newContext({ baseURL })));
+  const [first, second, admin, original, replacement] = sessions;
+  try {
+    async function staff(context: typeof admin, account: string) {
+      const login = await read(await context.request.get("/api/session"));
+      const user = await read(await context.request.post("/api/auth/login", {
+        headers: { "X-CSRFToken": login.csrf_token },
+        data: { email: `${account}@maia-e2e.invalid`, password: "only-for-maia-e2e" },
+      }));
+      return { "X-CSRFToken": user.csrf_token };
+    }
+    const headers = await staff(admin, "admin");
+    await Promise.all([staff(original, "advisor"), staff(replacement, "calendar-race-a")]);
+    const catalog = await read(await first.request.get("/api/properties?municipality=Tonal%C3%A1"));
+    const property = catalog.results.find((p: { title: string }) => p.title === "Casa de prueba para visita");
+    const phone = "+523321234699";
+    async function open(context: typeof first, number: number) {
+      const page = await context.newPage();
+      await page.goto(`/propiedades/${property.id}`);
+      const interest = page.waitForResponse(r => /\/api\/conversations\/[^/]+\/messages$/.test(r.url())
+        && r.request().method() === "POST");
+      await page.getByRole("link", { name: /Me interesa esta propiedad/ }).click();
+      const { id } = await read(await interest);
+      await verifyContact(page, `Prospecto B2 ${number}`, phone);
+      return { page, context, channel: `/api/conversations/${id}` };
+    }
+    const left = await open(first, 1);
+    const permission = left.page.locator(".contact-registered").getByRole("checkbox");
+    await permission.click();
+    await expect.poll(() => left.context.request.get(left.channel).then(read)
+      .then(data => data.followup_permission)).toBe(true);
+    await expect(permission).toBeChecked();
+
+    // Advance the first challenge past the per-number resend window in this database.
+    sql(`UPDATE core_phoneverification SET created_at = now() - interval '61 seconds'
+      WHERE phone = '${phone}'`);
+    const right = await open(second, 2);
+    expect((await read(await second.request.get(right.channel))).followup_permission).not.toBe(true);
+    expect((await first.request.get(right.channel)).status()).toBe(404);
+    expect((await second.request.get(left.channel)).status()).toBe(404);
+
+    await permission.click();
+    await expect.poll(() => left.context.request.get(left.channel).then(read)
+      .then(data => data.followup_permission)).toBe(false);
+    await expect(permission).not.toBeChecked();
+
+    await Promise.all([left, right].map(async ({ page }, index) => {
+      await page.getByRole("textbox", { name: "Describe la propiedad que buscas" })
+        .fill(`Solicito asesor B2. Mensaje privado de sesión ${index + 1}.`);
+    }));
+    await Promise.all([left, right].map(({ page }) => page.getByRole("button", { name: "Enviar mensaje" }).click()));
+    await expect.poll(async () => await Promise.all([left, right].map(({ context, channel }) =>
+      context.request.get(channel).then(read).then(data => data.human_requested))), { timeout: 18_000 })
+      .toEqual([true, true]);
+    const own = await read(await first.request.get(left.channel));
+    const other = await read(await second.request.get(right.channel));
+    expect(JSON.stringify(own.messages)).not.toContain("Mensaje privado de sesión 2");
+    expect(JSON.stringify(other.messages)).not.toContain("Mensaje privado de sesión 1");
+
+    const leads = await read(await admin.request.get("/api/crm/prospects"));
+    const matching = leads.filter((lead: { phone: string }) => lead.phone === phone);
+    expect(matching).toHaveLength(1);
+    const lead = matching[0];
+    const account = await read(await replacement.request.get("/api/session"));
+    const response = await admin.request.put(`/api/crm/prospects/${lead.id}`, {
+      headers, data: { name: lead.name, advisor_id: account.advisor_id, status: lead.status,
+        criteria: lead.criteria, next_step: lead.next_step, automation_paused: lead.automation_paused },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    async function tickets(context: typeof admin) {
+      const pending = await read(await context.request.get("/api/crm/pending-work"));
+      return pending.filter((item: { prospect_id: number; action: string }) =>
+        item.prospect_id === lead.id && item.action === "attend");
+    }
+    expect(await tickets(original)).toEqual([]);
+    expect(await tickets(replacement)).toHaveLength(1);
+    expect(await tickets(admin)).toEqual(await tickets(replacement));
+  } finally {
+    await Promise.all(sessions.map(context => context.close()));
+  }
+});

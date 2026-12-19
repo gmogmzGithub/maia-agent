@@ -1,7 +1,192 @@
 {
-  "scope": "Escenarios modelables de integraciones implementadas con aceptación externa total o parcial pendiente. No mide recepción física, aprobación comercial ni operación real.",
+  "scope": "Escenarios automatizados en laboratorio. La aceptación del entorno de RC, los dispositivos y los proveedores reales tiene evidencia aparte.",
   "minimum_percent": 99,
   "critical_percent": 100,
+  "journeys": {
+    "Cuenta y acceso": [
+      "OTP-01",
+      "OTP-02",
+      "OTP-03",
+      "OTP-04",
+      "OTP-05",
+      "OTP-06",
+      "OTP-07",
+      "OTP-08",
+      "OTP-09",
+      "OTP-10",
+      "OTP-11",
+      "OTP-12",
+      "OTP-13",
+      "OTP-14",
+      "ACCOUNT-01",
+      "ACCOUNT-02",
+      "ACCOUNT-03",
+      "ACCOUNT-04",
+      "OPS-05",
+      "OPS-08"
+    ],
+    "Propietario y CRM": [
+      "OTP-02",
+      "OTP-03",
+      "OTP-10",
+      "OWN-01",
+      "OWN-02",
+      "OWN-03",
+      "OWN-04",
+      "OWN-05",
+      "OWN-06",
+      "OWN-07",
+      "OWN-08",
+      "OWN-09",
+      "OWN-10",
+      "OWN-11",
+      "OWN-12",
+      "OWN-13",
+      "MAIL-01",
+      "MAIL-02",
+      "MAIL-03",
+      "MAIL-04",
+      "MAIL-05",
+      "MAIL-06",
+      "MAIL-07",
+      "MAIL-08",
+      "MAIL-09",
+      "TEAM-01",
+      "TEAM-02",
+      "TEAM-03",
+      "TEAM-04",
+      "TEAM-05",
+      "TEAM-06",
+      "TEAM-07",
+      "TEAM-08",
+      "FILE-01",
+      "FILE-02",
+      "FILE-03",
+      "FILE-04",
+      "FILE-05",
+      "FILE-06",
+      "GEO-01",
+      "GEO-02",
+      "GEO-03",
+      "GEO-04",
+      "GEO-05",
+      "OWN-14",
+      "OWN-15",
+      "OWN-16",
+      "OTP-14",
+      "FILE-07",
+      "FILE-08",
+      "FILE-09",
+      "OPS-02",
+      "Q9-01",
+      "OPS-04",
+      "OPS-05",
+      "OPS-06",
+      "OPS-08",
+      "FILE-10",
+      "FILE-11",
+      "GEO-06",
+      "F2-03"
+    ],
+    "Prospecto y asesor": [
+      "OTP-08",
+      "OTP-09",
+      "OTP-11",
+      "WA-01",
+      "WA-02",
+      "WA-03",
+      "WA-04",
+      "WA-05",
+      "WA-06",
+      "WA-07",
+      "WA-08",
+      "WA-09",
+      "WA-10",
+      "WA-11",
+      "WA-12",
+      "WA-13",
+      "WA-14",
+      "FUP-01",
+      "FUP-02",
+      "FUP-03",
+      "FUP-04",
+      "FUP-05",
+      "FUP-06",
+      "FUP-07",
+      "FUP-08",
+      "FUP-09",
+      "FUP-10",
+      "FUP-11",
+      "FUP-12",
+      "FUP-13",
+      "FUP-14",
+      "CAL-01",
+      "CAL-02",
+      "CAL-03",
+      "CAL-04",
+      "CAL-05",
+      "CAL-06",
+      "CAL-07",
+      "CAL-08",
+      "CAL-09",
+      "OTP-14",
+      "FUP-15",
+      "F2-01",
+      "F2-02",
+      "Q9-01",
+      "OPS-04",
+      "OPS-07",
+      "Q9-02",
+      "FUP-16"
+    ],
+    "Cierres": [
+      "CLOSE-01",
+      "CLOSE-02",
+      "CLOSE-03",
+      "CLOSE-04",
+      "CLOSE-05",
+      "OPS-05",
+      "OPS-06",
+      "OPS-08"
+    ],
+    "Inventario EasyBroker": [
+      "EB-01",
+      "EB-02",
+      "EB-03",
+      "EB-04",
+      "EB-05",
+      "EB-06",
+      "EB-07",
+      "EB-08",
+      "EB-09",
+      "EB-10",
+      "OPS-05",
+      "OPS-06",
+      "OPS-07",
+      "EB-11",
+      "Q9-02"
+    ],
+    "Operación y continuidad": [
+      "FUP-08",
+      "TEAM-04",
+      "OWN-15",
+      "OWN-16",
+      "F2-01",
+      "F2-02",
+      "F2-03",
+      "OPS-01",
+      "OPS-02",
+      "OPS-03",
+      "OPS-04",
+      "OPS-05",
+      "OPS-06",
+      "OPS-07",
+      "OPS-08",
+      "FILE-10",
+      "FILE-11",
+      "OPS-09"
+    ]
+  },
   "scenarios": [
     {
       "id": "OTP-01",
@@ -10,6 +195,13 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send[True]",
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send[12]",
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send[identifier2]",
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send[ ]",
+        "tests/test_external_whatsapp.py::test_otp_malformed_receipt_never_claims_a_successful_send[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]"
       ]
     },
     {
@@ -36,7 +228,15 @@
       "title": "El código vence y un nuevo envío revoca el anterior",
       "critical": true,
       "tests": [
-        "tests/test_phone_verification.py::test_expiry_and_resend_revoke_previous_code"
+        "tests/test_phone_verification.py::test_expiry_and_resend_revoke_previous_code",
+        "tests/test_phone_simulation.py::test_verification_expiry_boundary_uses_server_time",
+        "tests/test_phone_simulation.py::test_verification_resend_boundary_uses_server_time"
+      ],
+      "required_variants": [
+        "tests/test_phone_simulation.py::test_verification_expiry_boundary_uses_server_time[-1]",
+        "tests/test_phone_simulation.py::test_verification_expiry_boundary_uses_server_time[0]",
+        "tests/test_phone_simulation.py::test_verification_resend_boundary_uses_server_time[-1]",
+        "tests/test_phone_simulation.py::test_verification_resend_boundary_uses_server_time[0]"
       ]
     },
     {
@@ -118,6 +318,10 @@
       "critical": true,
       "tests": [
         "tests/test_phone_simulation.py::test_simulation_cannot_verify_or_expose_code_after_disabling"
+      ],
+      "required_variants": [
+        "tests/test_phone_simulation.py::test_simulation_cannot_verify_or_expose_code_after_disabling[DEBUG]",
+        "tests/test_phone_simulation.py::test_simulation_cannot_verify_or_expose_code_after_disabling[PHONE_VERIFICATION_SIMULATED]"
       ]
     },
     {
@@ -127,6 +331,15 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[None]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[True]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[12]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[identifier3]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[ ]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]",
+        "tests/test_external_whatsapp.py::test_owner_oversized_receipt_is_uncertain_and_cannot_crash_or_resend[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]"
       ]
     },
     {
@@ -154,6 +367,11 @@
       "critical": true,
       "tests": [
         "tests/test_owner_notices.py::test_real_delivery_requires_current_real_phone"
+      ],
+      "required_variants": [
+        "tests/test_owner_notices.py::test_real_delivery_requires_current_real_phone[phone]",
+        "tests/test_owner_notices.py::test_real_delivery_requires_current_real_phone[simulated_proof]",
+        "tests/test_owner_notices.py::test_real_delivery_requires_current_real_phone[unverified]"
       ]
     },
     {
@@ -163,6 +381,11 @@
       "critical": true,
       "tests": [
         "tests/test_owner_notices.py::test_real_transport_uses_owner_template_and_does_not_retry"
+      ],
+      "required_variants": [
+        "tests/test_owner_notices.py::test_real_transport_uses_owner_template_and_does_not_retry[200-sent]",
+        "tests/test_owner_notices.py::test_real_transport_uses_owner_template_and_does_not_retry[400-failed]",
+        "tests/test_owner_notices.py::test_real_transport_uses_owner_template_and_does_not_retry[500-uncertain]"
       ]
     },
     {
@@ -200,6 +423,10 @@
       "tests": [
         "tests/test_owner_notices.py::test_each_publication_transition_notifies_once_through_both_entries",
         "tests/test_operational_work.py::test_manual_and_automatic_publication_compete_without_duplicate_notices"
+      ],
+      "required_variants": [
+        "tests/test_operational_work.py::test_manual_and_automatic_publication_compete_without_duplicate_notices[manual]",
+        "tests/test_operational_work.py::test_manual_and_automatic_publication_compete_without_duplicate_notices[automatic]"
       ]
     },
     {
@@ -209,6 +436,11 @@
       "critical": true,
       "tests": [
         "tests/test_owner_updates.py::test_team_updates_notify_owner_without_leaking_internal_notes"
+      ],
+      "required_variants": [
+        "tests/test_owner_updates.py::test_team_updates_notify_owner_without_leaking_internal_notes[reject-Tu solicitud no fue aprobada]",
+        "tests/test_owner_updates.py::test_team_updates_notify_owner_without_leaking_internal_notes[withdraw-Tu propiedad fue retirada]",
+        "tests/test_owner_updates.py::test_team_updates_notify_owner_without_leaking_internal_notes[update-Actualizamos los datos de tu propiedad]"
       ]
     },
     {
@@ -236,6 +468,13 @@
       "critical": true,
       "tests": [
         "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient"
+      ],
+      "required_variants": [
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient[wrong_token]",
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient[wrong_receipt]",
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient[wrong_recipient]",
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient[wrong_status]",
+        "tests/test_notice_and_capture_edges.py::test_owner_receipt_cannot_update_another_attempt_or_recipient[non_numeric_token]"
       ]
     },
     {
@@ -245,6 +484,13 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string[None]",
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string[True]",
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string[12]",
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string[identifier3]",
+        "tests/test_external_whatsapp.py::test_conversational_receipt_must_be_an_opaque_nonempty_string[ ]"
       ]
     },
     {
@@ -254,6 +500,10 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_webhook_non_ascii_authentication_is_rejected_without_server_error"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_webhook_non_ascii_authentication_is_rejected_without_server_error[GET]",
+        "tests/test_external_whatsapp.py::test_webhook_non_ascii_authentication_is_rejected_without_server_error[POST]"
       ]
     },
     {
@@ -326,6 +576,10 @@
       "critical": true,
       "tests": [
         "tests/test_followups.py::test_explicit_optout_closes_cycle_and_new_search_does_not_reopen_it"
+      ],
+      "required_variants": [
+        "tests/test_followups.py::test_explicit_optout_closes_cycle_and_new_search_does_not_reopen_it[No quiero recibir m\\xe1s mensajes]",
+        "tests/test_followups.py::test_explicit_optout_closes_cycle_and_new_search_does_not_reopen_it[No quiero recibir mas mensajes]"
       ]
     },
     {
@@ -353,6 +607,12 @@
       "critical": true,
       "tests": [
         "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued"
+      ],
+      "required_variants": [
+        "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued[None]",
+        "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued[message1]",
+        "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued[message2]",
+        "tests/test_webhook_edge_contracts.py::test_malformed_provider_messages_are_not_queued[message3]"
       ]
     },
     {
@@ -362,6 +622,10 @@
       "critical": true,
       "tests": [
         "tests/test_webhook_edge_contracts.py::test_whatsapp_invalid_sender_or_future_event_is_reviewable"
+      ],
+      "required_variants": [
+        "tests/test_webhook_edge_contracts.py::test_whatsapp_invalid_sender_or_future_event_is_reviewable[invalid_sender]",
+        "tests/test_webhook_edge_contracts.py::test_whatsapp_invalid_sender_or_future_event_is_reviewable[future_timestamp]"
       ]
     },
     {
@@ -371,6 +635,37 @@
       "critical": true,
       "tests": [
         "tests/test_followups.py::test_exact_28_day_calendar"
+      ],
+      "required_variants": [
+        "tests/test_followups.py::test_exact_28_day_calendar[1]",
+        "tests/test_followups.py::test_exact_28_day_calendar[2]",
+        "tests/test_followups.py::test_exact_28_day_calendar[3]",
+        "tests/test_followups.py::test_exact_28_day_calendar[4]",
+        "tests/test_followups.py::test_exact_28_day_calendar[5]",
+        "tests/test_followups.py::test_exact_28_day_calendar[6]",
+        "tests/test_followups.py::test_exact_28_day_calendar[7]",
+        "tests/test_followups.py::test_exact_28_day_calendar[8]",
+        "tests/test_followups.py::test_exact_28_day_calendar[9]",
+        "tests/test_followups.py::test_exact_28_day_calendar[10]",
+        "tests/test_followups.py::test_exact_28_day_calendar[11]",
+        "tests/test_followups.py::test_exact_28_day_calendar[12]",
+        "tests/test_followups.py::test_exact_28_day_calendar[13]",
+        "tests/test_followups.py::test_exact_28_day_calendar[14]",
+        "tests/test_followups.py::test_exact_28_day_calendar[15]",
+        "tests/test_followups.py::test_exact_28_day_calendar[16]",
+        "tests/test_followups.py::test_exact_28_day_calendar[17]",
+        "tests/test_followups.py::test_exact_28_day_calendar[18]",
+        "tests/test_followups.py::test_exact_28_day_calendar[19]",
+        "tests/test_followups.py::test_exact_28_day_calendar[20]",
+        "tests/test_followups.py::test_exact_28_day_calendar[21]",
+        "tests/test_followups.py::test_exact_28_day_calendar[22]",
+        "tests/test_followups.py::test_exact_28_day_calendar[23]",
+        "tests/test_followups.py::test_exact_28_day_calendar[24]",
+        "tests/test_followups.py::test_exact_28_day_calendar[25]",
+        "tests/test_followups.py::test_exact_28_day_calendar[26]",
+        "tests/test_followups.py::test_exact_28_day_calendar[27]",
+        "tests/test_followups.py::test_exact_28_day_calendar[28]",
+        "tests/test_followups.py::test_exact_28_day_calendar[29]"
       ]
     },
     {
@@ -398,6 +693,12 @@
       "critical": true,
       "tests": [
         "tests/test_followups.py::test_change_during_generation_discards_draft"
+      ],
+      "required_variants": [
+        "tests/test_followups.py::test_change_during_generation_discards_draft[pause-paused]",
+        "tests/test_followups.py::test_change_during_generation_discards_draft[message-recent_activity]",
+        "tests/test_followups.py::test_change_during_generation_discards_draft[criteria-context_changed]",
+        "tests/test_followups.py::test_change_during_generation_discards_draft[optout-closed]"
       ]
     },
     {
@@ -416,6 +717,11 @@
       "critical": true,
       "tests": [
         "tests/test_followups.py::test_unknown_send_never_repeats_or_regenerates"
+      ],
+      "required_variants": [
+        "tests/test_followups.py::test_unknown_send_never_repeats_or_regenerates[timeout]",
+        "tests/test_followups.py::test_unknown_send_never_repeats_or_regenerates[server_error]",
+        "tests/test_followups.py::test_unknown_send_never_repeats_or_regenerates[invalid_response]"
       ]
     },
     {
@@ -515,6 +821,14 @@
       "critical": true,
       "tests": [
         "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty"
+      ],
+      "required_variants": [
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[401-failed]",
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[403-failed]",
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[422-failed]",
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[429-failed]",
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[409-uncertain]",
+        "tests/test_capture_mail.py::test_resend_distinguishes_rejection_from_uncertainty[500-uncertain]"
       ]
     },
     {
@@ -542,6 +856,10 @@
       "critical": true,
       "tests": [
         "tests/test_capture_mail.py::test_webhook_rejects_stale_or_future_signatures"
+      ],
+      "required_variants": [
+        "tests/test_capture_mail.py::test_webhook_rejects_stale_or_future_signatures[-600]",
+        "tests/test_capture_mail.py::test_webhook_rejects_stale_or_future_signatures[600]"
       ]
     },
     {
@@ -596,6 +914,14 @@
       "critical": true,
       "tests": [
         "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure"
+      ],
+      "required_variants": [
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[failed]",
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[blocked]",
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[uncertain]",
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[bounced]",
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[complained]",
+        "tests/test_notification_architecture.py::test_newer_success_never_hides_an_independent_owner_notice_failure[suppressed]"
       ]
     },
     {
@@ -759,6 +1085,12 @@
       "critical": true,
       "tests": [
         "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices"
+      ],
+      "required_variants": [
+        "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices[operation0]",
+        "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices[operation1]",
+        "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices[operation2]",
+        "tests/test_easybroker.py::test_unsupported_facts_are_conserved_without_fake_prices[operation3]"
       ]
     },
     {
@@ -858,6 +1190,11 @@
       "critical": true,
       "tests": [
         "tests/test_capture_video.py::test_transcode_common_formats_and_preserve_portrait"
+      ],
+      "required_variants": [
+        "tests/test_capture_video.py::test_transcode_common_formats_and_preserve_portrait[mp4]",
+        "tests/test_capture_video.py::test_transcode_common_formats_and_preserve_portrait[mov]",
+        "tests/test_capture_video.py::test_transcode_common_formats_and_preserve_portrait[webm]"
       ]
     },
     {
@@ -867,6 +1204,11 @@
       "critical": true,
       "tests": [
         "tests/test_capture_video.py::test_video_duration_limit"
+      ],
+      "required_variants": [
+        "tests/test_capture_video.py::test_video_duration_limit[119]",
+        "tests/test_capture_video.py::test_video_duration_limit[120]",
+        "tests/test_capture_video.py::test_video_duration_limit[121]"
       ]
     },
     {
@@ -921,6 +1263,17 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence0-delivered-receipt]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence0-delivered-timeout]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence0-delivered-rejection]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence1-read-receipt]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence1-read-timeout]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence1-read-rejection]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence2-read-receipt]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence2-read-timeout]",
+        "tests/test_external_whatsapp.py::test_signed_callback_pipeline_wins_over_late_http_result[sequence2-read-rejection]"
       ]
     },
     {
@@ -948,6 +1301,10 @@
       "critical": true,
       "tests": [
         "tests/test_external_whatsapp.py::test_otp_real_http_contract_confirms_only_the_original_session"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_otp_real_http_contract_confirms_only_the_original_session[False]",
+        "tests/test_external_whatsapp.py::test_otp_real_http_contract_confirms_only_the_original_session[True]"
       ]
     },
     {
@@ -958,6 +1315,25 @@
       "tests": [
         "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates",
         "tests/test_external_whatsapp.py::test_malformed_owner_template_buttons_cannot_replace_the_approved_catalog"
+      ],
+      "required_variants": [
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog0]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog1]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog2]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog3]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog4]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog5]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog6]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog7]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog8]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog9]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog10]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog11]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog12]",
+        "tests/test_external_whatsapp.py::test_malformed_template_catalog_never_invalidates_approved_templates[catalog13]",
+        "tests/test_external_whatsapp.py::test_malformed_owner_template_buttons_cannot_replace_the_approved_catalog[None]",
+        "tests/test_external_whatsapp.py::test_malformed_owner_template_buttons_cannot_replace_the_approved_catalog[buttons1]",
+        "tests/test_external_whatsapp.py::test_malformed_owner_template_buttons_cannot_replace_the_approved_catalog[buttons2]"
       ]
     },
     {
@@ -976,6 +1352,10 @@
       "critical": true,
       "tests": [
         "tests/test_external_storage.py::test_s3_sdk_stream_preserves_private_access_and_range_headers"
+      ],
+      "required_variants": [
+        "tests/test_external_storage.py::test_s3_sdk_stream_preserves_private_access_and_range_headers[-200-abcdef-None]",
+        "tests/test_external_storage.py::test_s3_sdk_stream_preserves_private_access_and_range_headers[bytes=2-4-206-cde-bytes 2-4/6]"
       ]
     },
     {
@@ -985,6 +1365,499 @@
       "critical": true,
       "tests": [
         "tests/test_external_storage.py::test_s3_invalid_range_returns_416_without_claiming_the_video_is_missing"
+      ]
+    },
+    {
+      "id": "F2-01",
+      "family": "Recuperación de workers",
+      "title": "Dos mantenimientos conservan el turno vigente y frenan escrituras tardías",
+      "critical": true,
+      "tests": [
+        "tests/test_turn_contract.py::test_recovery_preserves_current_conversation_across_competing_workers",
+        "tests/test_turn_contract.py::test_interrupted_turn_cannot_record_a_late_tool_or_replace_the_recovery_result",
+        "tests/test_turn_contract.py::test_interruption_before_the_first_model_call_reenqueues_the_pending_turn"
+      ],
+      "required_variants": [
+        "tests/test_turn_contract.py::test_recovery_preserves_current_conversation_across_competing_workers[interrupted-current]",
+        "tests/test_turn_contract.py::test_recovery_preserves_current_conversation_across_competing_workers[interrupted-newer]",
+        "tests/test_turn_contract.py::test_recovery_preserves_current_conversation_across_competing_workers[live-current]",
+        "tests/test_turn_contract.py::test_recovery_preserves_current_conversation_across_competing_workers[live-newer]"
+      ]
+    },
+    {
+      "id": "F2-02",
+      "family": "Recuperación de workers",
+      "title": "La cita libera el trabajo muerto, evita otro envío y conserva la ocupación para revisión",
+      "critical": true,
+      "tests": [
+        "tests/test_calendar_recovery_contracts.py::test_calendar_maintenance_releases_only_the_interrupted_job",
+        "tests/test_calendar_recovery_contracts.py::test_late_worker_cannot_send_after_another_worker_confirms_the_same_visit",
+        "tests/test_calendar_recovery_contracts.py::test_interrupted_transmission_without_a_result_immediately_surfaces_review"
+      ],
+      "required_variants": [
+        "tests/test_calendar_recovery_contracts.py::test_calendar_maintenance_releases_only_the_interrupted_job[interrupted]",
+        "tests/test_calendar_recovery_contracts.py::test_calendar_maintenance_releases_only_the_interrupted_job[live]"
+      ]
+    },
+    {
+      "id": "F2-03",
+      "family": "Recuperación de workers",
+      "title": "La publicación automática se retoma tras un corte y conserva un solo hito y aviso por canal",
+      "critical": true,
+      "tests": [
+        "tests/test_operational_work.py::test_publication_maintenance_recovers_only_an_interrupted_job"
+      ],
+      "required_variants": [
+        "tests/test_operational_work.py::test_publication_maintenance_recovers_only_an_interrupted_job[before]",
+        "tests/test_operational_work.py::test_publication_maintenance_recovers_only_an_interrupted_job[after]",
+        "tests/test_operational_work.py::test_publication_maintenance_recovers_only_an_interrupted_job[live]"
+      ]
+    },
+    {
+      "id": "ACCOUNT-01",
+      "family": "Cuentas",
+      "title": "La comprobación de correo pertenece a la cuenta que recibió el enlace",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_http_contracts.py::test_email_proof_requires_the_account_that_received_the_link"
+      ]
+    },
+    {
+      "id": "ACCOUNT-02",
+      "family": "Cuentas",
+      "title": "El enlace caducado conserva correo y contraseña",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_http_contracts.py::test_expired_owner_links_leave_email_and_password_unchanged"
+      ]
+    },
+    {
+      "id": "ACCOUNT-03",
+      "family": "Cuentas",
+      "title": "Una invitación vence, solo admite su versión más reciente y respeta la identidad",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_http_contracts.py::test_invitation_expires_and_reissue_allows_only_the_latest_link",
+        "tests/test_invitation_race_contracts.py::test_invitation_rejects_identity_linked_after_issue"
+      ]
+    },
+    {
+      "id": "ACCOUNT-04",
+      "family": "Cuentas",
+      "title": "Un expediente revalida la cuenta desactivada y el rol cambiado",
+      "critical": true,
+      "tests": [
+        "tests/test_owner_http_contracts.py::test_open_capture_revalidates_an_inactive_owner_and_a_changed_staff_role"
+      ]
+    },
+    {
+      "id": "CLOSE-01",
+      "family": "Cierres",
+      "title": "Una confirmación conserva autoría, fecha y el resto de ofertas",
+      "critical": true,
+      "tests": [
+        "tests/test_closings.py::test_session_staff_can_confirm_without_extra_permission_and_email_is_immutable",
+        "tests/test_closings.py::test_current_confirmation_ends_only_linked_offer_and_preserves_agreement"
+      ]
+    },
+    {
+      "id": "CLOSE-02",
+      "family": "Cierres",
+      "title": "Dos sesiones confirman una sola operación para la misma oferta",
+      "critical": true,
+      "tests": [
+        "tests/test_closings.py::test_concurrent_confirmation_serializes_one_offer"
+      ]
+    },
+    {
+      "id": "CLOSE-03",
+      "family": "Cierres",
+      "title": "Anular, reabrir o revertir conserva versiones y exclusividad",
+      "critical": true,
+      "tests": [
+        "tests/test_closings.py::test_annul_reopen_then_new_closing_preserves_old_and_idempotency",
+        "tests/test_closings.py::test_capture_reopen_does_not_revive_exclusivity_and_reverse_keeps_offer_closed"
+      ]
+    },
+    {
+      "id": "CLOSE-04",
+      "family": "Cierres",
+      "title": "Resolver una intención anterior conserva la posterior",
+      "critical": true,
+      "tests": [
+        "tests/test_closings.py::test_resolving_an_older_search_does_not_close_newer_search_of_same_buyer"
+      ]
+    },
+    {
+      "id": "CLOSE-05",
+      "family": "Cierres",
+      "title": "El historial privado requiere una cuenta autorizada y una revisión vigente",
+      "critical": true,
+      "tests": [
+        "tests/test_closings.py::test_api_permissions_private_history_and_review_conflict"
+      ]
+    },
+    {
+      "id": "OPS-01",
+      "family": "Procesos",
+      "title": "Aviso, turno y cita publican trabajo solo al confirmar y no lo duplican al repetir",
+      "critical": true,
+      "tests": [
+        "tests/test_operational_work.py::test_worker_enqueues_notices_in_the_same_transaction_as_the_delivery",
+        "tests/test_operational_work.py::test_http_requests_and_jobs_commit_together_or_leave_no_effect"
+      ],
+      "required_variants": [
+        "tests/test_operational_work.py::test_http_requests_and_jobs_commit_together_or_leave_no_effect[conversation]",
+        "tests/test_operational_work.py::test_http_requests_and_jobs_commit_together_or_leave_no_effect[appointment]"
+      ]
+    },
+    {
+      "id": "OPS-02",
+      "family": "Procesos",
+      "title": "Fallar al preparar el segundo aviso de aprobación revierte toda la revisión",
+      "critical": true,
+      "tests": [
+        "tests/test_operational_work.py::test_approval_notice_outage_rolls_back_revision_and_all_prepared_notices"
+      ]
+    },
+    {
+      "id": "Q9-01",
+      "family": "Conversación con inventario cambiante",
+      "title": "Ocultar el importe y retirar la ficha actualiza la conversación y deja visible la alternativa vigente",
+      "critical": true,
+      "tests": [
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer"
+      ],
+      "required_variants": [
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Zapopan-rent]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Zapopan-sale]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Guadalajara-rent]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Guadalajara-sale]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tonal\\xe1-rent]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tonal\\xe1-sale]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tlaquepaque-rent]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tlaquepaque-sale]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tlajomulco-rent]",
+        "tests/test_q9_corpus.py::test_successive_inventory_changes_hide_price_and_replace_withdrawn_offer[Tlajomulco-sale]"
+      ]
+    },
+    {
+      "id": "OPS-03",
+      "family": "Contratos HTTP",
+      "title": "Todas las rutas Django fuera de OpenAPI rechazan métodos incompatibles y conservan el estado",
+      "critical": true,
+      "tests": [
+        "tests/test_http_workflows.py::test_each_manual_api_route_has_a_method_contract",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records"
+      ],
+      "required_variants": [
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/crm/closings]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/preview]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/crm/closings/identities]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/closings/searches]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/closings/offers/1/proposal]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[DELETE-/api/crm/properties/1/result]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/crm/easybroker/connections]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/easybroker/runs/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/easybroker/imports]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/location/config]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/location/map-session]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/location/search]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/location/properties/1]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/location/points/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/capture/account]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/catalog]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/requests/00000000-0000-0000-0000-000000000001/contract]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/videos/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/captures]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/crm/captures/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/phone-verification]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/team/invitation]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[DELETE-/api/crm/team]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/auth/login]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/auth/logout]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/assets/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/capture/mail/webhook]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/capture/requests]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/capture/requests/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/capture/requests/00000000-0000-0000-0000-000000000001/upload]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/robots.txt]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/session]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/sitemap.xml]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/whatsapp/webhook]"
+      ]
+    },
+    {
+      "id": "OPS-04",
+      "family": "Procesos",
+      "title": "La publicación automática y la recepción de WhatsApp se reintentan sin efectos parciales si falla la cola",
+      "critical": true,
+      "tests": [
+        "tests/test_operational_work.py::test_acceptance_rolls_back_if_automatic_publication_job_cannot_commit",
+        "tests/test_webhook_edge_contracts.py::test_whatsapp_ingress_can_retry_a_batch_after_a_queue_failure"
+      ]
+    },
+    {
+      "id": "OPS-05",
+      "family": "Contratos HTTP",
+      "title": "Las rutas Django del CRM exigen equipo, rol y CSRF según la operación",
+      "critical": true,
+      "tests": [
+        "tests/test_http_workflows.py::test_each_manual_crm_route_has_an_authorization_contract",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes"
+      ],
+      "required_variants": [
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/team-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/team-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/team-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/team-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/captures-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/captures-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/captures/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/captures/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/captures/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/captures/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[PUT-/api/crm/closings/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[PUT-/api/crm/closings/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[DELETE-/api/crm/closings/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[DELETE-/api/crm/closings/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/00000000-0000-0000-0000-000000000001/preview-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/00000000-0000-0000-0000-000000000001/preview-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/identities-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/identities-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings/identities-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/closings/identities-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/searches-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/searches-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/offers/1/proposal-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/closings/offers/1/proposal-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/properties/1/result-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/properties/1/result-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/properties/1/result-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/properties/1/result-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/connections-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/connections-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/runs/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/runs/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/imports-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/imports-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[GET-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001-owner]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions-visitor]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_staff[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions-owner]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[GET-/api/crm/team]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[POST-/api/crm/team]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[GET-/api/crm/easybroker/connections]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[POST-/api/crm/easybroker/connections]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[GET-/api/crm/easybroker/runs/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[GET-/api/crm/easybroker/imports]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[GET-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_manual_administration_requires_admin_role[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/team]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/captures/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/closings]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[PUT-/api/crm/closings/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[DELETE-/api/crm/closings/00000000-0000-0000-0000-000000000001]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/closings/identities]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/properties/1/result]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/easybroker/connections]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync]",
+        "tests/test_http_workflows.py::test_manual_crm_requires_csrf_for_staff_writes[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions]"
+      ]
+    },
+    {
+      "id": "OPS-06",
+      "family": "Contratos HTTP",
+      "title": "Las escrituras Django del CRM rechazan JSON inválido sin registrar cambios ni trabajos",
+      "critical": true,
+      "tests": [
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing"
+      ],
+      "required_variants": [
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/team-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/team-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/captures/00000000-0000-0000-0000-000000000001-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/captures/00000000-0000-0000-0000-000000000001-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[PUT-/api/crm/closings/00000000-0000-0000-0000-000000000001-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[PUT-/api/crm/closings/00000000-0000-0000-0000-000000000001-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[DELETE-/api/crm/closings/00000000-0000-0000-0000-000000000001-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[DELETE-/api/crm/closings/00000000-0000-0000-0000-000000000001-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings/00000000-0000-0000-0000-000000000001/actions-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings/identities-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/closings/identities-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/properties/1/result-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/properties/1/result-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/actions-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/connections/00000000-0000-0000-0000-000000000001/sync-array]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions-malformed]",
+        "tests/test_http_workflows.py::test_manual_crm_rejects_invalid_json_without_queueing[POST-/api/crm/easybroker/imports/00000000-0000-0000-0000-000000000001/actions-array]"
+      ]
+    },
+    {
+      "id": "OPS-07",
+      "family": "Procesos",
+      "title": "El seguimiento mantiene un único intento y EasyBroker conserva su punto de continuación tras fallar la cola",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_followup_queue_failure_leaves_no_attempt_and_maintenance_can_retry",
+        "tests/test_easybroker.py::test_sync_accepts_observation_and_continuation_in_one_transaction"
+      ]
+    },
+    {
+      "id": "OPS-08",
+      "family": "Contratos HTTP",
+      "title": "La reasignación actualiza el alcance de captación, oferta, PDF y cierre en sesiones abiertas",
+      "critical": true,
+      "tests": [
+        "tests/test_http_workflows.py::test_reassignment_moves_capture_offer_and_closing_access_in_existing_sessions"
+      ]
+    },
+    {
+      "id": "FILE-10",
+      "family": "Archivos y video",
+      "title": "Fallar al confirmar una foto revierte la referencia y retira el archivo sin confirmar",
+      "critical": true,
+      "tests": [
+        "tests/test_capture.py::test_capture_upload_removes_uncommitted_file_when_database_commit_fails"
+      ]
+    },
+    {
+      "id": "FILE-11",
+      "family": "Archivos y video",
+      "title": "Un borrado de foto reintentado por fallo o interrupción conserva el reemplazo confirmado",
+      "critical": true,
+      "tests": [
+        "tests/test_capture.py::test_rotated_capture_file_removal_survives_a_storage_failure",
+        "tests/test_capture.py::test_interrupted_capture_file_removal_recovers_without_losing_current_photo"
+      ],
+      "required_variants": [
+        "tests/test_capture.py::test_interrupted_capture_file_removal_recovers_without_losing_current_photo[before-delete]",
+        "tests/test_capture.py::test_interrupted_capture_file_removal_recovers_without_losing_current_photo[after-delete]"
+      ]
+    },
+    {
+      "id": "EB-11",
+      "family": "EasyBroker con cuentas y carga simuladas",
+      "title": "Una baja en origen conserva la caducidad. Una lectura fresca levanta solo la caducidad",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_negative_observation_does_not_clear_expiry_without_a_fresh_check"
+      ]
+    },
+    {
+      "id": "Q9-02",
+      "family": "Conversación con inventario cambiante",
+      "title": "El historial reutiliza la lectura de una oferta repetida y oculta hechos retirados antes de leer o enviar",
+      "critical": true,
+      "tests": [
+        "tests/test_easybroker.py::test_repeated_offer_in_history_does_not_repeat_public_inventory_reads",
+        "tests/test_easybroker.py::test_changed_content_redacts_history_memory_and_keeps_photos_out_of_storage",
+        "tests/test_easybroker.py::test_pending_whatsapp_is_checked_again_immediately_before_transport"
+      ],
+      "required_variants": [
+        "tests/test_easybroker.py::test_repeated_offer_in_history_does_not_repeat_public_inventory_reads[chat]",
+        "tests/test_easybroker.py::test_repeated_offer_in_history_does_not_repeat_public_inventory_reads[memory]"
+      ]
+    },
+    {
+      "id": "GEO-06",
+      "family": "Ubicación de captación",
+      "title": "La ubicación exacta y la zona pública conservan orígenes separados. La actualización respeta el punto manual",
+      "critical": true,
+      "tests": [
+        "tests/test_location_privacy_contracts.py::test_exact_public_location_and_approximate_zone_keep_separate_facts",
+        "tests/test_google_locations.py::test_maintenance_refreshes_only_provider_point_without_changing_contract_or_manual_pin"
+      ]
+    },
+    {
+      "id": "FUP-16",
+      "family": "Seguimiento con reloj y proveedor simulados",
+      "title": "Los ocho días naturales respetan los cuatro límites de la ventana y el mantenimiento repetido",
+      "critical": true,
+      "tests": [
+        "tests/test_followups.py::test_repeated_maintenance_respects_both_followup_window_boundaries",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window"
+      ],
+      "required_variants": [
+        "tests/test_followups.py::test_repeated_maintenance_respects_both_followup_window_boundaries[offset0-expected0]",
+        "tests/test_followups.py::test_repeated_maintenance_respects_both_followup_window_boundaries[offset1-expected1]",
+        "tests/test_followups.py::test_repeated_maintenance_respects_both_followup_window_boundaries[offset2-expected2]",
+        "tests/test_followups.py::test_repeated_maintenance_respects_both_followup_window_boundaries[offset3-expected3]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-1]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-7]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-14]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-18]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-22]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-26]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-open-day-28]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-1]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-7]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-14]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-18]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-22]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-26]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-open-day-28]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-1]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-7]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-14]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-18]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-22]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-26]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[before-close-day-28]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-1]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-7]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-14]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-18]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-22]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-26]",
+        "tests/test_followups.py::test_all_other_natural_followup_days_obey_the_window[at-close-day-28]"
+      ]
+    },
+    {
+      "id": "OPS-09",
+      "family": "Contratos HTTP",
+      "title": "HEAD conserva el tipo y la política de caché de GET para sitemap y robots, sin cuerpo ni sesión",
+      "critical": true,
+      "tests": [
+        "tests/test_publication.py::test_discovery_uses_the_public_inventory_and_configured_url",
+        "tests/test_publication.py::test_discovery_head_keeps_get_metadata_without_a_body_or_session"
+      ],
+      "required_variants": [
+        "tests/test_publication.py::test_discovery_head_keeps_get_metadata_without_a_body_or_session[sitemap]",
+        "tests/test_publication.py::test_discovery_head_keeps_get_metadata_without_a_body_or_session[robots]"
       ]
     }
   ]

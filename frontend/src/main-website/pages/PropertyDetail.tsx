@@ -3,25 +3,20 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 
 import Link from "next/link";
-import { use, useState } from "react";
+import { useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import Header from "@/shared/components/Header";
 import { PropertyPhoto } from "@/shared/components/PropertyCard";
 import { api, ApiError, labels, money, type Property } from "@/shared/lib/api";
 
-export default function Detail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-  const [property, setProperty] = useState<Property | null>(null);
-  const [error, setError] = useState("");
+export default function Detail({ initialProperty }: { initialProperty: Property }) {
+  const id = initialProperty.id;
+  const [property, setProperty] = useState<Property | null>(initialProperty);
   const liveState = useLiveRefresh(async () => {
-    try { setProperty(await api<Property>(`/properties/${id}`)); setError(""); }
+    try { setProperty(await api<Property>(`/properties/${id}`)); }
     catch (error) {
       if (error instanceof ApiError && error.status === 404) {
-        setProperty(null); setError("Esta propiedad ya no está disponible.");
+        setProperty(null);
       } else throw error;
     }
   });
@@ -32,10 +27,8 @@ export default function Detail({
         <Link className="text-link" href="/#inventario">
           ← Volver a propiedades
         </Link>
-        {error ? (
-          <p className="notice" role="status">{error}</p>
-        ) : !property ? (
-          <p>Cargando propiedad…</p>
+        {!property ? (
+          <p className="notice" role="status">Esta propiedad ya no está disponible.</p>
         ) : (
           <>
             <div className="detail-heading">

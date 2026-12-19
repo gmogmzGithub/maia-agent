@@ -634,6 +634,67 @@ def test_renewal_requires_new_acceptance_and_withdrawal_revokes_media(owner):
     )
 
 
+@pytest.mark.parametrize("remove", ["withdraw", "expire"])
+def test_open_conversation_rechecks_local_price_and_publication(owner, remove):
+    capture, staff = approved(owner)
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    capture = review(capture.pk, staff, {"action": "publish", "revision": capture.revision})
+    prop_id = capture.property_id
+    visitor, headers = browser()
+    conversation = visitor.post("/api/conversations", {}, content_type="application/json", **headers)
+    channel = f"/api/conversations/{conversation.json()['id']}"
+    interested = visitor.post(
+        f"{channel}/messages",
+        {"property_id": prop_id, "client_message_id": str(uuid.uuid4()), "text": "Me interesa"},
+        content_type="application/json",
+        **headers,
+    )
+    assert interested.status_code == 200
+
+    def cards():
+        return [card for message in visitor.get(channel).json()["messages"] for card in message["properties"]]
+
+    detail = f"/api/properties/{prop_id}"
+    catalog = "/api/properties?municipality=Zapopan&max_price=200000"
+    assert cards()[0]["price"] == "123000.00"
+    assert visitor.get(catalog).json()["total"] == 1
+    Property.objects.filter(pk=prop_id).update(price_visible=False)
+    assert visitor.get(detail).json()["price"] is None
+    assert visitor.get(catalog).json()["total"] == 0
+    assert cards()[0]["price"] is None
+
+    if remove == "withdraw":
+        capture = review(capture.pk, staff, {"action": "withdraw", "revision": capture.revision})
+    else:
+        capture.agreements.update(expires_at=timezone.now())
+    assert visitor.get(detail).status_code == 404
+    assert visitor.get("/api/properties?municipality=Zapopan").json()["total"] == 0
+    assert cards() == []
+    assert visitor.get(channel).json()["has_interest"] is True
+    assert capture.events.filter(action="publication_published").count() == 1
+
+    with pytest.raises(ValidationError):
+        set_publication(prop_id, True, actor=staff)
+    if remove == "withdraw":
+        from datalayer import property_records
+
+        offer = Property.objects.get(pk=prop_id)
+        property_records.restore(staff, prop_id, "Revisar republicación", property_records.snapshot(offer))
+        capture.refresh_from_db()
+        capture = review(capture.pk, staff, {
+            "action": "approve", "revision": capture.revision, "representation_verified": True,
+        })
+    else:
+        expire(capture.pk)
+        capture.refresh_from_db()
+        capture = review(capture.pk, staff, {"action": "renew", "revision": capture.revision})
+    capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
+    review(capture.pk, staff, {"action": "publish", "revision": capture.revision})
+    assert visitor.get(detail).json()["price"] is None
+    assert cards()[0]["id"] == prop_id and cards()[0]["price"] is None
+    assert capture.events.filter(action="publication_published").count() == 2
+
+
 def test_legacy_editor_cannot_bypass_capture_review(owner):
     from datalayer.inventory import save_property
     from datalayer.schemas import PropertyInput
@@ -755,3 +816,105 @@ def test_rotating_photo_changes_preview_url_without_exposing_storage_path(owner)
     after = output(capture)["assets"][0]["url"]
     assert before != after
     assert capture.assets.get().file.name not in after
+
+
+def test_capture_upload_removes_uncommitted_file_when_database_commit_fails(
+    owner, settings, tmp_path, monkeypatch
+):
+    from django.db import IntegrityError, connection
+
+    from datalayer.capture_assets import upload
+
+    settings.MEDIA_ROOT = tmp_path
+    capture = draft(owner, photos=0)
+    source = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(source, "PNG")
+
+    def fail_commit():
+        raise IntegrityError("synthetic commit failure")
+
+    with monkeypatch.context() as db:
+        db.setattr(connection, "commit", fail_commit)
+        with pytest.raises(IntegrityError, match="synthetic commit failure"):
+            upload(owner, capture.pk, "photo", uuid.uuid4(),
+                   SimpleUploadedFile("photo.png", source.getvalue()))
+
+    assert not capture.assets.exists()
+    assert not any(path.is_file() for path in tmp_path.rglob("*"))
+
+
+def test_rotated_capture_file_removal_survives_a_storage_failure(owner, settings, tmp_path, monkeypatch):
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    from datalayer.capture_assets import rotate, upload
+    from worker.tasks import remove_capture_file
+
+    settings.MEDIA_ROOT = tmp_path
+    capture = draft(owner, photos=0)
+    source = io.BytesIO()
+    Image.new("RGB", (30, 10)).save(source, "PNG")
+    capture = upload(owner, capture.pk, "photo", uuid.uuid4(),
+                     SimpleUploadedFile("photo.png", source.getvalue()))
+    previous = capture.assets.get()
+    storage = previous.file.storage
+    old_name = previous.file.name
+    capture = rotate(owner, capture.pk, previous.pk, capture.revision)
+    rotated_name = capture.assets.get().file.name
+    job = ProcrastinateJob.objects.get(task_name="remove_capture_file", status="todo")
+    assert job.args == {"name": old_name}
+
+    def unavailable(name):
+        raise OSError("synthetic storage failure")
+
+    with monkeypatch.context() as failed:
+        failed.setattr(storage, "delete", unavailable)
+        with pytest.raises(OSError, match="synthetic storage failure"):
+            remove_capture_file(**job.args)
+    assert storage.exists(old_name) and storage.exists(rotated_name)
+
+    remove_capture_file(**job.args)
+    remove_capture_file(**job.args)
+    assert not storage.exists(old_name)
+    assert storage.exists(rotated_name)
+
+
+@pytest.mark.parametrize("deleted_before_interruption", [False, True], ids=["before-delete", "after-delete"])
+def test_interrupted_capture_file_removal_recovers_without_losing_current_photo(
+    owner, settings, tmp_path, deleted_before_interruption
+):
+    from django.db import transaction
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    from datalayer.capture_assets import rotate, upload
+    from worker.dispatch import recover_capture_file_removals
+    from worker.tasks import remove_capture_file
+
+    settings.MEDIA_ROOT = tmp_path
+    capture = draft(owner, photos=0)
+    source = io.BytesIO()
+    Image.new("RGB", (30, 10)).save(source, "PNG")
+    capture = upload(
+        owner, capture.pk, "photo", uuid.uuid4(), SimpleUploadedFile("photo.png", source.getvalue())
+    )
+    previous = capture.assets.get()
+    storage = previous.file.storage
+    old_name = previous.file.name
+    with transaction.atomic():
+        capture = rotate(owner, capture.pk, previous.pk, capture.revision)
+        jobs = ProcrastinateJob.objects.filter(task_name="remove_capture_file", args={"name": old_name})
+        interrupted = jobs.get()
+        jobs.update(status="doing")
+    current_name = capture.assets.get().file.name
+    if deleted_before_interruption:
+        remove_capture_file(**interrupted.args)
+
+    recover_capture_file_removals()
+    recover_capture_file_removals()
+    interrupted.refresh_from_db()
+    assert interrupted.status == "failed"
+    retry = jobs.get(status="todo")
+    assert jobs.count() == 2
+    remove_capture_file(**retry.args)
+    assert not storage.exists(old_name)
+    assert storage.exists(current_name)
+    assert capture.assets.get().file.name == current_name
