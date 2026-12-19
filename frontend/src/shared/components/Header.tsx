@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import type { MouseEventHandler } from "react";
+import { useId, useRef, useState, type MouseEventHandler } from "react";
 
 export default function Header({
   crm = false,
@@ -10,8 +12,19 @@ export default function Header({
   onPropertiesClick?: MouseEventHandler<HTMLAnchorElement>;
   className?: string;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   return (
-    <header className={`site-header ${className}`.trim()}>
+    <header
+      className={`site-header ${crm ? "" : "site-header-public"} ${className}`.trim()}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && menuOpen) {
+          setMenuOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
       <Link href="/" className="brand" aria-label="Maia, inicio">
         <svg
           width="28"
@@ -31,7 +44,26 @@ export default function Header({
           maia<span className="brand-dot">.</span>
         </span>
       </Link>
-      <nav aria-label="Navegación principal">
+      {!crm && (
+        <button
+          ref={toggle}
+          type="button"
+          className="site-menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          Menú
+        </button>
+      )}
+      <nav
+        id={menuId}
+        aria-label="Navegación principal"
+        data-open={menuOpen || undefined}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) setMenuOpen(false);
+        }}
+      >
         {crm && (
           <Link className="crm-mobile-site" href="/">
             Ver sitio <span aria-hidden="true">↗</span>

@@ -48,6 +48,39 @@ async function verifyContact(page: Page, person: string, phone: string) {
   await expect(page.getByText(/Contacto registrado en modo de prueba/)).toBeVisible();
 }
 
+test("el campo Celular queda visible al reducirse el área visible del iPhone", async ({ browser }) => {
+  test.skip(process.env.MAIA_E2E_DEVICE !== "iphone", "Requiere el perfil de iPhone");
+  const context = await browser.newContext({
+    viewport: { width: 430, height: 932 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: "http://127.0.0.1:13000",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/#inventario");
+    await page.getByRole("link", { name: "Casa de prueba para visita", exact: true }).click();
+    await page.getByRole("link", { name: /Me interesa esta propiedad/ }).tap();
+    const phone = page.locator(".contact-card").getByRole("textbox", { name: "Celular", exact: true });
+    await phone.tap();
+    // The emulated profile has no native keyboard. Reproduce the reduced visual viewport.
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, "height", { configurable: true, value: 295 });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveCSS("font-size", "16px");
+    await expect.poll(() => phone.evaluate((field) => {
+      const input = field.getBoundingClientRect();
+      const pane = field.closest(".chat-messages")!.getBoundingClientRect();
+      return input.top >= pane.top && input.bottom <= pane.bottom;
+    })).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
 const scenarios = [
   {
     name: "el asesor conserva la solicitud de visita cuando Calendar no está conectado",
@@ -191,6 +224,8 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
         expect(Date.parse(events[0].start.dateTime)).toBe(Date.parse(proposal.visit_proposal.start));
         expect(Date.parse(events[0].end.dateTime)).toBe(Date.parse(proposal.visit_proposal.end));
         if (!lostResponse) {
+          const menu = website.getByRole("button", { name: "Menú", exact: true });
+          if (await menu.isVisible()) await menu.click();
           await website.getByRole("link", { name: "Propiedades", exact: true }).click();
           const back = website.getByRole("button", { name: /Volver a la conversación/ });
           await expect(back).toBeVisible();

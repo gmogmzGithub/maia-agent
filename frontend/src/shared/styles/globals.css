@@ -662,82 +662,11 @@ footer > span:last-child {
   margin: 40px auto 80px;
   padding: 0 0;
 }
-.detail-heading {
+.detail-toolbar {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 30px;
-  margin: 32px 0;
-}
-.detail-heading h1 {
-  font-family: var(--serif);
-  font-size: 46px;
-  line-height: 1.1;
-  max-width: 700px;
-  margin-bottom: 12px;
-}
-.detail-heading p {
-  margin-bottom: 0;
-}
-.detail-price {
-  font-family: var(--serif);
-  font-size: 40px;
-  white-space: nowrap;
-}
-.detail-price span {
-  display: block;
-  font-family: var(--sans);
-  font-size: 11px;
-  color: var(--muted);
-}
-.detail-main > .property-photo {
-  height: 430px;
-  border-radius: 12px;
-  overflow: hidden;
-}
-.detail-columns {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 70px;
-  margin-top: 35px;
-}
-.detail-specs {
-  display: flex;
-  gap: 32px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 0 25px;
-  margin-bottom: 28px;
-}
-.detail-specs span {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-}
-.detail-specs strong {
-  font-weight: 500;
-  font-size: 18px;
-}
-.detail-columns h2 {
-  font-family: var(--serif);
-  font-size: 28px;
-  margin-top: 25px;
-  margin-bottom: 12px;
-}
-.description-text {
-  white-space: pre-wrap;
-}
-.detail-contact {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 28px;
-  background: var(--white);
-  align-self: start;
-}
-.detail-contact p {
-  font-size: 13px;
-}
-.detail-contact h2 {
-  margin-top: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 .amenities {
   display: grid;
@@ -758,18 +687,6 @@ footer > span:last-child {
 .amenities dd {
   margin: 0;
   color: var(--muted);
-}
-.photo-gallery {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
-  margin-top: 30px;
-}
-.photo-gallery img {
-  width: 100%;
-  height: 230px;
-  object-fit: cover;
-  border-radius: 8px;
 }
 .login-panel {
   max-width: 420px;
@@ -944,10 +861,6 @@ td small {
   .crm-main {
     margin: 35px 28px 60px;
   }
-  .detail-columns {
-    gap: 30px;
-    grid-template-columns: 1fr 280px;
-  }
   footer {
     margin: 20px 28px 0;
   }
@@ -1064,38 +977,8 @@ td small {
   .crm-main {
     margin: 25px 20px 50px;
   }
-  .detail-heading {
-    display: block;
-  }
-  .detail-heading h1 {
-    font-size: 36px;
-  }
-  .detail-price {
-    font-size: 34px;
-    margin-top: 20px;
-  }
-  .detail-main > .property-photo {
-    height: 280px;
-  }
-  .detail-columns {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .detail-specs {
-    gap: 17px;
-    flex-wrap: wrap;
-  }
-  .detail-specs strong {
-    font-size: 16px;
-  }
   .amenities {
     grid-template-columns: 1fr;
-  }
-  .photo-gallery {
-    grid-template-columns: 1fr 1fr;
-  }
-  .photo-gallery img {
-    height: 150px;
   }
   .crm-heading {
     display: block;
@@ -1146,16 +1029,77 @@ td small {
   justify-content: flex-end;
   row-gap: 12px;
 }
-@media (max-width: 740px) {
-  .site-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
+.site-menu-toggle {
+  display: none;
+}
+@media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
-  .site-header nav {
+  /* Safari magnifies the viewport when a smaller editable control receives focus. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    font-size: 16px !important;
+  }
+  .site-header.site-header-public {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 8px 16px;
+  }
+  .site-header-public .site-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .site-header-public nav {
+    grid-column: 1 / -1;
+    width: auto;
+    display: none;
+    padding-top: 8px;
+    font-size: 15px;
+  }
+  .site-header-public nav[data-open="true"] {
+    display: grid;
+    gap: 0;
+  }
+  .site-header-public nav a,
+  .site-header-public nav a:last-child {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .detail-main,
+  .inventory-section,
+  .crm-main {
+    overflow-wrap: anywhere;
+  }
+  .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filter-bar select {
     width: 100%;
-    justify-content: flex-start;
-    column-gap: 20px;
+    min-width: 0;
+  }
+  .detail-toolbar .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .filter-bar {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

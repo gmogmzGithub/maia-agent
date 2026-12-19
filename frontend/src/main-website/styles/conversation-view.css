@@ -86,7 +86,7 @@
   background: #fafbfe;
   border-bottom: 1px solid #c5d7eb;
 }
-@media (max-width: 740px) {
+@media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
   .home-page.conversation-active .site-header {
     padding: 6px 16px;
   }
@@ -99,5 +99,13 @@
   .conversation-active .chat-footnote {
     font-size: 9px;
     line-height: 1.4;
+  }
+  .home-page.conversation-active[data-keyboard-open] .site-header,
+  .conversation-active[data-keyboard-open] .chat-heading,
+  .conversation-active[data-keyboard-open] .chat-footnote {
+    display: none;
+  }
+  .conversation-active[data-keyboard-open] .landing-chat:has(.contact-card :focus) .chat-form {
+    display: none;
   }
 }

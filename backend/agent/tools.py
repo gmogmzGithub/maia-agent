@@ -4,6 +4,7 @@ from datalayer.schemas import (
     ContactInput,
     ContactNameInput,
     InterestInput,
+    PropertyLookup,
     ReplyProposal,
     SearchRequest,
 )
@@ -67,13 +68,18 @@ TOOLS = [
     },
     {
         "name": "record_interest",
-        "description": "Registra interés EXPRESO en propiedades y/o solicitud humana. No uses esta herramienta por una búsqueda exploratoria. human_requested=true solo si pide un asesor, una llamada o coordinar una visita. Incluye resumen fiel y nombre si lo expresó, sin inventar. Puede registrar una solicitud humana sin celular. Si el mensaje contiene un celular explícito y único, el backend lo prepara para confirmación en el website.",
+        "description": "Registra interés solo si la persona acaba de elegir expresamente un inmueble o pide atención humana. Buscar, comparar, pedir datos, agradecer o despedirse no elige una ficha, aunque solo quede un resultado. Una ficha mostrada tampoco es interés. human_requested=true solo si pide un asesor, una llamada o coordinar una visita. Incluye resumen fiel y nombre si lo expresó. Puede registrar una solicitud sin celular. Si expresó un celular explícito y único, el backend lo prepara para confirmación.",
         "input_schema": InterestInput.model_json_schema(),
     },
     {
         "name": "prepare_contact",
         "description": "Prepara el celular expresado por el prospecto para confirmación explícita en el website. No lo registra todavía; el usuario debe confirmar el número en el formulario. Nombre opcional. Antes usa record_interest.",
         "input_schema": ContactInput.model_json_schema(),
+    },
+    {
+        "name": "find_property_by_title",
+        "description": "Busca una ficha publicada por título exacto, sin distinguir mayúsculas ni acentos. Úsala antes de responder sobre una ficha nombrada cuyo ID no conoces. Envía el título completo tal como lo dio la persona, incluso si termina en «en Marina». Usa municipality solo si identifica un municipio aparte. Usa price y currency si la persona da el precio exacto para distinguir fichas con el mismo título. No registra interés ni cambia filtros. Si hay varias coincidencias, pide identificar la ficha. Si no hay ninguna, pide el enlace o más datos. No sustituyas esa propiedad por otra. Si pide mostrar una coincidencia, usa get_property con su ID.",
+        "input_schema": PropertyLookup.model_json_schema(),
     },
     {
         "name": "search_properties",

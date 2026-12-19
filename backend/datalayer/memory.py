@@ -1,7 +1,38 @@
 """Authorized memory reads. No model formatting, execution records or business writes."""
 
+import re
+
 from datalayer.models import Conversation
 from datalayer.phone_verification import contact_verified
+from datalayer.public_inventory import public_titles_mentioned
+
+
+def referenced_properties(history):
+    """Use only the prospect's recent references, never an assistant suggestion."""
+    user_messages = 0
+    for position in range(len(history) - 1, -1, -1):
+        message = history[position]
+        if message["role"] != "user":
+            continue
+        if user_messages == 4:
+            break
+        user_messages += 1
+        if message["properties"]:
+            return message["properties"]
+        matches = public_titles_mentioned(message["text"])
+        if matches:
+            return matches
+        ordinal = re.search(
+            r"\b(?:la|el) (primer[oa]?|segund[oa]|tercer[oa]?)(?="
+            r"\s+(?:opci[oó]n|casa|ficha|departamento|inmueble)\b|\s*[.,!?]|\s*$)",
+            message["text"].casefold(),
+        )
+        if ordinal:
+            choices = next((m["properties"] for m in reversed(history[:position])
+                            if m["role"] == "assistant" and m["properties"]), [])
+            index = {"pri": 0, "seg": 1, "ter": 2}[ordinal.group(1)[:3]]
+            return choices[index:index + 1]
+    return []
 
 
 def visible_messages(conversation):
@@ -82,6 +113,7 @@ def read_memory(conversation):
         "origin_history": origin_history,
         "shown_property_ids": shown_property_ids,
         "interest_action": interest_cards[0] if interest_cards else None,
+        "referenced_properties": referenced_properties(history),
         "name_requested": conversation.name_requested,
         "criteria": conversation.criteria,
         "contact_registered": contact_verified(conversation),

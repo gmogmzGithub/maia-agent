@@ -2,7 +2,8 @@
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, DecimalField, F, IntegerField, Q, Value, When
+from django.db.models import Case, DecimalField, F, Func, IntegerField, Q, Value, When
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 from datalayer.capture_approval import active_agreement
@@ -92,6 +93,48 @@ def public_offer(property_id):
 def read_public_offer(property_id):
     offer = public_offer(property_id)
     return public_property(offer) if offer is not None else None
+
+
+def normalized_public_label(field):
+    return Func(Trim(Lower(field)), Value("áéíóúüñ"), Value("aeiouun"), function="TRANSLATE")
+
+
+def public_titles_mentioned(text):
+    words = Func(normalized_public_label("title"), Value("[[:punct:][:space:]]+"), Value(" "),
+                 Value("g"), function="REGEXP_REPLACE")
+    # Use token boundaries so a title does not match inside a longer word.
+    haystack = " " + " ".join(
+        "".join(char if char.isalnum() else " " for char in normalize_zone(text)).split()
+    ) + " "
+    needle = Func(Value(" "), Trim(words), Value(" "), function="CONCAT")
+    return list(
+        public_inventory().alias(title_words=words).filter(title_words__contains=" ")
+        .alias(title_position=Func(Value(haystack), needle, function="STRPOS",
+                                   output_field=IntegerField()))
+        .filter(title_position__gt=0).order_by("pk").values("id", "title")[:PAGE_SIZE + 1]
+    )
+
+
+def lookup_public_title(title, municipality=None, price=None, currency=None):
+    query = public_inventory().alias(lookup_title=normalized_public_label("title"))
+    if price is not None or currency is not None:
+        query = query.filter(price_visible=True)
+    if price is not None:
+        query = query.filter(price=price)
+    if currency is not None:
+        query = query.filter(currency=currency)
+    titled = query.filter(lookup_title=normalize_zone(title))
+    if municipality:
+        titled = titled.alias(lookup_municipality=normalized_public_label("municipality")).filter(
+            lookup_municipality=normalize_zone(municipality)
+        )
+    offers = list(titled.order_by("id")[:PAGE_SIZE + 1])
+    if not offers and municipality:
+        # A locality introduced by “en” can be part of the published title.
+        offers = list(query.filter(lookup_title=normalize_zone(f"{title} en {municipality}"))
+                      .order_by("id")[:PAGE_SIZE + 1])
+    matches = project_cards([{"id": offer.pk} for offer in offers[:PAGE_SIZE]])
+    return {"matches": matches, "more_matches": len(offers) > PAGE_SIZE}
 
 
 def capture_media_is_public(capture, *, video=False):

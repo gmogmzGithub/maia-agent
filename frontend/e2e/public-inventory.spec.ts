@@ -5,6 +5,33 @@ import { django } from "./lab";
 
 const listing = "/propiedades/casas-en-zapopan";
 
+test("la navegación y los formularios principales caben en un móvil estrecho", async ({ browser, baseURL }) => {
+  const mobile = await browser.newContext({ baseURL, viewport: { width: 320, height: 700 }, hasTouch: true });
+  try {
+    const page = await mobile.newPage();
+    for (const path of ["/", listing, "/propietarios", "/crm"]) {
+      await page.goto(path);
+      await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      )).toBe(true);
+    }
+    await expect(page.getByRole("textbox", { name: "Email" })).toHaveCSS("font-size", "16px");
+    await page.goto("/");
+    const menu = page.getByRole("button", { name: "Menú", exact: true });
+    const nav = page.getByRole("navigation", { name: "Navegación principal" });
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await menu.tap();
+    await expect(nav).toBeVisible();
+    await nav.getByRole("link", { name: "Crear cuenta" }).tap();
+    await expect(page).toHaveURL(/\/propietarios(?:\?|$)/);
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "Crear cuenta y continuar" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Email" })).toHaveCSS("font-size", "16px");
+  } finally {
+    await mobile.close();
+  }
+});
+
 async function json(response: APIResponse) {
   expect(response.ok(), `${response.status()} ${response.url()} ${await response.text()}`).toBeTruthy();
   return response.json();

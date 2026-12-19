@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type SearchResult } from "@/shared/lib/api";
 import type { Catalog } from "@/shared/lib/capture";
 import PropertyCard from "@/shared/components/PropertyCard";
+import "@/main-website/styles/inventory.css";
 
 export default function Inventory() {
   const reads = useRef(0);
@@ -65,17 +66,12 @@ export default function Inventory() {
     if (read === reads.current) setResult({ ...data, results: [...new Map(results.map(row => [row.id, row])).values()] });
   }, !loading);
   return (
-    <section id="inventario" className="inventory-section">
+    <section id="inventario" className="inventory-section inventory-editorial">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Lugares para tu siguiente etapa</p>
           <h2>Explora el inventario</h2><LiveStatus state={liveState} />
         </div>
-        <p>
-          Propiedades de nuestra inmobiliaria.
-          <br />
-          <Link href="/propiedades/casas-en-zapopan">Casas en Zapopan</Link>
-        </p>
+        <p><Link href="/propiedades/casas-en-zapopan">Casas en Zapopan</Link></p>
       </div>
       <form
         className="filter-bar"

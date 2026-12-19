@@ -33,14 +33,22 @@ async def debounce(conversation_id):
         await debounce(conversation_id)
 
 
-def repair_message(calls, detail):
+def repair_message(calls, detail, cards):
     results = [{"type": "tool_result", "tool_use_id": call["id"], "is_error": True,
                 "content": "Propuesta rechazada; ninguna llamada de este lote se ejecutó."}
                for call in calls]
+    allowed = [card["id"] for card in cards]
+    card_instruction = (
+        f"Si incluyes fichas, usa solo estos property_ids: {allowed}. "
+        "Acompáñalas con una introducción breve sin título, precio, colonia ni características. "
+        if allowed else
+        "Este turno no tiene fichas nuevas autorizadas: omite el bloque properties. "
+        "Responde en texto con el dato solicitado si ya lo confirmaste. "
+    )
     results.append({"type": "text", "text": (
         "Control del harness: la respuesta anterior no se publicó. "
         "Corrige solo propose_reply, sin operaciones nuevas. Usa los resultados existentes. "
-        "El texto debe corresponder a fichas, controles y pendiente. Error: " + detail[:600]
+        + card_instruction + "Conserva solo el control y el pendiente pertinentes. Error: " + detail[:600]
     )})
     return {"role": "user", "content": results}
 
@@ -64,6 +72,15 @@ async def attend(conversation_id, client=None, *, group_messages=True, job_id=No
             client = anthropic.AsyncAnthropic(
                 api_key=settings.ANTHROPIC_API_KEY, max_retries=0, timeout=45
             )
+        if tools.direct_handoff and not turn["human_requested"]:
+            handoff = await tools.execute({
+                "name": "record_interest",
+                "input": {"human_requested": True, "summary": "Pidió atención humana en el chat."},
+            })
+            if handoff.get("human_request_recorded"):
+                turn["human_requested"] = True
+                events.append({"tool": "record_interest", "outcome": "ok",
+                               "source": "explicit_handoff", "property_ids": []})
         system = build_context(turn)
         messages = build_messages(turn)
         remaining = settings.TURN_TIMEOUT_SECONDS - (time.monotonic() - started)
@@ -101,7 +118,8 @@ async def attend(conversation_id, client=None, *, group_messages=True, job_id=No
                         if len(calls) != 1:
                             raise ValueError("propose_reply must be the only tool in its response")
                         reply, text, selected_cards = await sync_to_async(validate_reply)(
-                            conversation_id, turn["revision"], finals[0]["input"], tools.cards
+                            conversation_id, turn["revision"], finals[0]["input"], tools.cards,
+                            interest_card=turn["interest_action"],
                         )
                         cards = selected_cards
                         events.append({"tool": "reply_validation", "outcome": "accepted",
@@ -122,23 +140,27 @@ async def attend(conversation_id, client=None, *, group_messages=True, job_id=No
                     logger.warning("reply_rejected conversation=%s reason=%s corrected=%s stop_reason=%s",
                                    conversation_id, reason, final_only, response.stop_reason)
                     if final_only:
-                        reply = recovery_reply(tools.cards, tools.recovery_control)
+                        handoff = reason == "unverified_contact_promise"
+                        reply = recovery_reply(tools.cards, tools.recovery_control, handoff=handoff)
                         reply, text, cards = await sync_to_async(validate_reply)(
                             conversation_id, turn["revision"], reply.model_dump(mode="json"), tools.cards
                         )
-                        error_code = "reply_recovery"
+                        error_code = "handoff_recovery" if handoff else "reply_recovery"
                         break
                     final_only = True
-                    messages.append(repair_message(calls, str(exc)))
+                    messages.append(repair_message(calls, str(exc), tools.cards))
                     continue
                 results = []
                 for call in calls:
                     tool_started = time.monotonic()
                     result = await tools.execute(call)
+                    property_ids = [p["id"] for p in result.get("results", result.get("matches", []))]
+                    if call["name"] == "visit_slots" and "error" not in result:
+                        property_ids = [int(call["input"]["property_id"])]
                     events.append({"tool": call["name"],
                                    "elapsed_ms": round((time.monotonic() - tool_started) * 1000),
                                    "outcome": result.get("error", "ok"),
-                                   "property_ids": [p["id"] for p in result.get("results", [])]})
+                                   "property_ids": property_ids})
                     results.append({"type": "tool_result", "tool_use_id": call["id"],
                                     "content": json.dumps(result, ensure_ascii=False)})
                 messages.append({"role": "user", "content": results})

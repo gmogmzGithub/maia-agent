@@ -3,12 +3,14 @@
 from datalayer.schemas import ReplyProposal
 
 
-def recovery_reply(cards, control=None):
+def recovery_reply(cards, control=None, *, handoff=False):
     blocks = [{"kind": "text", "text": (
         "Te comparto las opciones encontradas. Podemos continuar desde aquí."
         if cards else
         "Tu mensaje quedó guardado. No pude preparar la respuesta; puedes seguir escribiéndome."
     )}]
+    if handoff:
+        blocks[0]["text"] = "Tu solicitud quedó registrada para que el equipo la revise. Si vuelves a escribir, aquí sigo."
     if cards:
         blocks.append({"kind": "properties", "property_ids": [p["id"] for p in cards]})
     pending = None

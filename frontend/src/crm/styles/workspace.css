@@ -58,3 +58,75 @@
 .pending-card .button { margin-top:auto; }
 .capture-next-action { padding:24px; background:#f4f8ed; border:2px solid #79934b; border-radius:14px; margin:20px 0; }
 .capture-next-action strong { display:block; font-size:1.2rem; }
+
+@media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
+  .crm-main.crm-redesigned {
+    padding: 18px 16px max(40px, env(safe-area-inset-bottom));
+    margin: 0;
+  }
+  .crm-site-header nav {
+    width: auto;
+    justify-content: flex-end;
+  }
+  .crm-site-header nav a:not(.crm-mobile-site) {
+    display: none;
+  }
+  .crm-site-header nav .crm-mobile-site {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .crm-redesigned .crm-heading {
+    align-items: stretch;
+  }
+  .crm-sidebar {
+    position: static;
+    width: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-bottom: 0;
+    margin-bottom: 16px;
+  }
+  .crm-sidebar-label,
+  .crm-sidebar-note {
+    display: none;
+  }
+  .crm-nav-row > button:first-child {
+    min-height: 48px;
+    font-size: 13px;
+  }
+  .crm-nav-row .crm-attention-badge {
+    min-width: 36px;
+    height: 40px;
+    margin-right: 4px;
+  }
+  .crm-redesigned .inventory-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .crm-redesigned .inventory-filters label,
+  .calendar-filters label {
+    font-size: 13px;
+  }
+  .crm-redesigned .inventory-row-actions .button,
+  .crm-redesigned .inventory-row-actions .link-button,
+  .calendar-views button,
+  .calendar-arrow {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .calendar-arrow {
+    width: 44px;
+    font-size: 22px;
+  }
+  .calendar-views {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .visit-detail-drawer.editor {
+    padding: 16px 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .pending-card {
+    padding: 16px;
+  }
+}

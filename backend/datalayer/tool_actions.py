@@ -5,8 +5,8 @@ from django.utils import timezone
 
 from datalayer.models import Conversation, Prospect
 from datalayer.prospects import prepare_contact, record_interest, record_name
-from datalayer.public_inventory import read_public_offer, search_inventory
-from datalayer.schemas import SearchCriteria, SearchRequest
+from datalayer.public_inventory import lookup_public_title, read_public_offer, search_inventory
+from datalayer.schemas import PropertyLookup, SearchCriteria, SearchRequest
 
 
 def apply_tool(conversation_id, revision, name, arguments, *, execution_id=None):
@@ -29,6 +29,9 @@ def apply_tool(conversation_id, revision, name, arguments, *, execution_id=None)
             return record_interest(conversation, arguments)
         if name == "prepare_contact":
             return prepare_contact(conversation, arguments)
+        if name == "find_property_by_title":
+            lookup = PropertyLookup.model_validate(arguments)
+            return lookup_public_title(**lookup.model_dump())
         if name == "search_properties":
             query = SearchRequest.model_validate(arguments)
             criteria = SearchCriteria.model_validate(

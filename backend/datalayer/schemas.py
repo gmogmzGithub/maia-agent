@@ -261,6 +261,14 @@ class SearchRequest(BaseModel):
     offset: int = Field(default=0, ge=0, le=10000)
 
 
+class PropertyLookup(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=180)
+    municipality: str | None = Field(default=None, min_length=1, max_length=100)
+    price: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    currency: Literal["MXN", "USD"] | None = None
+
+
 class InterestInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     property_ids: list[int] = Field(default_factory=list, max_length=20)

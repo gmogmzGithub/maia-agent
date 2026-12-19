@@ -10,6 +10,8 @@ _REASONS = {
     "output repair cannot execute business tools": "repair_business_tool",
     "property reference not authorized for presentation this turn": "unauthorized_card",
     "leave property facts in cards, not repeated in text": "repeated_card_details",
+    "say the team can review the request without promising contact": "unverified_contact_promise",
+    "do not say a request was registered without a recorded handoff": "unverified_handoff",
     "name is already known": "known_name_requested",
     "contact control not available in this conversation": "contact_unavailable",
     "contact control must match the next interaction": "contact_pending_mismatch",

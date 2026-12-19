@@ -671,6 +671,65 @@ a.capture-media-placeholder {
 .capture-list-item.owner-property-card{gap:10px;padding:22px;}.owner-property-card.needs-action{border-color:#dec58a;background:#fffbf0;box-shadow:inset 4px 0 #bf8c35;}.owner-action-label{font-size:12px;font-weight:700;color:#89601d;background:#faeac4;border-radius:6px;padding:6px 10px;width:fit-content;}.owner-card-cta{font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#1c4535;}.owner-notice-status{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px!important;color:#6a7569;line-height:1.6;}
 @media(max-width:640px){.owner-pending-actions{padding:20px 18px;gap:12px;}.owner-pending-icon{width:28px;height:28px;font-size:18px;}.owner-pending-actions h2{font-size:25px;}.owner-pending-actions p{font-size:13px;}.owner-pending-links .button{width:100%;white-space:normal;text-align:left;}.owner-phone-compact p{flex-basis:100%;}.owner-notice-status{flex-direction:column;gap:2px;}}
 
+@media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
+  .capture-page {
+    padding: 20px 14px max(40px, env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+  .capture-heading {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .capture-heading h1 {
+    margin: 6px 0 10px;
+    font-size: clamp(28px, 7vw, 36px);
+  }
+  .capture-workspace,
+  .capture-dashboard,
+  .owner-account {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .capture-toolbar,
+  .capture-dashboard-heading {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .capture-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 14px 0 22px;
+    overflow: visible;
+  }
+  .capture-steps li {
+    min-width: 0;
+  }
+  .capture-steps button {
+    width: 100%;
+    min-height: 48px;
+    gap: 4px;
+    text-align: left;
+  }
+  .capture-form-actions {
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 14px;
+  }
+  .capture-form-actions .button.primary,
+  .capture-dashboard-heading .button,
+  .owner-account form > .button {
+    width: 100%;
+  }
+  .capture-form-actions .button.primary {
+    flex-basis: 100%;
+  }
+  .capture-page .button {
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
 .owner-property-group { margin-top:20px; }
 .owner-property-group .owner-property-card { width:100%; }
 .owner-updates { margin:12px 0 24px; padding:18px 22px; border-left:3px solid #78905b; background:#f3f6ef; border-radius:8px; }
