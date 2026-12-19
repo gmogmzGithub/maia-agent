@@ -98,8 +98,9 @@ test("la ficha enlazada desde Zapopan se puede leer sin JavaScript", async ({ br
     await expect(page).toHaveURL(new URL(detail, baseURL!).href);
     await expect(page.getByRole("heading", { name: zapopan.title, level: 1 })).toBeVisible();
     await expect(page.getByText("Centro, Zapopan", { exact: true })).toBeVisible();
-    await expect(page.getByText("Venta", { exact: true })).toBeVisible();
-    await expect(page.locator(".detail-price")).toContainText("$2,450,000");
+    const summary = page.getByRole("region", { name: "Resumen del inmueble" });
+    await expect(summary.getByText("En venta", { exact: true })).toBeVisible();
+    await expect(summary.getByText("$2,450,000", { exact: true })).toBeVisible();
     expect(await page.content()).not.toContain("Nota privada I1");
     expect((await page.goto(`/propiedades/${draft.id}`))?.status()).toBe(404);
   } finally {
@@ -263,7 +264,8 @@ test("HTML, catálogo y MCP ocultan el importe y consultar no inicia seguimiento
     for (const value of privateFields) expect(await page.content()).not.toMatch(value);
     await link.click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
-    await expect(page.locator(".detail-price")).toContainText("Precio por consultar");
+    await expect(page.getByRole("region", { name: "Resumen del inmueble" })
+      .getByText("Precio por consultar", { exact: true })).toBeVisible();
     for (const value of privateFields) expect(await page.content()).not.toMatch(value);
 
     const id = Number(property?.split("/").at(-1));
