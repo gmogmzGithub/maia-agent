@@ -1,0 +1,422 @@
+inegi_code,state,municipality,metropolis
+01001,Aguascalientes,Aguascalientes,Zona metropolitana de Aguascalientes
+01005,Aguascalientes,Jesús María,Zona metropolitana de Aguascalientes
+01011,Aguascalientes,San Francisco de los Romo,Zona metropolitana de Aguascalientes
+02001,Baja California,Ensenada,Metrópoli municipal de Ensenada
+02002,Baja California,Mexicali,Metrópoli municipal de Mexicali
+02004,Baja California,Tijuana,Zona metropolitana de Tijuana
+02005,Baja California,Playas de Rosarito,Zona metropolitana de Tijuana
+03003,Baja California Sur,La Paz,Metrópoli municipal de La Paz
+03008,Baja California Sur,Los Cabos,Metrópoli municipal de Los Cabos
+04002,Campeche,Campeche,Metrópoli municipal de Campeche
+05004,Coahuila,Arteaga,Zona metropolitana de Saltillo
+05006,Coahuila,Castaños,Zona metropolitana de Monclova-Frontera
+05010,Coahuila,Frontera,Zona metropolitana de Monclova-Frontera
+05017,Coahuila,Matamoros,Zona metropolitana de La Laguna
+05018,Coahuila,Monclova,Zona metropolitana de Monclova-Frontera
+05022,Coahuila,Nava,Zona metropolitana de Piedras Negras
+05025,Coahuila,Piedras Negras,Zona metropolitana de Piedras Negras
+05027,Coahuila,Ramos Arizpe,Zona metropolitana de Saltillo
+05028,Coahuila,Sabinas,Zona conurbada de Sabinas
+05030,Coahuila,Saltillo,Zona metropolitana de Saltillo
+05031,Coahuila,San Buenaventura,Zona metropolitana de Monclova-Frontera
+05032,Coahuila,San Juan de Sabinas,Zona conurbada de Sabinas
+05035,Coahuila,Torreón,Zona metropolitana de La Laguna
+06001,Colima,Armería,Zona conurbada de Tecomán
+06002,Colima,Colima,Zona metropolitana de Colima-Villa de Álvarez
+06003,Colima,Comala,Zona metropolitana de Colima-Villa de Álvarez
+06009,Colima,Tecomán,Zona conurbada de Tecomán
+06010,Colima,Villa de Álvarez,Zona metropolitana de Colima-Villa de Álvarez
+07012,Chiapas,Berriozábal,Zona metropolitana de Tuxtla Gutiérrez
+07027,Chiapas,Chiapa de Corzo,Zona metropolitana de Tuxtla Gutiérrez
+07055,Chiapas,Metapa,Zona metropolitana de Tapachula
+07079,Chiapas,San Fernando,Zona metropolitana de Tuxtla Gutiérrez
+07086,Chiapas,Suchiapa,Zona metropolitana de Tuxtla Gutiérrez
+07089,Chiapas,Tapachula,Zona metropolitana de Tapachula
+07101,Chiapas,Tuxtla Gutiérrez,Zona metropolitana de Tuxtla Gutiérrez
+07102,Chiapas,Tuxtla Chico,Zona metropolitana de Tapachula
+08002,Chihuahua,Aldama,Zona metropolitana de Chihuahua
+08004,Chihuahua,Aquiles Serdán,Zona metropolitana de Chihuahua
+08019,Chihuahua,Chihuahua,Zona metropolitana de Chihuahua
+08021,Chihuahua,Delicias,Zona metropolitana de Delicias
+08032,Chihuahua,Hidalgo del Parral,Zona conurbada de Hidalgo del Parral
+08037,Chihuahua,Juárez,Metrópoli municipal de Juárez
+08045,Chihuahua,Meoqui,Zona metropolitana de Delicias
+08055,Chihuahua,Rosales,Zona metropolitana de Delicias
+08059,Chihuahua,San Francisco del Oro,Zona conurbada de Hidalgo del Parral
+09002,Ciudad de México,Azcapotzalco,Zona metropolitana de la Ciudad de México
+09003,Ciudad de México,Coyoacán,Zona metropolitana de la Ciudad de México
+09004,Ciudad de México,Cuajimalpa de Morelos,Zona metropolitana de la Ciudad de México
+09005,Ciudad de México,Gustavo A. Madero,Zona metropolitana de la Ciudad de México
+09006,Ciudad de México,Iztacalco,Zona metropolitana de la Ciudad de México
+09007,Ciudad de México,Iztapalapa,Zona metropolitana de la Ciudad de México
+09008,Ciudad de México,La Magdalena Contreras,Zona metropolitana de la Ciudad de México
+09009,Ciudad de México,Milpa Alta,Zona metropolitana de la Ciudad de México
+09010,Ciudad de México,Álvaro Obregón,Zona metropolitana de la Ciudad de México
+09011,Ciudad de México,Tláhuac,Zona metropolitana de la Ciudad de México
+09012,Ciudad de México,Tlalpan,Zona metropolitana de la Ciudad de México
+09013,Ciudad de México,Xochimilco,Zona metropolitana de la Ciudad de México
+09014,Ciudad de México,Benito Juárez,Zona metropolitana de la Ciudad de México
+09015,Ciudad de México,Cuauhtémoc,Zona metropolitana de la Ciudad de México
+09016,Ciudad de México,Miguel Hidalgo,Zona metropolitana de la Ciudad de México
+09017,Ciudad de México,Venustiano Carranza,Zona metropolitana de la Ciudad de México
+10005,Durango,Durango,Metrópoli municipal de Durango
+10007,Durango,Gómez Palacio,Zona metropolitana de La Laguna
+10012,Durango,Lerdo,Zona metropolitana de La Laguna
+11007,Guanajuato,Celaya,Zona metropolitana de Celaya
+11011,Guanajuato,Cortazar,Zona metropolitana de Celaya
+11015,Guanajuato,Guanajuato,Metrópoli municipal de Guanajuato
+11017,Guanajuato,Irapuato,Metrópoli municipal de Irapuato
+11020,Guanajuato,León,Zona metropolitana de León
+11021,Guanajuato,Moroleón,Zona conurbada de Moroleón-Uriangato
+11023,Guanajuato,Pénjamo,Zona metropolitana de La Piedad-Pénjamo
+11025,Guanajuato,Purísima del Rincón,Zona metropolitana de León
+11026,Guanajuato,Romita,Zona conurbada de Silao
+11031,Guanajuato,San Francisco del Rincón,Zona metropolitana de León
+11037,Guanajuato,Silao de la Victoria,Zona conurbada de Silao
+11041,Guanajuato,Uriangato,Zona conurbada de Moroleón-Uriangato
+11044,Guanajuato,Villagrán,Zona metropolitana de Celaya
+12001,Guerrero,Acapulco de Juárez,Metrópoli municipal de Acapulco
+12029,Guerrero,Chilpancingo de los Bravo,Zona metropolitana de Chilpancingo
+12068,Guerrero,La Unión de Isidoro Montes de Oca,Zona conurbada de Lázaro Cárdenas
+12075,Guerrero,Eduardo Neri,Zona metropolitana de Chilpancingo
+13010,Hidalgo,Atitalaquia,Zona conurbada de Atitalaquia
+13013,Hidalgo,Atotonilco de Tula,Zona metropolitana de la Ciudad de México
+13016,Hidalgo,Cuautepec de Hinojosa,Zona metropolitana de Tulancingo
+13039,Hidalgo,Mineral del Monte,Zona metropolitana de Pachuca
+13048,Hidalgo,Pachuca de Soto,Zona metropolitana de Pachuca
+13051,Hidalgo,Mineral de la Reforma,Zona metropolitana de Pachuca
+13056,Hidalgo,Santiago Tulantepec de Lugo Guerrero,Zona metropolitana de Tulancingo
+13069,Hidalgo,Tizayuca,Zona metropolitana de la Ciudad de México
+13074,Hidalgo,Tlaxcoapan,Zona conurbada de Atitalaquia
+13077,Hidalgo,Tulancingo de Bravo,Zona metropolitana de Tulancingo
+13082,Hidalgo,Zapotlán de Juárez,Zona metropolitana de Pachuca
+13083,Hidalgo,Zempoala,Zona metropolitana de Pachuca
+14039,Jalisco,Guadalajara,Zona metropolitana de Guadalajara
+14047,Jalisco,Jamay,Zona conurbada de Ocotlán
+14051,Jalisco,Juanacatlán,Zona metropolitana de Guadalajara
+14063,Jalisco,Ocotlán,Zona conurbada de Ocotlán
+14066,Jalisco,Poncitlán,Zona conurbada de Ocotlán
+14067,Jalisco,Puerto Vallarta,Zona metropolitana de Puerto Vallarta
+14070,Jalisco,El Salto,Zona metropolitana de Guadalajara
+14097,Jalisco,Tlajomulco de Zúñiga,Zona metropolitana de Guadalajara
+14098,Jalisco,San Pedro Tlaquepaque,Zona metropolitana de Guadalajara
+14101,Jalisco,Tonalá,Zona metropolitana de Guadalajara
+14120,Jalisco,Zapopan,Zona metropolitana de Guadalajara
+15002,Estado de México,Acolman,Zona metropolitana de la Ciudad de México
+15005,Estado de México,Almoloya de Juárez,Zona metropolitana de Toluca
+15006,Estado de México,Almoloya del Río,Zona conurbada de Tianguistenco
+15011,Estado de México,Atenco,Zona metropolitana de la Ciudad de México
+15012,Estado de México,Atizapán,Zona conurbada de Tianguistenco
+15013,Estado de México,Atizapán de Zaragoza,Zona metropolitana de la Ciudad de México
+15015,Estado de México,Atlautla,Zona conurbada de Ozumba
+15018,Estado de México,Calimaya,Zona metropolitana de Toluca
+15019,Estado de México,Capulhuac,Zona conurbada de Tianguistenco
+15020,Estado de México,Coacalco de Berriozábal,Zona metropolitana de la Ciudad de México
+15022,Estado de México,Cocotitlán,Zona metropolitana de la Ciudad de México
+15023,Estado de México,Coyotepec,Zona metropolitana de la Ciudad de México
+15024,Estado de México,Cuautitlán,Zona metropolitana de la Ciudad de México
+15025,Estado de México,Chalco,Zona metropolitana de la Ciudad de México
+15027,Estado de México,Chapultepec,Zona metropolitana de Toluca
+15028,Estado de México,Chiautla,Zona metropolitana de la Ciudad de México
+15029,Estado de México,Chicoloapan,Zona metropolitana de la Ciudad de México
+15030,Estado de México,Chiconcuac,Zona metropolitana de la Ciudad de México
+15031,Estado de México,Chimalhuacán,Zona metropolitana de la Ciudad de México
+15033,Estado de México,Ecatepec de Morelos,Zona metropolitana de la Ciudad de México
+15035,Estado de México,Huehuetoca,Zona metropolitana de la Ciudad de México
+15037,Estado de México,Huixquilucan,Zona metropolitana de la Ciudad de México
+15038,Estado de México,Isidro Fabela,Zona metropolitana de la Ciudad de México
+15039,Estado de México,Ixtapaluca,Zona metropolitana de la Ciudad de México
+15043,Estado de México,Xalatlaco,Zona conurbada de Tianguistenco
+15044,Estado de México,Jaltenco,Zona metropolitana de la Ciudad de México
+15046,Estado de México,Jilotzingo,Zona metropolitana de la Ciudad de México
+15051,Estado de México,Lerma,Zona metropolitana de Toluca
+15053,Estado de México,Melchor Ocampo,Zona metropolitana de la Ciudad de México
+15054,Estado de México,Metepec,Zona metropolitana de Toluca
+15055,Estado de México,Mexicaltzingo,Zona metropolitana de Toluca
+15057,Estado de México,Naucalpan de Juárez,Zona metropolitana de la Ciudad de México
+15058,Estado de México,Nezahualcóyotl,Zona metropolitana de la Ciudad de México
+15059,Estado de México,Nextlalpan,Zona metropolitana de la Ciudad de México
+15060,Estado de México,Nicolás Romero,Zona metropolitana de la Ciudad de México
+15062,Estado de México,Ocoyoacac,Zona metropolitana de Toluca
+15067,Estado de México,Otzolotepec,Zona metropolitana de Toluca
+15068,Estado de México,Ozumba,Zona conurbada de Ozumba
+15069,Estado de México,Papalotla,Zona metropolitana de la Ciudad de México
+15070,Estado de México,La Paz,Zona metropolitana de la Ciudad de México
+15072,Estado de México,Rayón,Zona metropolitana de Toluca
+15073,Estado de México,San Antonio la Isla,Zona metropolitana de Toluca
+15075,Estado de México,San Martín de las Pirámides,Zona metropolitana de la Ciudad de México
+15076,Estado de México,San Mateo Atenco,Zona metropolitana de Toluca
+15081,Estado de México,Tecámac,Zona metropolitana de la Ciudad de México
+15083,Estado de México,Temamatla,Zona metropolitana de la Ciudad de México
+15084,Estado de México,Temascalapa,Zona metropolitana de la Ciudad de México
+15087,Estado de México,Temoaya,Zona metropolitana de Toluca
+15089,Estado de México,Tenango del Aire,Zona metropolitana de la Ciudad de México
+15090,Estado de México,Tenango del Valle,Zona metropolitana de Toluca
+15091,Estado de México,Teoloyucan,Zona metropolitana de la Ciudad de México
+15092,Estado de México,Teotihuacán,Zona metropolitana de la Ciudad de México
+15093,Estado de México,Tepetlaoxtoc,Zona metropolitana de la Ciudad de México
+15094,Estado de México,Tepetlixpa,Zona conurbada de Ozumba
+15095,Estado de México,Tepotzotlán,Zona metropolitana de la Ciudad de México
+15098,Estado de México,Texcalyacac,Zona conurbada de Tianguistenco
+15099,Estado de México,Texcoco,Zona metropolitana de la Ciudad de México
+15100,Estado de México,Tezoyuca,Zona metropolitana de la Ciudad de México
+15101,Estado de México,Tianguistenco,Zona conurbada de Tianguistenco
+15103,Estado de México,Tlalmanalco,Zona metropolitana de la Ciudad de México
+15104,Estado de México,Tlalnepantla de Baz,Zona metropolitana de la Ciudad de México
+15106,Estado de México,Toluca,Zona metropolitana de Toluca
+15108,Estado de México,Tultepec,Zona metropolitana de la Ciudad de México
+15109,Estado de México,Tultitlán,Zona metropolitana de la Ciudad de México
+15115,Estado de México,Xonacatlán,Zona metropolitana de Toluca
+15118,Estado de México,Zinacantepec,Zona metropolitana de Toluca
+15120,Estado de México,Zumpango,Zona metropolitana de la Ciudad de México
+15121,Estado de México,Cuautitlán Izcalli,Zona metropolitana de la Ciudad de México
+15122,Estado de México,Valle de Chalco Solidaridad,Zona metropolitana de la Ciudad de México
+15125,Estado de México,Tonanitla,Zona metropolitana de la Ciudad de México
+16020,Michoacán,Cuitzeo,Zona conurbada de Moroleón-Uriangato
+16022,Michoacán,Charo,Zona metropolitana de Morelia
+16043,Michoacán,Jacona,Zona metropolitana de Zamora
+16045,Michoacán,Jiquilpan,Zona conurbada de Sahuayo
+16052,Michoacán,Lázaro Cárdenas,Zona conurbada de Lázaro Cárdenas
+16053,Michoacán,Morelia,Zona metropolitana de Morelia
+16069,Michoacán,La Piedad,Zona metropolitana de La Piedad-Pénjamo
+16076,Michoacán,Sahuayo,Zona conurbada de Sahuayo
+16088,Michoacán,Tarímbaro,Zona metropolitana de Morelia
+16102,Michoacán,Uruapan,Metrópoli municipal de Uruapan
+16108,Michoacán,Zamora,Zona metropolitana de Zamora
+17002,Morelos,Atlatlahucan,Zona metropolitana de Cuautla
+17004,Morelos,Ayala,Zona metropolitana de Cuautla
+17006,Morelos,Cuautla,Zona metropolitana de Cuautla
+17007,Morelos,Cuernavaca,Zona metropolitana de Cuernavaca
+17008,Morelos,Emiliano Zapata,Zona metropolitana de Cuernavaca
+17009,Morelos,Huitzilac,Zona metropolitana de Cuernavaca
+17011,Morelos,Jiutepec,Zona metropolitana de Cuernavaca
+17018,Morelos,Temixco,Zona metropolitana de Cuernavaca
+17020,Morelos,Tepoztlán,Zona metropolitana de Cuernavaca
+17028,Morelos,Xochitepec,Zona metropolitana de Cuernavaca
+17029,Morelos,Yautepec,Zona metropolitana de Cuernavaca
+17030,Morelos,Yecapixtla,Zona metropolitana de Cuautla
+17034,Morelos,Coatetelco,Zona metropolitana de Cuernavaca
+17035,Morelos,Xoxocotla,Zona metropolitana de Cuernavaca
+18008,Nayarit,Xalisco,Zona metropolitana de Tepic
+18017,Nayarit,Tepic,Zona metropolitana de Tepic
+18020,Nayarit,Bahía de Banderas,Zona metropolitana de Puerto Vallarta
+19006,Nuevo León,Apodaca,Zona metropolitana de Monterrey
+19009,Nuevo León,Cadereyta Jiménez,Zona metropolitana de Monterrey
+19010,Nuevo León,El Carmen,Zona metropolitana de Monterrey
+19012,Nuevo León,Ciénega de Flores,Zona metropolitana de Monterrey
+19018,Nuevo León,García,Zona metropolitana de Monterrey
+19019,Nuevo León,San Pedro Garza García,Zona metropolitana de Monterrey
+19021,Nuevo León,General Escobedo,Zona metropolitana de Monterrey
+19025,Nuevo León,General Zuazua,Zona metropolitana de Monterrey
+19026,Nuevo León,Guadalupe,Zona metropolitana de Monterrey
+19031,Nuevo León,Juárez,Zona metropolitana de Monterrey
+19039,Nuevo León,Monterrey,Zona metropolitana de Monterrey
+19041,Nuevo León,Pesquería,Zona metropolitana de Monterrey
+19045,Nuevo León,Salinas Victoria,Zona metropolitana de Monterrey
+19046,Nuevo León,San Nicolás de los Garza,Zona metropolitana de Monterrey
+19048,Nuevo León,Santa Catarina,Zona metropolitana de Monterrey
+19049,Nuevo León,Santiago,Zona metropolitana de Monterrey
+20023,Oaxaca,Cuilápam de Guerrero,Zona metropolitana de Oaxaca
+20030,Oaxaca,El Espinal,Zona conurbada de Juchitán
+20043,Oaxaca,Juchitán de Zaragoza,Zona conurbada de Juchitán
+20045,Oaxaca,Magdalena Apasco,Zona metropolitana de Oaxaca
+20063,Oaxaca,Nazareno Etla,Zona metropolitana de Oaxaca
+20067,Oaxaca,Oaxaca de Juárez,Zona metropolitana de Oaxaca
+20079,Oaxaca,Salina Cruz,Zona conurbada de Salina Cruz
+20083,Oaxaca,San Agustín de las Juntas,Zona metropolitana de Oaxaca
+20087,Oaxaca,San Agustín Yatareni,Zona metropolitana de Oaxaca
+20091,Oaxaca,San Andrés Huayápam,Zona metropolitana de Oaxaca
+20107,Oaxaca,San Antonio de la Cal,Zona metropolitana de Oaxaca
+20115,Oaxaca,San Bartolo Coyotepec,Zona metropolitana de Oaxaca
+20124,Oaxaca,San Blas Atempa,Zona conurbada de Tehuantepec
+20157,Oaxaca,San Jacinto Amilpas,Zona metropolitana de Oaxaca
+20174,Oaxaca,Ánimas Trujano,Zona metropolitana de Oaxaca
+20227,Oaxaca,San Lorenzo Cacaotepec,Zona metropolitana de Oaxaca
+20293,Oaxaca,San Pablo Etla,Zona metropolitana de Oaxaca
+20308,Oaxaca,San Pedro Huilotepec,Zona conurbada de Salina Cruz
+20338,Oaxaca,Villa de Etla,Zona metropolitana de Oaxaca
+20342,Oaxaca,San Raymundo Jalpan,Zona metropolitana de Oaxaca
+20350,Oaxaca,San Sebastián Tutla,Zona metropolitana de Oaxaca
+20375,Oaxaca,Santa Cruz Amilpas,Zona metropolitana de Oaxaca
+20385,Oaxaca,Santa Cruz Xoxocotlán,Zona metropolitana de Oaxaca
+20390,Oaxaca,Santa Lucía del Camino,Zona metropolitana de Oaxaca
+20399,Oaxaca,Santa María Atzompa,Zona metropolitana de Oaxaca
+20403,Oaxaca,Santa María Coyotepec,Zona metropolitana de Oaxaca
+20409,Oaxaca,Santa María del Tule,Zona metropolitana de Oaxaca
+20441,Oaxaca,Santa María Xadani,Zona conurbada de Juchitán
+20515,Oaxaca,Santo Domingo Tehuantepec,Zona conurbada de Tehuantepec
+20519,Oaxaca,Santo Domingo Tomaltepec,Zona metropolitana de Oaxaca
+20539,Oaxaca,Soledad Etla,Zona metropolitana de Oaxaca
+20553,Oaxaca,Tlalixtac de Cabrera,Zona metropolitana de Oaxaca
+20565,Oaxaca,Villa de Zaachila,Zona metropolitana de Oaxaca
+21001,Puebla,Acajete,Zona metropolitana de Puebla-Tlaxcala
+21015,Puebla,Amozoc,Zona metropolitana de Puebla-Tlaxcala
+21034,Puebla,Coronango,Zona metropolitana de Puebla-Tlaxcala
+21041,Puebla,Cuautlancingo,Zona metropolitana de Puebla-Tlaxcala
+21048,Puebla,Chiautzingo,Zona metropolitana de San Martín Texmelucan
+21054,Puebla,Chignautla,Zona conurbada de Teziutlán
+21071,Puebla,Huauchinango,Zona conurbada de Huauchinango
+21074,Puebla,Huejotzingo,Zona metropolitana de San Martín Texmelucan
+21090,Puebla,Juan C. Bonilla,Zona metropolitana de Puebla-Tlaxcala
+21091,Puebla,Juan Galindo,Zona conurbada de Huauchinango
+21106,Puebla,Ocoyucan,Zona metropolitana de Puebla-Tlaxcala
+21114,Puebla,Puebla,Zona metropolitana de Puebla-Tlaxcala
+21119,Puebla,San Andrés Cholula,Zona metropolitana de Puebla-Tlaxcala
+21122,Puebla,San Felipe Teotlalcingo,Zona metropolitana de San Martín Texmelucan
+21125,Puebla,San Gregorio Atzompa,Zona metropolitana de Puebla-Tlaxcala
+21132,Puebla,San Martín Texmelucan,Zona metropolitana de San Martín Texmelucan
+21136,Puebla,San Miguel Xoxtla,Zona metropolitana de Puebla-Tlaxcala
+21140,Puebla,San Pedro Cholula,Zona metropolitana de Puebla-Tlaxcala
+21143,Puebla,San Salvador el Verde,Zona metropolitana de San Martín Texmelucan
+21149,Puebla,Santiago Miahuatlán,Zona metropolitana de Tehuacán
+21156,Puebla,Tehuacán,Zona metropolitana de Tehuacán
+21163,Puebla,Tepatlaxco de Hidalgo,Zona metropolitana de Puebla-Tlaxcala
+21174,Puebla,Teziutlán,Zona conurbada de Teziutlán
+21181,Puebla,Tlaltenango,Zona metropolitana de Puebla-Tlaxcala
+22006,Querétaro,Corregidora,Zona metropolitana de Querétaro
+22008,Querétaro,Huimilpan,Zona metropolitana de Querétaro
+22011,Querétaro,El Marqués,Zona metropolitana de Querétaro
+22014,Querétaro,Querétaro,Zona metropolitana de Querétaro
+23003,Quintana Roo,Isla Mujeres,Zona metropolitana de Cancún
+23004,Quintana Roo,Othón P. Blanco,Metrópoli municipal de Chetumal
+23005,Quintana Roo,Benito Juárez,Zona metropolitana de Cancún
+23008,Quintana Roo,Solidaridad,Metrópoli municipal de Playa del Carmen
+24011,San Luis Potosí,Ciudad Fernández,Zona conurbada de Rioverde
+24020,San Luis Potosí,Matehuala,Zona conurbada de Matehuala
+24024,San Luis Potosí,Rioverde,Zona conurbada de Rioverde
+24028,San Luis Potosí,San Luis Potosí,Zona metropolitana de San Luis Potosí
+24035,San Luis Potosí,Soledad de Graciano Sánchez,Zona metropolitana de San Luis Potosí
+24048,San Luis Potosí,Villa de la Paz,Zona conurbada de Matehuala
+25001,Sinaloa,Ahome,Metrópoli municipal de Los Mochis
+25006,Sinaloa,Culiacán,Metrópoli municipal de Culiacán
+25012,Sinaloa,Mazatlán,Metrópoli municipal de Mazatlán
+26017,Sonora,Caborca,Zona conurbada de Caborca
+26018,Sonora,Cajeme,Metrópoli municipal de Ciudad Obregón
+26025,Sonora,Empalme,Zona metropolitana de Guaymas
+26029,Sonora,Guaymas,Zona metropolitana de Guaymas
+26030,Sonora,Hermosillo,Metrópoli municipal de Hermosillo
+26043,Sonora,Nogales,Metrópoli municipal de Nogales
+26047,Sonora,Pitiquito,Zona conurbada de Caborca
+27004,Tabasco,Centro,Zona metropolitana de Villahermosa
+27013,Tabasco,Nacajuca,Zona metropolitana de Villahermosa
+28003,Tamaulipas,Altamira,Zona metropolitana de Tampico
+28009,Tamaulipas,Ciudad Madero,Zona metropolitana de Tampico
+28022,Tamaulipas,Matamoros,Metrópoli municipal de Matamoros
+28027,Tamaulipas,Nuevo Laredo,Metrópoli municipal de Nuevo Laredo
+28032,Tamaulipas,Reynosa,Zona metropolitana de Reynosa
+28033,Tamaulipas,Río Bravo,Zona metropolitana de Reynosa
+28038,Tamaulipas,Tampico,Zona metropolitana de Tampico
+28041,Tamaulipas,Victoria,Metrópoli municipal de Ciudad Victoria
+29001,Tlaxcala,Amaxac de Guerrero,Zona metropolitana de Tlaxcala-Apizaco
+29002,Tlaxcala,Apetatitlán de Antonio Carvajal,Zona metropolitana de Tlaxcala-Apizaco
+29003,Tlaxcala,Atlangatepec,Zona metropolitana de Tlaxcala-Apizaco
+29005,Tlaxcala,Apizaco,Zona metropolitana de Tlaxcala-Apizaco
+29009,Tlaxcala,Cuaxomulco,Zona metropolitana de Tlaxcala-Apizaco
+29010,Tlaxcala,Chiautempan,Zona metropolitana de Tlaxcala-Apizaco
+29011,Tlaxcala,Muñoz de Domingo Arenas,Zona metropolitana de Tlaxcala-Apizaco
+29013,Tlaxcala,Huamantla,Zona conurbada de Huamantla
+29015,Tlaxcala,Ixtacuixtla de Mariano Matamoros,Zona metropolitana de Tlaxcala-Apizaco
+29016,Tlaxcala,Ixtenco,Zona conurbada de Huamantla
+29017,Tlaxcala,Mazatecochco de José María Morelos,Zona metropolitana de Puebla-Tlaxcala
+29018,Tlaxcala,Contla de Juan Cuamatzi,Zona metropolitana de Tlaxcala-Apizaco
+29022,Tlaxcala,Acuamanala de Miguel Hidalgo,Zona metropolitana de Puebla-Tlaxcala
+29024,Tlaxcala,Panotla,Zona metropolitana de Tlaxcala-Apizaco
+29025,Tlaxcala,San Pablo del Monte,Zona metropolitana de Puebla-Tlaxcala
+29026,Tlaxcala,Santa Cruz Tlaxcala,Zona metropolitana de Tlaxcala-Apizaco
+29027,Tlaxcala,Tenancingo,Zona metropolitana de Puebla-Tlaxcala
+29028,Tlaxcala,Teolocholco,Zona metropolitana de Puebla-Tlaxcala
+29029,Tlaxcala,Tepeyanco,Zona metropolitana de Puebla-Tlaxcala
+29031,Tlaxcala,Tetla de la Solidaridad,Zona metropolitana de Tlaxcala-Apizaco
+29032,Tlaxcala,Tetlatlahuca,Zona metropolitana de Puebla-Tlaxcala
+29033,Tlaxcala,Tlaxcala,Zona metropolitana de Tlaxcala-Apizaco
+29034,Tlaxcala,Tlaxco,Zona metropolitana de Tlaxcala-Apizaco
+29035,Tlaxcala,Tocatlán,Zona metropolitana de Tlaxcala-Apizaco
+29036,Tlaxcala,Totolac,Zona metropolitana de Tlaxcala-Apizaco
+29038,Tlaxcala,Tzompantepec,Zona metropolitana de Tlaxcala-Apizaco
+29039,Tlaxcala,Xaloztoc,Zona metropolitana de Tlaxcala-Apizaco
+29041,Tlaxcala,Papalotla de Xicohténcatl,Zona metropolitana de Puebla-Tlaxcala
+29042,Tlaxcala,Xicohtzinco,Zona metropolitana de Puebla-Tlaxcala
+29043,Tlaxcala,Yauhquemehcan,Zona metropolitana de Tlaxcala-Apizaco
+29044,Tlaxcala,Zacatelco,Zona metropolitana de Puebla-Tlaxcala
+29048,Tlaxcala,La Magdalena Tlaltelulco,Zona metropolitana de Tlaxcala-Apizaco
+29049,Tlaxcala,San Damián Texóloc,Zona metropolitana de Tlaxcala-Apizaco
+29050,Tlaxcala,San Francisco Tetlanohcan,Zona metropolitana de Tlaxcala-Apizaco
+29051,Tlaxcala,San Jerónimo Zacualpan,Zona metropolitana de Puebla-Tlaxcala
+29053,Tlaxcala,San Juan Huactzinco,Zona metropolitana de Puebla-Tlaxcala
+29054,Tlaxcala,San Lorenzo Axocomanitla,Zona metropolitana de Puebla-Tlaxcala
+29056,Tlaxcala,Santa Ana Nopalucan,Zona metropolitana de Tlaxcala-Apizaco
+29058,Tlaxcala,Santa Catarina Ayometla,Zona metropolitana de Puebla-Tlaxcala
+29059,Tlaxcala,Santa Cruz Quilehtla,Zona metropolitana de Puebla-Tlaxcala
+29060,Tlaxcala,Santa Isabel Xiloxoxtla,Zona metropolitana de Tlaxcala-Apizaco
+30001,Veracruz,Acajete,Zona metropolitana de Xalapa
+30003,Veracruz,Acayucan,Zona conurbada de Acayucan
+30006,Veracruz,Acultzingo,Zona metropolitana de Orizaba
+30014,Veracruz,Amatlán de los Reyes,Zona metropolitana de Córdoba
+30026,Veracruz,Banderilla,Zona metropolitana de Xalapa
+30028,Veracruz,Boca del Río,Zona metropolitana de Veracruz
+30030,Veracruz,Camerino Z. Mendoza,Zona metropolitana de Orizaba
+30036,Veracruz,Coacoatzintla,Zona metropolitana de Xalapa
+30038,Veracruz,Coatepec,Zona metropolitana de Xalapa
+30039,Veracruz,Coatzacoalcos,Zona metropolitana de Coatzacoalcos
+30040,Veracruz,Coatzintla,Zona metropolitana de Poza Rica
+30044,Veracruz,Córdoba,Zona metropolitana de Córdoba
+30048,Veracruz,Cosoleacaque,Zona metropolitana de Minatitlán
+30059,Veracruz,Chinameca,Zona metropolitana de Minatitlán
+30065,Veracruz,Emiliano Zapata,Zona metropolitana de Xalapa
+30068,Veracruz,Fortín,Zona metropolitana de Córdoba
+30074,Veracruz,Huiloapan de Cuauhtémoc,Zona metropolitana de Orizaba
+30081,Veracruz,Ixhuatlancillo,Zona metropolitana de Orizaba
+30082,Veracruz,Ixhuatlán del Sureste,Zona metropolitana de Coatzacoalcos
+30085,Veracruz,Ixtaczoquitlán,Zona metropolitana de Orizaba
+30087,Veracruz,Xalapa,Zona metropolitana de Xalapa
+30090,Veracruz,Jamapa,Zona metropolitana de Veracruz
+30092,Veracruz,Xico,Zona metropolitana de Xalapa
+30093,Veracruz,Jilotepec,Zona metropolitana de Xalapa
+30098,Veracruz,Magdalena,Zona metropolitana de Orizaba
+30099,Veracruz,Maltrata,Zona metropolitana de Orizaba
+30100,Veracruz,Manlio Fabio Altamirano,Zona metropolitana de Veracruz
+30101,Veracruz,Mariano Escobedo,Zona metropolitana de Orizaba
+30105,Veracruz,Medellín de Bravo,Zona metropolitana de Veracruz
+30108,Veracruz,Minatitlán,Zona metropolitana de Minatitlán
+30113,Veracruz,Naranjal,Zona metropolitana de Córdoba
+30115,Veracruz,Nogales,Zona metropolitana de Orizaba
+30116,Veracruz,Oluta,Zona conurbada de Acayucan
+30118,Veracruz,Orizaba,Zona metropolitana de Orizaba
+30120,Veracruz,Oteapan,Zona metropolitana de Minatitlán
+30123,Veracruz,Pánuco,Zona metropolitana de Tampico
+30131,Veracruz,Poza Rica de Hidalgo,Zona metropolitana de Poza Rica
+30133,Veracruz,Pueblo Viejo,Zona metropolitana de Tampico
+30135,Veracruz,Rafael Delgado,Zona metropolitana de Orizaba
+30136,Veracruz,Rafael Lucio,Zona metropolitana de Xalapa
+30138,Veracruz,Río Blanco,Zona metropolitana de Orizaba
+30140,Veracruz,San Andrés Tenejapan,Zona metropolitana de Orizaba
+30145,Veracruz,Soconusco,Zona conurbada de Acayucan
+30175,Veracruz,Tihuatlán,Zona metropolitana de Poza Rica
+30182,Veracruz,Tlalnelhuayocan,Zona metropolitana de Xalapa
+30185,Veracruz,Tlilapan,Zona metropolitana de Orizaba
+30193,Veracruz,Veracruz,Zona metropolitana de Veracruz
+30196,Veracruz,Yanga,Zona metropolitana de Córdoba
+30199,Veracruz,Zaragoza,Zona metropolitana de Minatitlán
+30206,Veracruz,Nanchital de Lázaro Cárdenas del Río,Zona metropolitana de Coatzacoalcos
+31002,Yucatán,Acanceh,Zona metropolitana de Mérida
+31013,Yucatán,Conkal,Zona metropolitana de Mérida
+31020,Yucatán,Chicxulub Pueblo,Zona metropolitana de Mérida
+31021,Yucatán,Chichimilá,Zona conurbada de Valladolid
+31038,Yucatán,Hunucmá,Zona metropolitana de Mérida
+31039,Yucatán,Ixil,Zona metropolitana de Mérida
+31041,Yucatán,Kanasín,Zona metropolitana de Mérida
+31050,Yucatán,Mérida,Zona metropolitana de Mérida
+31063,Yucatán,Samahil,Zona metropolitana de Mérida
+31090,Yucatán,Timucuy,Zona metropolitana de Mérida
+31093,Yucatán,Tixkokob,Zona metropolitana de Mérida
+31095,Yucatán,Tixpéhual,Zona metropolitana de Mérida
+31099,Yucatán,Uayma,Zona conurbada de Valladolid
+31100,Yucatán,Ucú,Zona metropolitana de Mérida
+31101,Yucatán,Umán,Zona metropolitana de Mérida
+31102,Yucatán,Valladolid,Zona conurbada de Valladolid
+32017,Zacatecas,Guadalupe,Zona metropolitana de Zacatecas-Guadalupe
+32032,Zacatecas,Morelos,Zona metropolitana de Zacatecas-Guadalupe
+32050,Zacatecas,Vetagrande,Zona metropolitana de Zacatecas-Guadalupe
+32056,Zacatecas,Zacatecas,Zona metropolitana de Zacatecas-Guadalupe
+32057,Zacatecas,Trancoso,Zona metropolitana de Zacatecas-Guadalupe

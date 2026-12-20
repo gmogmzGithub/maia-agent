@@ -10,6 +10,7 @@ from django.test import Client
 from django.utils import timezone
 
 from datalayer.conversations import receive_message
+from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.inventory import search_inventory
 from datalayer.models import (
     Closing, Conversation, Execution, Message, OfferClosure, PhysicalProperty, Property, User,
@@ -102,6 +103,49 @@ def test_municipalities_track_public_availability_and_distinguish_states():
         offer=old, period=old.commercialization_round, closing=closing, closed_at=timezone.now(),
     )
     assert locations() == [("Benito Juárez", "Ciudad de México"), ("Torreón", "Coahuila")]
+
+
+@pytest.mark.parametrize(
+    ("state", "municipality", "expected"),
+    [
+        ("Jalisco", "Zapopan", "Zona metropolitana de Guadalajara"),
+        ("Nuevo León", "San Pedro Garza Garcia", "Zona metropolitana de Monterrey"),
+        ("Nuevo León", "Apodaca", "Zona metropolitana de Monterrey"),
+        ("Coahuila", "Torreón", "Zona metropolitana de La Laguna"),
+        ("Durango", "Gómez Palacio", "Zona metropolitana de La Laguna"),
+        ("Ciudad de México", "Benito Juárez", "Zona metropolitana de la Ciudad de México"),
+        ("Quintana Roo", "Benito Juárez", "Zona metropolitana de Cancún"),
+        ("Jalisco", "Tapalpa", None),
+    ],
+)
+def test_municipality_metropolises_use_municipality_and_state(state, municipality, expected):
+    assert municipality_metropolis(state, municipality) == expected
+
+
+def test_property_types_track_public_availability_and_filter_equivalents():
+    def offer(kind, *, subtype="", published=True):
+        return Property.objects.create(
+            title=kind, operation="sale", kind=kind, subtype=subtype, municipality="Zapopan",
+            neighborhood="Centro", price=100, published=published,
+        )
+
+    condominium = offer("condominium")
+    lot = offer("land", subtype="Terreno comercial")
+    office = offer("office", published=False)
+    client = Client()
+
+    def types():
+        response = client.get("/api/properties/types")
+        assert response.status_code == 200
+        return {row["kind"] for row in response.json()}
+
+    assert types() == {"house", "condominium", "land", "commercial_land"}
+    assert client.get("/api/properties", {"kind": "house"}).json()["results"][0]["id"] == condominium.pk
+    assert client.get("/api/properties", {"kind": "commercial_land"}).json()["results"][0]["id"] == lot.pk
+
+    Property.objects.filter(pk=condominium.pk).update(withdrawn_at=timezone.now())
+    Property.objects.filter(pk=office.pk).update(published=True)
+    assert types() == {"land", "commercial_land", "office"}
 
 
 def test_filters_unknowns_pagination_and_private_data(home):

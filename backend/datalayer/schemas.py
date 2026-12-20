@@ -151,6 +151,12 @@ class SearchResult(Schema):
 class PublicMunicipality(Schema):
     municipality: str
     state: str
+    metropolis: str | None = None
+
+
+class PublicPropertyType(Schema):
+    kind: Kind
+    label: str
 
 
 class MessageInput(Schema):

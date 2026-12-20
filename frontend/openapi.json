@@ -392,6 +392,29 @@
         }
       }
     },
+    "/api/properties/types": {
+      "get": {
+        "operationId": "core_api_public_property_types",
+        "summary": "Property Types",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicPropertyType"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/properties/{property_id}": {
       "get": {
         "operationId": "core_api_property_detail",
@@ -2778,6 +2801,17 @@
           "state": {
             "title": "State",
             "type": "string"
+          },
+          "metropolis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metropolis"
           }
         },
         "required": [
@@ -2785,6 +2819,45 @@
           "state"
         ],
         "title": "PublicMunicipality",
+        "type": "object"
+      },
+      "PublicPropertyType": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "apartment",
+              "warehouse",
+              "house",
+              "condominium",
+              "mixed_house",
+              "duplex",
+              "building",
+              "orchard",
+              "urban_income",
+              "retail",
+              "mall_retail",
+              "industrial",
+              "office",
+              "country_house",
+              "ranch",
+              "land",
+              "commercial_land",
+              "industrial_land",
+              "villa"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PublicPropertyType",
         "type": "object"
       },
       "Characteristics": {

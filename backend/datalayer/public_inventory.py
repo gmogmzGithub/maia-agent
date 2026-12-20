@@ -7,6 +7,8 @@ from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 from datalayer.capture_approval import active_agreement
+from datalayer.capture_catalog import KINDS
+from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.models import Property, normalize_zone
 from datalayer.schemas import SearchCriteria
 
@@ -18,6 +20,13 @@ OPTIONAL_FILTERS = {
     "furnished": ("furnished", "exact"),
     "accepts_pets": ("accepts_pets", "exact"),
     "near_schools": ("near_schools", "exact"),
+}
+
+
+KIND_EQUIVALENTS = {
+    "condominium": ("house", "Casa en condominio"),
+    "commercial_land": ("land", "Terreno comercial"),
+    "industrial_land": ("land", "Terreno industrial"),
 }
 
 
@@ -91,12 +100,27 @@ def public_offer(property_id):
 
 
 def public_municipalities():
-    return (
+    places = (
         public_inventory()
         .exclude(municipality="")
         .order_by("municipality", "state")
         .values("municipality", "state")
     )
+    return [
+        {**place, "metropolis": municipality_metropolis(place["state"], place["municipality"])}
+        for place in places
+    ]
+
+
+def public_property_types():
+    pairs = set(public_inventory().order_by("kind", "subtype").values_list("kind", "subtype"))
+    available = {kind for kind, _ in pairs}
+    for kind, (base, subtype) in KIND_EQUIVALENTS.items():
+        if kind in available:
+            available.add(base)
+        if (base, subtype) in pairs:
+            available.add(kind)
+    return [{"kind": kind, "label": label} for kind, (label, _) in KINDS.items() if kind in available]
 
 
 def read_public_offer(property_id):
@@ -199,18 +223,13 @@ def search_inventory(criteria: SearchCriteria, offset=0):
         value = getattr(criteria, field)
         if value is not None:
             query = query.filter(**{field: value})
-    equivalents = {
-        "condominium": ("house", "Casa en condominio"),
-        "commercial_land": ("land", "Terreno comercial"),
-        "industrial_land": ("land", "Terreno industrial"),
-    }
-    if criteria.kind in equivalents:
-        base, subtype = equivalents[criteria.kind]
+    if criteria.kind in KIND_EQUIVALENTS:
+        base, subtype = KIND_EQUIVALENTS[criteria.kind]
         query = query.filter(Q(kind=criteria.kind) | Q(kind=base, subtype=subtype))
     elif criteria.kind:
         query = query.filter(
             Q(kind=criteria.kind)
-            | Q(kind__in=[key for key, (base, _) in equivalents.items() if base == criteria.kind])
+            | Q(kind__in=[key for key, (base, _) in KIND_EQUIVALENTS.items() if base == criteria.kind])
         )
     if criteria.currency or criteria.min_price is not None or criteria.max_price is not None:
         query = query.filter(price_visible=True, currency=criteria.currency or "MXN")

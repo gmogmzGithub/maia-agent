@@ -20,7 +20,7 @@ from datalayer.access import commercial_properties
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.inventory import managed_property, save_property, set_publication
 from datalayer.models import Conversation, Property
-from datalayer.public_inventory import public_municipalities, read_public_offer, search_inventory
+from datalayer.public_inventory import public_municipalities, public_property_types, read_public_offer, search_inventory
 from datalayer.schemas import (
     ConversationOutput,
     ManagedProperty,
@@ -29,6 +29,7 @@ from datalayer.schemas import (
     PublicationInput,
     PublicMunicipality,
     PublicProperty,
+    PublicPropertyType,
     SearchCriteria,
     SearchResult,
 )
@@ -90,7 +91,12 @@ def properties(request, filters: Query[SearchCriteria], offset: int = 0):
 
 @api.get("/properties/municipalities", response=list[PublicMunicipality], operation_id="core_api_public_municipalities")
 def property_municipalities(request):
-    return list(public_municipalities())
+    return public_municipalities()
+
+
+@api.get("/properties/types", response=list[PublicPropertyType], operation_id="core_api_public_property_types")
+def property_types(request):
+    return public_property_types()
 
 
 @api.get(
