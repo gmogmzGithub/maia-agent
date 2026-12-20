@@ -5,8 +5,20 @@ from unittest.mock import Mock
 from django.test import Client
 
 from datalayer.models import Capture, Property
+from harness.property_description import description_facts, suggest_description
 
 PATH = "/api/capture/description-suggestion"
+
+
+def test_one_measure_is_reported_without_adding_details(monkeypatch):
+    model = Mock()
+    monkeypatch.setattr("harness.property_description.anthropic.Anthropic", model)
+    apartment = description_facts({"kind": "apartment", "bedrooms": 1})
+    land = description_facts({"kind": "land", "land_m2": 230})
+
+    assert suggest_description(apartment) == "Departamento con 1 recámara."
+    assert suggest_description(land) == "Terreno de 230 m²."
+    model.assert_not_called()
 
 
 def test_guest_gets_a_draft_without_saving_or_sending_private_fields(settings, monkeypatch):
