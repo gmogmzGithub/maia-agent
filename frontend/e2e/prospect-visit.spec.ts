@@ -124,7 +124,7 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
       const website = await prospect.newPage();
       website.setDefaultTimeout(10_000);
       await website.goto("/#inventario");
-      await website.getByLabel("Municipio").fill(municipality);
+      await website.getByLabel("Municipio").selectOption({ label: municipality });
       await website.getByRole("button", { name: /^Buscar/ }).click();
       await website.getByRole("link", { name: title, exact: true }).click();
       await expect(website).toHaveURL(/\/propiedades\/\d+$/);

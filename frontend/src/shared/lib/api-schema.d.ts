@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/properties/municipalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Property Municipalities */
+        get: operations["core_api_public_municipalities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/properties/{property_id}": {
         parameters: {
             query?: never;
@@ -894,6 +911,13 @@ export interface components {
             next_offset: number | null;
             criteria: components["schemas"]["SearchCriteria"];
         };
+        /** PublicMunicipality */
+        PublicMunicipality: {
+            /** Municipality */
+            municipality: string;
+            /** State */
+            state: string;
+        };
         /** Characteristics */
         Characteristics: {
             /** Bedrooms */
@@ -1679,6 +1703,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+        };
+    };
+    core_api_public_municipalities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMunicipality"][];
                 };
             };
         };

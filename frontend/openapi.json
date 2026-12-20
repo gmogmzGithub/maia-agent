@@ -369,6 +369,29 @@
         }
       }
     },
+    "/api/properties/municipalities": {
+      "get": {
+        "operationId": "core_api_public_municipalities",
+        "summary": "Property Municipalities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicMunicipality"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/properties/{property_id}": {
       "get": {
         "operationId": "core_api_property_detail",
@@ -2744,6 +2767,24 @@
           "criteria"
         ],
         "title": "SearchResult",
+        "type": "object"
+      },
+      "PublicMunicipality": {
+        "properties": {
+          "municipality": {
+            "title": "Municipality",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "municipality",
+          "state"
+        ],
+        "title": "PublicMunicipality",
         "type": "object"
       },
       "Characteristics": {

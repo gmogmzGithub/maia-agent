@@ -5,6 +5,47 @@ import { django } from "./lab";
 
 const listing = "/propiedades/casas-en-zapopan";
 
+test("el selector incorpora municipios publicados y limpia el filtro al quedar sin ofertas", async ({ page }) => {
+  await page.goto("/#inventario");
+  const inventory = page.locator("#inventario");
+  const municipality = inventory.getByRole("combobox", { name: "Municipio" });
+  const all = municipality.getByRole("option", { name: "Todo México", exact: true });
+  const city = "Municipio E2E";
+  const first = municipality.getByRole("option", { name: `${city}, Coahuila`, exact: true });
+  const second = municipality.getByRole("option", { name: `${city}, Aguascalientes`, exact: true });
+  await expect(all).toBeAttached();
+  await expect(first).toHaveCount(0);
+
+  const [firstOffer, secondOffer] = django(
+    'from datalayer.models import Property; '
+    + `print(*[Property.objects.create(title=state, operation="sale", kind="house", municipality="${city}", `
+    + 'state=state, neighborhood="Centro", price=100, published=True).pk '
+    + 'for state in ("Coahuila", "Aguascalientes")])',
+  ).split(" ").map(Number);
+  try {
+    await expect(first).toBeAttached();
+    await expect(second).toBeAttached();
+    await municipality.selectOption({ label: `${city}, Coahuila` });
+    await inventory.getByRole("button", { name: "Buscar" }).click();
+    await expect(inventory.getByRole("link", { name: "Coahuila", exact: true })).toBeVisible();
+    await expect(inventory.getByRole("link", { name: "Aguascalientes", exact: true })).toHaveCount(0);
+
+    const reset = page.waitForResponse((response) => {
+      const { pathname, searchParams } = new URL(response.url());
+      return pathname === "/api/properties" && response.ok() && !searchParams.has("municipality");
+    });
+    django(`from datalayer.models import Property; Property.objects.filter(pk=${firstOffer}).update(published=False)`);
+    await expect(first).toHaveCount(0);
+    await expect(municipality).toHaveValue("");
+    await reset;
+    await expect(municipality.getByRole("option", { name: city, exact: true })).toBeAttached();
+  } finally {
+    django(
+      `from datalayer.models import Property; Property.objects.filter(pk__in=[${firstOffer}, ${secondOffer}]).update(published=False)`,
+    );
+  }
+});
+
 test("la navegación y los formularios principales caben en un móvil estrecho", async ({ browser, baseURL }) => {
   const mobile = await browser.newContext({ baseURL, viewport: { width: 320, height: 700 }, hasTouch: true });
   try {

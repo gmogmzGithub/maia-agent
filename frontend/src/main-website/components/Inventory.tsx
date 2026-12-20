@@ -7,9 +7,36 @@ import MoneyInput from "@/shared/components/MoneyInput";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type SearchResult } from "@/shared/lib/api";
+import type { components } from "@/shared/lib/api-schema";
 import type { Catalog } from "@/shared/lib/capture";
 import PropertyCard from "@/shared/components/PropertyCard";
 import "@/main-website/styles/inventory.css";
+
+type Municipality = components["schemas"]["PublicMunicipality"];
+const municipalityOrder = new Intl.Collator("es-MX");
+
+function municipalityKey({ municipality, state }: Municipality) {
+  return JSON.stringify([municipality, state]);
+}
+
+function municipalityOptions(municipalities: Municipality[]) {
+  const counts = new Map<string, number>();
+  for (const { municipality } of municipalities) {
+    counts.set(municipality, (counts.get(municipality) ?? 0) + 1);
+  }
+  return [["", "Todo México"] as const, ...municipalities.map((place) => [
+    municipalityKey(place),
+    counts.get(place.municipality) === 1
+      ? place.municipality
+      : `${place.municipality}, ${place.state || "estado sin indicar"}`,
+  ] as const)];
+}
+
+const basicKinds = {
+  house: { label: "Casa" },
+  apartment: { label: "Departamento" },
+  land: { label: "Terreno" },
+};
 
 export default function Inventory() {
   const reads = useRef(0);
@@ -18,6 +45,8 @@ export default function Inventory() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [municipality, setMunicipality] = useState("");
+  const [municipalities, setMunicipalities] = useState<Municipality[] | null>(null);
   const [currency, setCurrency] = useState("MXN");
   const [page, setPage] = useState(0);
   const load = useCallback(
@@ -37,13 +66,14 @@ export default function Inventory() {
         );
         setPage(offset);
       } catch (e) {
+        if (read !== reads.current) return;
         setError(
           e instanceof Error
             ? e.message
             : "No pudimos consultar el inventario.",
         );
       } finally {
-        setLoading(false);
+        if (read === reads.current) setLoading(false);
       }
     },
     [],
@@ -65,6 +95,28 @@ export default function Inventory() {
     }
     if (read === reads.current) setResult({ ...data, results: [...new Map(results.map(row => [row.id, row])).values()] });
   }, !loading);
+
+  useLiveRefresh(async () => {
+    const places = await api<Municipality[]>("/properties/municipalities");
+    places.sort((a, b) => municipalityOrder.compare(a.municipality, b.municipality)
+      || municipalityOrder.compare(a.state, b.state));
+    const keys = new Set(places.map(municipalityKey));
+    setMunicipalities(places);
+    setMunicipality((selected) => selected && !keys.has(selected) ? "" : selected);
+  });
+
+  useEffect(() => {
+    if (!municipalities) return;
+    const params = new URLSearchParams(query);
+    const city = params.get("municipality");
+    const state = params.get("state") ?? "";
+    if (!city || municipalities.some((place) => place.municipality === city && place.state === state)) return;
+    params.delete("municipality");
+    params.delete("state");
+    const nextQuery = params.toString();
+    setQuery(nextQuery);
+    void load(nextQuery);
+  }, [load, municipalities, query]);
   return (
     <section id="inventario" className="inventory-section inventory-editorial">
       <div className="section-heading">
@@ -79,9 +131,15 @@ export default function Inventory() {
           e.preventDefault();
           const values = new FormData(e.currentTarget);
           const params = new URLSearchParams();
+          values.delete("municipality");
           values.forEach((v, k) => {
             if (String(v).trim()) params.set(k, String(v));
           });
+          const place = municipalities?.find((place) => municipalityKey(place) === municipality);
+          if (place) {
+            params.set("municipality", place.municipality);
+            params.set("state", place.state);
+          }
           if (params.get("operation") === "presale") {
             params.set("operation", "sale");
             params.set("is_presale", "true");
@@ -119,16 +177,11 @@ export default function Inventory() {
         </label>
         <label>
           Municipio
-          <input
-            name="municipality"
-            placeholder="Todo México"
-            list="municipalities"
-          />
-          <datalist id="municipalities">
-            {["Guadalajara", "Zapopan", "Tlaquepaque", "Tonalá"].map((x) => (
-              <option key={x}>{x}</option>
+          <select name="municipality" value={municipality} onChange={(event) => setMunicipality(event.target.value)}>
+            {municipalityOptions(municipalities ?? []).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
             ))}
-          </datalist>
+          </select>
         </label>
         <label>
           Moneda

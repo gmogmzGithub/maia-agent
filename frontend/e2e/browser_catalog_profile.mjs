@@ -35,7 +35,7 @@ async function open() {
   await page.goto("/#inventario");
   const inventory = page.locator("#inventario");
   const municipality = inventory.getByLabel("Municipio");
-  await municipality.fill("Zapopan");
+  await municipality.selectOption({ label: "Zapopan" });
   return { page, inventory, cards: inventory.locator(".property-grid").getByRole("article"),
     operation: inventory.getByLabel("Operación"),
     search: inventory.getByRole("button", { name: /^Buscar/ }),

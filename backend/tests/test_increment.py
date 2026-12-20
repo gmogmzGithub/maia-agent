@@ -7,10 +7,13 @@ import pytest
 from asgiref.sync import sync_to_async
 from django.db import connection, connections
 from django.test import Client
+from django.utils import timezone
 
 from datalayer.conversations import receive_message
 from datalayer.inventory import search_inventory
-from datalayer.models import Conversation, Execution, Message, Property, User
+from datalayer.models import (
+    Closing, Conversation, Execution, Message, OfferClosure, PhysicalProperty, Property, User,
+)
 from datalayer.schemas import SearchCriteria
 from harness.memory.context import build_messages
 from harness.runtime import attend
@@ -58,6 +61,47 @@ def browser():
 
 def post(client, path, payload, headers):
     return client.post(path, data=json.dumps(payload), content_type="application/json", **headers)
+
+
+def test_municipalities_track_public_availability_and_distinguish_states():
+    def offer(state, municipality, published=True, operation="sale"):
+        return Property.objects.create(
+            title=municipality, operation=operation, kind="house", state=state,
+            municipality=municipality, neighborhood="Centro", price=100, published=published,
+        )
+
+    primary = offer("Quintana Roo", "Benito Juárez")
+    old = offer("Quintana Roo", "Benito Juárez", operation="rent")
+    other = offer("Ciudad de México", "Benito Juárez")
+    torreon = offer("Coahuila", "Torreón", published=False)
+    withdrawn = offer("Aguascalientes", "Aguascalientes")
+    Property.objects.filter(pk=withdrawn.pk).update(withdrawn_at=timezone.now())
+    client = Client()
+
+    def locations():
+        response = client.get("/api/properties/municipalities")
+        assert response.status_code == 200
+        return [(row["municipality"], row["state"]) for row in response.json()]
+
+    assert locations() == [("Benito Juárez", "Ciudad de México"), ("Benito Juárez", "Quintana Roo")]
+    selected = client.get("/api/properties", {"municipality": "Benito Juárez", "state": "Ciudad de México"})
+    assert [row["id"] for row in selected.json()["results"]] == [other.pk]
+
+    Property.objects.filter(pk=primary.pk).update(published=False)
+    Property.objects.filter(pk=torreon.pk).update(published=True)
+    assert locations() == [
+        ("Benito Juárez", "Ciudad de México"), ("Benito Juárez", "Quintana Roo"), ("Torreón", "Coahuila"),
+    ]
+
+    closing = Closing.objects.create(
+        physical_property=PhysicalProperty.objects.create(),
+        offer=old, origin="current", author=User.objects.create_user("closing@example.invalid"),
+        status="confirmed",
+    )
+    OfferClosure.objects.create(
+        offer=old, period=old.commercialization_round, closing=closing, closed_at=timezone.now(),
+    )
+    assert locations() == [("Benito Juárez", "Ciudad de México"), ("Torreón", "Coahuila")]
 
 
 def test_filters_unknowns_pagination_and_private_data(home):

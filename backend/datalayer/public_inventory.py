@@ -90,6 +90,15 @@ def public_offer(property_id):
     return public_inventory().filter(pk=property_id).first()
 
 
+def public_municipalities():
+    return (
+        public_inventory()
+        .exclude(municipality="")
+        .order_by("municipality", "state")
+        .values("municipality", "state")
+    )
+
+
 def read_public_offer(property_id):
     offer = public_offer(property_id)
     return public_property(offer) if offer is not None else None

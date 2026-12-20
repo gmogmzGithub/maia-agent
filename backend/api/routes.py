@@ -20,13 +20,14 @@ from datalayer.access import commercial_properties
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.inventory import managed_property, save_property, set_publication
 from datalayer.models import Conversation, Property
-from datalayer.public_inventory import read_public_offer, search_inventory
+from datalayer.public_inventory import public_municipalities, read_public_offer, search_inventory
 from datalayer.schemas import (
     ConversationOutput,
     ManagedProperty,
     MessageInput,
     PropertyInput,
     PublicationInput,
+    PublicMunicipality,
     PublicProperty,
     SearchCriteria,
     SearchResult,
@@ -85,6 +86,11 @@ def properties(request, filters: Query[SearchCriteria], offset: int = 0):
     if offset < 0 or offset > 10000:
         raise HttpError(422, "Página inválida")
     return search_inventory(filters, offset)
+
+
+@api.get("/properties/municipalities", response=list[PublicMunicipality], operation_id="core_api_public_municipalities")
+def property_municipalities(request):
+    return list(public_municipalities())
 
 
 @api.get(
