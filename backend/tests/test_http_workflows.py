@@ -68,6 +68,7 @@ MANUAL_UNSUPPORTED_METHODS = [
     ("POST", "/api/location/points/00000000-0000-0000-0000-000000000001"),
     ("PUT", "/api/capture/account"),
     ("POST", "/api/capture/catalog"),
+    ("GET", "/api/capture/description-suggestion"),
     ("POST", "/api/capture/requests/00000000-0000-0000-0000-000000000001/contract"),
     ("POST", "/api/capture/videos/00000000-0000-0000-0000-000000000001"),
     ("POST", "/api/crm/captures"),
@@ -227,6 +228,7 @@ def test_unsupported_methods_do_not_mutate_records(admin_client, request, method
 
     standard_allow = {
         "api/auth/login": "POST", "api/auth/logout": "POST", "api/session": "GET",
+        "api/capture/description-suggestion": "POST",
         "api/capture/mail/webhook": "POST", "api/whatsapp/webhook": "GET, POST",
         "api/robots.txt": "GET, HEAD", "api/sitemap.xml": "GET, HEAD",
     }

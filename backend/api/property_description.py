@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 @endpoint
 def suggestion(request):
     if request.method != "POST":
-        return JsonResponse({"detail": "Método no permitido"}, status=405)
+        return JsonResponse({"detail": "Método no permitido"}, status=405, headers={"Allow": "POST"})
     facts = description_facts(body(request))
     if not settings.ANTHROPIC_API_KEY:
         return JsonResponse({"detail": "Maia aún no puede sugerir descripciones en este entorno."}, status=503)

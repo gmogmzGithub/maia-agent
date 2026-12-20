@@ -1573,6 +1573,7 @@
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/location/points/00000000-0000-0000-0000-000000000001]",
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[PUT-/api/capture/account]",
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/catalog]",
+        "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[GET-/api/capture/description-suggestion]",
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/requests/00000000-0000-0000-0000-000000000001/contract]",
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/capture/videos/00000000-0000-0000-0000-000000000001]",
         "tests/test_http_workflows.py::test_unsupported_methods_do_not_mutate_records[POST-/api/crm/captures]",
