@@ -42,9 +42,28 @@ export default function CalendarConnect({ advisorId, active = true }: { advisorI
     }
   }
   useLiveRefresh(load, active && !busy);
+  const pending = value?.pending;
+  const status = value?.connected
+    ? value.email
+    : pending
+      ? "Autorizado por Google, falta confirmar"
+      : "Sin conexión";
   return (
     <div className="calendar-connection">
-      <p>Google Calendar: {value?.connected ? value.email : "Sin conexión"}</p>
+      <p>Google Calendar: {status}</p>
+      {pending && (
+        <div className="notice">
+          <p>Confirma el calendario principal de <strong>{pending.email}</strong> para este asesor.</p>
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy}
+            onClick={() => void act("confirm", { authorization_id: pending.id })}
+          >
+            Confirmar cuenta del asesor
+          </button>
+        </div>
+      )}
       {value?.configured === false ? (
         <p>Google Calendar todavía no está configurado en la plataforma.</p>
       ) : (
@@ -54,9 +73,11 @@ export default function CalendarConnect({ advisorId, active = true }: { advisorI
           disabled={busy || !value}
           onClick={() => void act("connect")}
         >
-          {value?.connected
-            ? "Reconectar Google Calendar"
-            : "Conectar Google Calendar"}
+          {pending
+            ? "Elegir otra cuenta de Google"
+            : value?.connected
+              ? "Reconectar Google Calendar"
+              : "Conectar Google Calendar"}
         </button>
       )}
       {value?.connected && (
@@ -68,23 +89,6 @@ export default function CalendarConnect({ advisorId, active = true }: { advisorI
         >
           Desconectar
         </button>
-      )}
-      {value?.pending && (
-        <div className="notice">
-          <p>
-            ¿Asignar el calendario principal de{" "}
-            <strong>{value.pending.email}</strong> a este asesor?
-          </p>
-          <button
-            className="button primary"
-            disabled={busy}
-            onClick={() =>
-              void act("confirm", { authorization_id: value.pending!.id })
-            }
-          >
-            Confirmar cuenta del asesor
-          </button>
-        </div>
       )}
       {error && (
         <ErrorNotice>
