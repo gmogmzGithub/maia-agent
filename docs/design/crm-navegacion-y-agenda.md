@@ -74,7 +74,7 @@ Acuerdo: barra lateral en escritorio y menú compacto en móvil; nombre, icono y
 | Citas | Citas que requieren revisión y citas confirmadas cuyo horario completo ya terminó sin registrar Realizada o No asistió; una por cita. Procesando o verificando automáticamente no implica otra tarea humana. |
 | EasyBroker | Fichas importadas que requieren revisión humana, una por ficha. Las conexiones con fallos se señalan con un indicador de advertencia separado para no sumar fichas y cuentas como si fueran la misma unidad. |
 
-La misma tarea de publicar una captación aceptada se cuenta en Inventario; revisar su solicitud se cuenta en Solicitudes. Las vistas mantienen enlaces al mismo expediente y ficha, sin crear duplicados. Para Prospectos existe `human_requested` y se limpia al pasar explícitamente a En atención. Para Citas existen resultados y revisión; se aprueba considerar pendiente una cita confirmada cuyo horario completo terminó sin registrar resultado. Ningún badge implica un estado de «no leído».
+La misma tarea de publicar una captación aceptada se cuenta en Inventario; revisar su solicitud se cuenta en Solicitudes. Las vistas mantienen enlaces al mismo expediente y ficha, sin crear duplicados. Para Prospectos existe `human_requested` y se cierra al registrar la respuesta del asesor al prospecto. Pasar a En atención conserva la solicitud pendiente. Para Citas existen resultados y revisión; se aprueba considerar pendiente una cita confirmada cuyo horario completo terminó sin registrar resultado. Ningún badge implica un estado de «no leído».
 
 ### Q9. Comportamiento de los indicadores
 

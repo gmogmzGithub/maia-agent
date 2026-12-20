@@ -32,7 +32,7 @@ export default function Replies({ conversation, sending, available, onInterest, 
     const active = message.id === conversation.active_message_id;
     return (
       <div className={`chat-message ${message.role}`} key={message.id}>
-        <span className="message-author">{message.role === "user" ? "Tú" : "Maia"}</span>
+        <span className="message-author">{message.role === "user" ? "Tú" : message.role === "advisor" ? "Asesor" : "Maia"}</span>
         {message.presentation ? message.presentation.map((block, index) => (
           <div key={index}>
             {block.kind === "text" && <MessageText text={block.text ?? ""} />}

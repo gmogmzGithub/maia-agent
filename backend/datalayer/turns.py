@@ -108,6 +108,12 @@ def finish_turn(
                 is_error=status == "failed",
                 **accepted.message_fields,
             )
+            if status == "completed" and not accepted.validation_failed and (
+                turn.get("visit_options") or turn.get("offered_proposal")
+            ):
+                from datalayer.visit_followup import record_options
+
+                record_options(conversation, message, turn.get("visit_options", {}), turn.get("offered_proposal"))
             conversation.answered_revision = turn["revision"]
             conversation.pending_since = None
             conversation.save(update_fields=["answered_revision", "pending_since", "updated_at"])

@@ -211,6 +211,8 @@ class Conversation(models.Model):
     contact_name = models.CharField(max_length=120, blank=True)
     name_requested = models.BooleanField(default=False)
     human_requested = models.BooleanField(default=False)
+    human_requested_at = models.DateTimeField(null=True)
+    human_request_acknowledged = models.BooleanField(default=False)
     interest_expressed = models.BooleanField(default=False)
     automation_paused = models.BooleanField(default=False)
     criteria = models.JSONField(default=dict)
@@ -393,6 +395,21 @@ class AppointmentProposal(models.Model):
     end = models.DateTimeField()
     advisor = models.ForeignKey(Advisor, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now=True)
+
+
+class UnconfirmedVisit(models.Model):
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE)
+    property = models.ForeignKey(Property, on_delete=models.CASCADE)
+    message = models.ForeignKey(Message, on_delete=models.CASCADE)
+    options = models.JSONField(default=list)
+    due_at = models.DateTimeField(db_index=True)
+    reviewed_at = models.DateTimeField(null=True)
+    reviewer = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    outcome = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["conversation", "property"],
+                                                name="one_pending_visit_per_offer")]
 
 
 class FollowupPolicy(models.Model):

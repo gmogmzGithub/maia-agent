@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from datalayer.access import Access, administrator, scope
@@ -101,9 +101,12 @@ def work_items(actor, session_hash=None):
                 0,
                 "Asignar asesor" if not row.advisor else "Vincular Telegram del asesor",
             )
+    from datalayer.visit_followup import next_workday, pending_visits
+
     assigned_prospects = set()
     for row in scope(
         Conversation.objects.filter(human_requested=True)
+        .annotate(requested_at=Max("notifications__created_at", filter=Q(notifications__reason="human_request")))
         .select_related("prospect__advisor", "advisor")
         .order_by("updated_at", "pk"),
         actor,
@@ -114,20 +117,26 @@ def work_items(actor, session_hash=None):
                 continue
             assigned_prospects.add(row.prospect_id)
         advisor = row.prospect.advisor if row.prospect_id else row.advisor
+        since = row.human_requested_at or row.requested_at or row.updated_at
         add(
             row.pk,
             "attend",
             row.prospect.name or row.prospect.phone if row.prospect_id else "Solicitud de atención",
             advisor.name if advisor else "",
-            row.updated_at,
+            since,
             f"/crm?prospect={row.prospect_id}"
             if row.prospect_id
             else f"/crm?conversation={row.pk}",
             0,
-            "Atender solicitud humana",
+            "Solicitud humana sin respuesta tras un día hábil" if now >= next_workday(since) else "Atender solicitud humana",
             attention={"prospects": str(row.pk)},
             prospect_id=row.prospect_id,
         )
+    for row, responsible, reason in pending_visits(actor, now):
+        add(f"{row.message_id}:{row.property_id}", "unconfirmed_visit", row.property.title, responsible, row.due_at,
+            f"/crm?conversation={row.conversation_id}", 0, reason,
+            attention={"prospects": str(row.conversation_id)}, prospect_id=row.conversation.prospect_id,
+            conversation_id=str(row.conversation_id), visit_offer_message=row.message_id, property_id=row.property_id)
     visits = scope(
         Appointment.objects.select_related("property", "advisor").filter(
             status__in=["review", "confirmed"]

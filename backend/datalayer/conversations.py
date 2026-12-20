@@ -33,7 +33,9 @@ def messages_output(messages):
 def _message_output(message, public, delivery_status):
     return {
         "id": message.pk,
-        "role": "assistant" if message.display_kind == "card" else message.role,
+        "role": "advisor" if message.kind == "advisor_reply" else (
+            "assistant" if message.display_kind == "card" else message.role
+        ),
         "text": "" if message.display_kind == "card" else public["text"],
         "properties": public["properties"] if message.role == "assistant" or message.display_kind == "card" else [],
         "is_error": message.is_error,

@@ -179,6 +179,9 @@ def apply_status(item):
         delivery.provider_id = item["id"]
         delivery.error_code = "meta_delivery_failed" if status == "failed" else ""
         delivery.save()
+        if status in {"delivered", "read"} and delivery.message_id and delivery.message.kind == "advisor_reply":
+            Conversation.objects.filter(pk=delivery.conversation_id, revision=delivery.revision,
+                                        human_requested=True).update(human_requested=False, human_requested_at=None, human_request_acknowledged=False)
         from datalayer.models import FollowupAttempt
 
         FollowupAttempt.objects.filter(delivery=delivery).update(

@@ -126,7 +126,12 @@ class TurnTools:
             else:
                 result["details"] = result.pop("property")
         result["presentation_property_ids"] = [p["id"] for p in self.cards]
+        if name == "visit_slots" and result.get("options") and not call["input"].get("appointment_id"):
+            self.turn.setdefault("visit_options", {})[int(call["input"]["property_id"])] = result["options"]
         if result.get("proposal"):
+            proposal = result["proposal"]
+            if proposal["action"] == "create":
+                self.turn["offered_proposal"] = proposal
             self.recovery_control = {"kind": "visit", "proposal_id": str(result["proposal"]["id"])}
         elif result.get("pending_confirmation"):
             self.recovery_control = {"kind": "contact"}

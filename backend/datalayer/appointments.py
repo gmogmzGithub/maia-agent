@@ -265,7 +265,9 @@ def pending_request(conversation, summary, *, execution_id=None):
             require_active_turn(current, conversation.revision, execution_id)
             conversation = current
         conversation.human_requested = True
-        conversation.save(update_fields=["human_requested", "updated_at"])
+        conversation.human_requested_at = conversation.human_requested_at or timezone.now()
+        conversation.human_request_acknowledged = False
+        conversation.save(update_fields=["human_requested", "human_requested_at", "human_request_acknowledged", "updated_at"])
         notice(
             conversation,
             "human_request",
@@ -499,6 +501,10 @@ def _submit_locked(
             duration=prop.visit_duration,
             google_id=uuid.uuid4().hex,
         )
+    if action == "create":
+        from datalayer.models import UnconfirmedVisit
+
+        UnconfirmedVisit.objects.filter(conversation=conversation, property=prop).delete()
     operation = AppointmentOperation.objects.create(
         appointment=appointment,
         request_id=request_id,
