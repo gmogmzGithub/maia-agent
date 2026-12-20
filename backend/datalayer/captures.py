@@ -5,6 +5,7 @@ import hashlib
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F, Prefetch
 from django.utils import timezone
 
 from datalayer import capture_video
@@ -23,6 +24,9 @@ from datalayer.models import (
     Advisor,
     Capture,
     CaptureAgreement,
+    CaptureEvent,
+    CaptureVideo,
+    OfferClosure,
     Property,
     normalize_zone,
 )
@@ -46,10 +50,40 @@ BASE_MUNICIPALITIES = {
 }
 
 
+def with_capture_work(rows):
+    return rows.select_related("advisor", "property").prefetch_related(
+        "deliveries",
+        Prefetch("assets", to_attr="read_assets"),
+        Prefetch(
+            "agreements",
+            CaptureAgreement.objects.filter(ended_at__isnull=True, expires_at__gt=timezone.now())
+            .order_by("-accepted_at"),
+            to_attr="read_agreements",
+        ),
+        Prefetch(
+            "property__closing_periods",
+            OfferClosure.objects.filter(period=F("offer__commercialization_round")),
+            to_attr="read_current_closures",
+        ),
+    )
+
+
+def with_capture_output(rows, *, staff=False):
+    rows = with_capture_work(rows).select_related("owner").prefetch_related(
+        Prefetch("videos", CaptureVideo.objects.exclude(status="removed").order_by("-created_at")[:2],
+                 to_attr="read_videos"),
+    )
+    if staff:
+        rows = rows.prefetch_related(Prefetch("events", CaptureEvent.objects.order_by("created_at"),
+                                             to_attr="read_events"))
+    return rows
+
+
 def output(capture, staff=False):
-    from datalayer.google_locations import capture_point
+    from datalayer.property_locations import capture_point
 
     agreement = active_agreement(capture)
+    assets = capture.read_assets if hasattr(capture, "read_assets") else capture.assets.all()
     data = {
         "id": str(capture.pk),
         "data": capture.data,
@@ -77,7 +111,7 @@ def output(capture, staff=False):
                 "content_type": a.content_type,
                 "size": a.size,
             }
-            for a in capture.assets.all()
+            for a in assets
         ],
         "video": capture_video.projection(capture),
         "agreement": {
@@ -111,9 +145,9 @@ def output(capture, staff=False):
             review_notes=capture.review_notes,
             exact_location_approved=capture.exact_location_approved,
             outside_area_approved=capture.outside_area_approved,
-            events=list(
-                capture.events.order_by("created_at").values("action", "summary", "created_at")
-            ),
+            events=[{"action": row.action, "summary": row.summary, "created_at": row.created_at}
+                    for row in (capture.read_events if hasattr(capture, "read_events")
+                                else capture.events.order_by("created_at"))],
             mail_configuration=configuration(),
             deliveries=[
                 {
@@ -129,14 +163,14 @@ def output(capture, staff=False):
                     "can_retry": can_retry(row),
                     "attempts": row.attempts,
                 }
-                for row in capture.deliveries.order_by("-created_at")
+                for row in sorted(capture.deliveries.all(), key=lambda row: row.created_at, reverse=True)
             ],
         )
     return data
 
 
 def check_complete(capture):
-    from datalayer.google_locations import validate_reference
+    from datalayer.property_locations import validate_reference
 
     data = CaptureData.model_validate(capture.data)
     data.check_complete()
@@ -164,7 +198,7 @@ def check_revision(capture, revision):
 
 @transaction.atomic
 def save_draft(owner, data, request_id, revision=None):
-    from datalayer.google_locations import validate_reference
+    from datalayer.property_locations import validate_reference
 
     capture, _ = Capture.objects.select_for_update().get_or_create(pk=request_id, owner=owner)
     if capture.owner_id != owner.pk or capture.status != "draft":
@@ -321,7 +355,7 @@ def review(capture_id, actor, payload):
         event(capture, actor, "retry_delivery", f"Aviso {row.pk}")
         return capture
     if action == "update":
-        from datalayer.google_locations import validate_reference
+        from datalayer.property_locations import validate_reference
 
         data = CaptureData.model_validate(payload.get("data", capture.data))
         data.check_complete()
@@ -404,11 +438,11 @@ def review(capture_id, actor, payload):
         capture.valuation_communicated_at = (
             timezone.now() if payload.get("communicated") is True else None
         )
-    from datalayer.publication_authorization import authorize
+    from datalayer.publication_authorization import authorize, clear
     if action in {"approve", "renew"}:
         authorize(capture, actor, payload.get("authorize_publication") is True)
     elif action in {"update", "withdraw", "reject"}:
-        capture.publication_authorization = {}
+        clear(capture)
     capture.revision += 1
     capture.save()
     event(capture, actor, action, str(payload.get("summary", "")))

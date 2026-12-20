@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from datalayer.closings import ClosingConflict
+from datalayer.easybroker import source_state
 from datalayer.easybroker.connections import authorize, check_revision, remember, replay
 from datalayer.easybroker.normalization import (
     STATUSES,
@@ -25,54 +26,11 @@ from datalayer.models import (
     ImportedPublicTextRevision,
     PhysicalProperty,
     Property,
-    PropertyEvent,
 )
-
-
-def event(offer, action, *, actor=None, run=None, listing=None, reason="", before=None):
-    source = (
-        {
-            "connection_id": str(listing.connection_id),
-            "listing_id": str(listing.pk),
-            "revision": listing.revision,
-        }
-        if listing
-        else {}
-    )
-    if run:
-        source.update(run_id=str(run.pk), initiator_email=run.initiator_email)
-    PropertyEvent.objects.create(
-        property=offer,
-        actor=actor,
-        actor_email=actor.email if actor else "",
-        actor_kind="human" if actor else "process",
-        action=action,
-        reason=reason,
-        source=source,
-        snapshot={
-            "before": before,
-            "price": str(offer.price) if offer.price is not None else None,
-            "currency": offer.currency,
-            "published": offer.published,
-        },
-    )
 
 
 def closed(offer):
     return offer.closing_periods.filter(period=offer.commercialization_round).exists()
-
-
-def hide(offer, policy, *, reason, run=None, listing=None, actor=None):
-    from datalayer.inventory import notify_unpublished
-
-    was_published = offer.published
-    offer.published = False
-    offer.save(update_fields=["published", "updated_at"])
-    policy.public_version += 1
-    policy.save()
-    if was_published:
-        event(offer, "source_hidden", actor=actor, run=run, listing=listing, reason=reason)
-        notify_unpublished(offer, was_published)
 
 
 def block_connection(connection, *, actor=None):
@@ -83,12 +41,11 @@ def block_connection(connection, *, actor=None):
     )
     for offer in Property.objects.select_for_update().filter(pk__in=ids).order_by("pk"):
         policy = ImportedOfferPolicy.objects.get(offer=offer)
-        policy.disconnected = True
-        policy.review_required = True
-        hide(
+        source_state.require_review(
             offer,
             policy,
             reason="connection_changed",
+            disconnected=True,
             actor=actor,
             listing=policy.primary_link.listing,
         )
@@ -103,8 +60,8 @@ def apply_to_offer(listing, link, *, run=None):
     policy.compatible = not issues
     if listing.status != "published":
         policy.source_block = True
-    if issues or policy.review_required or policy.source_block or policy.disconnected:
-        hide(offer, policy, reason="source_review_required", run=run, listing=listing)
+    if source_state.needs_review(policy):
+        source_state.hide(offer, policy, reason="source_review_required", run=run, listing=listing)
     if issues:
         return
     before = {k: str(getattr(offer, k)) for k in values}
@@ -114,25 +71,8 @@ def apply_to_offer(listing, link, *, run=None):
     if changed:
         policy.public_version += 1
         offer.save()
-        event(offer, "source_updated", run=run, listing=listing, before=before)
-    if policy.expired:
-        policy.expired = False
-        if (
-            policy.publish_requested
-            and not any(
-                [
-                    policy.manual_block,
-                    policy.review_required,
-                    policy.source_block,
-                    policy.disconnected,
-                ]
-            )
-            and listing.status == "published"
-            and not offer.withdrawn_at
-        ):
-            offer.published = True
-            offer.save(update_fields=["published", "updated_at"])
-            event(offer, "source_recovered", run=run, listing=listing, reason="fresh_again")
+        source_state.record_event(offer, "source_updated", run=run, listing=listing, before=before)
+    source_state.recover_expiry(offer, policy, listing, run=run)
     policy.save()
 
 
@@ -178,8 +118,9 @@ def observe(run_id, lease, status, raw=None):
                     offer = Property.objects.select_for_update().get(pk=link.offer_id)
                     if offer.origin == "easybroker" and not closed(offer):
                         policy = ImportedOfferPolicy.objects.get(offer=offer)
-                        policy.review_required = True
-                        hide(offer, policy, reason="content_changed", run=run, listing=listing)
+                        source_state.require_review(
+                            offer, policy, reason="content_changed", run=run, listing=listing
+                        )
         if images is not None:
             listing.images = images
         listing.checked_at = timezone.now()
@@ -298,15 +239,9 @@ def review(actor, listing_id, value):
 def approve(actor, connection, row, value):
     from datalayer.inventory import set_publication
 
-    if (
-        not connection.enabled
-        or row.status != "published"
-        or row.checked_generation != connection.generation
-    ):
+    if not source_state.observation_is_current(row, connection):
         raise ValidationError("Comprueba primero la disponibilidad vigente del origen.")
-    from datetime import timedelta
-
-    if not row.checked_at or row.checked_at <= timezone.now() - timedelta(hours=24):
+    if not source_state.checked_recently(row):
         raise ValidationError("Actualiza el origen antes de aprobar.")
     geography = {k: getattr(value, k) for k in ("state", "municipality", "neighborhood")}
     values, issues = mapped(row.facts, value.operation, geography)
@@ -363,16 +298,12 @@ def approve(actor, connection, row, value):
         actor_email=actor.email,
         reason=value.reason,
     )
-    policy.review_required, policy.disconnected, policy.source_block = False, False, False
-    policy.compatible = True
-    policy.approved_revision = row.revision
-    policy.public_version += 1
-    policy.save()
+    source_state.approve_review(policy, row.revision)
     row.save()
     # An approval does not silently clear a previous manual exclusion.
     if value.publish and not policy.manual_block:
         set_publication(offer.pk, True, actor=actor)
-    event(offer, "source_approved", actor=actor, listing=row, reason=value.reason)
+    source_state.record_event(offer, "source_approved", actor=actor, listing=row, reason=value.reason)
 
 
 def link_offer(actor, row, value):
@@ -393,7 +324,7 @@ def link_offer(actor, row, value):
         actor_email=actor.email,
         reason=value.reason,
     )
-    event(offer, "source_linked", actor=actor, listing=row, reason=value.reason)
+    source_state.record_event(offer, "source_linked", actor=actor, listing=row, reason=value.reason)
 
 
 def choose_primary(actor, row, value):
@@ -427,9 +358,9 @@ def choose_primary(actor, row, value):
         actor_email=actor.email,
         reason=value.reason,
     )
-    policy.primary_link, policy.review_required = principal, True
-    hide(offer, policy, reason="primary_changed", listing=row, actor=actor)
-    event(offer, "source_primary", actor=actor, listing=row, reason=value.reason)
+    policy.primary_link = principal
+    source_state.require_review(offer, policy, reason="primary_changed", listing=row, actor=actor)
+    source_state.record_event(offer, "source_primary", actor=actor, listing=row, reason=value.reason)
 
 
 def unlink_offer(actor, row, value):
@@ -441,6 +372,5 @@ def unlink_offer(actor, row, value):
     link.save(update_fields=["active"])
     if link.role == "primary":
         policy = ImportedOfferPolicy.objects.get(offer=offer)
-        policy.review_required = True
-        hide(offer, policy, reason="source_unlinked", listing=row, actor=actor)
-    event(offer, "source_unlinked", actor=actor, listing=row, reason=value.reason)
+        source_state.require_review(offer, policy, reason="source_unlinked", listing=row, actor=actor)
+    source_state.record_event(offer, "source_unlinked", actor=actor, listing=row, reason=value.reason)

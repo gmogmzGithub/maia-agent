@@ -289,42 +289,86 @@ marca implementada o aprobada sin vincular sus variantes y resultados reales.
 
 ## Evidencia reutilizable para los primeros recorridos
 
-Las referencias incluyen la [matriz externa](../testing/escenarios-externos.json)
-y pruebas de navegador y procesos. Las obligaciones sin vínculo
-todavía requieren revisión de la suite existente o pruebas nuevas. Los vínculos
-no acreditan por sí solos todas las variantes de una obligación.
+Las 88 obligaciones tienen referencias a la [matriz externa](../testing/escenarios-externos.json),
+a pruebas de navegador o de procesos, o a un ensayo pendiente. La última
+columna identifica las variantes que todavía necesitan evidencia.
 
 | Obligación | Escenarios existentes | Evidencia adicional requerida |
 | --- | --- | --- |
-| R01-01 | Alta, verificación y reapertura de borradores con fotos en sesiones separadas de [Chromium](../testing/captacion-navegador.md) | Recibir la verificación en un buzón real |
-| R01-02 | Enlace usado, contraseña anterior y sesión previa en [Chromium](../testing/captacion-navegador.md) | Comprobar en navegador el vencimiento y el enlace emitido antes de otra recuperación |
-| R02-02 | OTP-03, OTP-08, OTP-14 | Confirmación desde dos sesiones en el navegador |
-| R02-03 | OTP-04 | Verificar el instante exacto de vencimiento |
-| R02-04 | OTP-05, OTP-06, OTP-07 | Observar el límite desde el formulario |
+| R01-01 | ACCOUNT-01 y alta, verificación y reapertura de borradores con fotos en sesiones separadas de [Chromium](../testing/captacion-navegador.md) | Recibir la verificación en un buzón real |
+| R01-02 | ACCOUNT-02 y [rechazo en Chromium de un enlace usado, vencido o emitido antes del cambio](../../frontend/e2e/owner-account.spec.ts) | Repetir con el correo autorizado |
+| R01-03 | ACCOUNT-03, [invitación vencida, reemitida y de un solo uso](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) y [protección de identidades existentes](../../backend/tests/test_invitation_race_contracts.py) | Repetir el recorrido con el correo autorizado |
+| R01-04 | ACCOUNT-04, [cuenta desactivada con un borrador abierto](../../frontend/e2e/owner-account.spec.ts) y [acceso de equipo revocado con un expediente abierto](../../frontend/e2e/owner-capture.spec.ts) | Repetir con los roles del entorno de RC |
+| R01-05 | [Cuenta y expediente](../../backend/tests/test_owner_http_contracts.py), [enlace del aviso](../../backend/tests/test_notification_architecture.py) y [transferencia de acceso a captación, PDF, oferta y cierre con las dos sesiones abiertas](../testing/validacion-aislada-2026-12-19.md#sexta-pasada-de-f1) | Repetir el cambio de responsabilidad y la lectura del aviso en RC |
+| R02-01 | [Captura de código desde su sesión en Chromium](../../frontend/e2e/owner-account.spec.ts) y OTP-01 | Confirmar recepción física |
+| R02-02 | OTP-03, OTP-08, OTP-14 y [rechazo desde otra sesión de Chromium antes de la confirmación en la sesión original](../../frontend/e2e/owner-account.spec.ts) | Repetir con teléfonos autorizados |
+| R02-03 | OTP-04 y [vencimiento en el formulario y en el servidor](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Validar el código recibido en un teléfono autorizado |
+| R02-04 | OTP-05, OTP-06, OTP-07 y [límite de reenvío en formulario y servidor](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir con proveedor y destinatario autorizados |
 | R02-05 | OTP-01, OTP-14 | Recepción y confirmación física en entorno autorizado |
 | R02-06 | OTP-12, OTP-13 | Aceptación de la configuración del entorno final |
-| R03-01 | Recuperación de cuatro familias de borrador con fotos y acceso privado en [Chromium](../testing/captacion-navegador.md) | Añadir la ubicación rural por referencia, planos y archivos de dispositivos físicos |
-| R03-02 | Dos sesiones, rechazo de la revisión antigua y recuperación local al recargar en [Chromium](../testing/captacion-navegador.md) | Repetir con una carga de archivos en curso |
-| R03-04 | GEO-03, GEO-04, GEO-05 | Edición del punto y alternativa manual en el recorrido completo |
-| R03-05 | FILE-01, FILE-02 | Reproducción tras cancelación en navegador |
-| R03-06 | FILE-04, FILE-07, FILE-08, FILE-09 | Revalidación desde una sesión pública tras caducidad |
-| R04-01 | OTP-10 | Validación y persistencia del borrador en navegador |
-| R04-02 | MAIL-02, OWN-05, OWN-07 | Abrir el enlace y comprobar que el acuerdo sigue pendiente |
-| R04-03 | OWN-08 y [corrección de precio con el acuerdo anterior abierto](../testing/captacion-navegador.md) | Repetir la invalidación en navegador para una renovación |
-| R04-06 | TEAM-02 | Mostrar el resultado fallido sin perder datos del formulario |
-| R05-02 | TEAM-01, OWN-09 y competencia del CRM y la tarea automática por el mismo bloqueo de PostgreSQL | Repetir la competencia con la tarea consumida por el worker de laboratorio y observar el resultado en dos navegadores |
-| R05-04 | OWN-09 | Comprobar el resultado desde inventario y expediente |
-| R06-02 | OWN-03, TEAM-03 | Ver el fallo y el siguiente paso en el CRM |
+| R03-01 | [Cuatro familias de borrador](../testing/captacion-navegador.md) y [referencia rural, coordenadas y PDF sintéticos](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Seleccionar el punto con Maps y archivos de dispositivos físicos |
+| R03-02 y R03-03 | [Dos sesiones y edición local](../testing/captacion-navegador.md), [lote interrumpido con guardado concurrente](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) y FILE-10 para el fallo al confirmar el archivo | Repetir con archivos de dispositivos físicos |
+| R03-04 | GEO-03, GEO-04, GEO-05, GEO-06 y [formulario con dirección manual y punto rural recuperado en otra sesión](../../frontend/e2e/owner-draft.spec.ts) | Cambiar municipio y mover el punto desde Maps en el entorno autorizado |
+| R03-05 | FILE-01, FILE-02 y [Chromium reproduce el video original después de cancelar el reemplazo durante la transcodificación, con Garage aislado](../../frontend/e2e/owner-draft.spec.ts) | Repetir en el bucket autorizado y los dispositivos físicos |
+| R03-06 | FILE-04, FILE-07, FILE-08, FILE-09, [sesión pública rechazada al caducar la exclusividad o retirar la ficha](../../backend/tests/test_capture_video.py) y [caducidad del enlace de cinco minutos en Garage](../testing/validacion-aislada-2026-12-19.md#d4-caducidad-del-video-en-garage) | Repetir la caducidad y los rangos contra el almacenamiento autorizado |
+| R03-07 | [Navegación por teclado en CRM](../testing/validacion-aislada-2026-12-18.md#accesibilidad-de-escritorio), [corrección de errores y recuperación del borrador por teclado](../testing/validacion-aislada-2026-12-19.md#r03-07-edición-por-teclado-en-escritorio) y [rotación móvil emulada](../testing/validacion-aislada-2026-12-19.md#recorridos-en-perfiles-móviles-emulados) | Comprobar teclado, orientación y selector de archivos en dispositivos físicos |
+| R04-01 | OTP-10 y [borrador incompleto que conserva cuatro fotos al retomar y solo se envía tras completar cinco](../../frontend/e2e/owner-draft.spec.ts) | Repetir con verificación física del celular |
+| R04-02 | MAIL-02, OWN-05, OWN-07 y [apertura del acuerdo pendiente en la sesión propietaria](../../frontend/e2e/owner-capture.spec.ts) | Repetir desde el enlace del aviso real |
+| R04-03 | OWN-08, [corrección de precio con el acuerdo anterior abierto](../testing/captacion-navegador.md) y [renovación concurrente con fallo preparando avisos](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir la renovación entrando desde el enlace del proveedor |
+| R04-04 | [Dos sesiones aceptan el acuerdo vigente](../../backend/tests/test_operational_work.py) | Repetir desde el enlace del aviso real |
+| R04-05 | [Reasignación, valoración comunicada y resolución de solicitudes](../../backend/tests/test_owner_updates.py) | Verificar avisos reales y acceso desde la sesión propietaria |
+| R04-06 | TEAM-02, OPS-02 y [fallo real de preparación del segundo aviso en PostgreSQL, con rollback y reintento desde el formulario conservado](../../frontend/e2e/owner-capture.spec.ts) | Repetir en la infraestructura de RC |
+| R05-01 | [Vigencia y autorización de publicación](../../backend/tests/test_publication.py) y [retirada, caducidad y republicación](../../backend/tests/test_capture.py) | Confirmar el entorno final |
+| R05-02 | TEAM-01, OWN-09 y [competencia en ambos órdenes entre CRM y worker en PostgreSQL](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Repetir la observación de los avisos con proveedores autorizados |
+| R05-03 | [Ficha abierta en Chromium](../testing/validacion-aislada-2026-12-18.md#inventario-público) y [caducidad y retirada con conversación activa](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir en el entorno final con el flujo completo de aceptación |
+| R05-04 | OWN-09 y [publicación desde el expediente, una sola fila publicada en inventario y estados de aviso en el historial](../../frontend/e2e/owner-capture.spec.ts) | Confirmar entrega y estado en el entorno final |
+| R05-05 | [Importe oculto en HTML, catálogo y MCP](../testing/validacion-aislada-2026-12-18.md#inventario-público), EB-02 y Q9-01 en diez variantes conversacionales | Repetir en el corpus del modelo real |
+| R05-06 | [HTTP, HTML y MCP](../testing/validacion-aislada-2026-12-18.md#inventario-público) y [1 000 recorridos de filtros, paginación y cero coincidencias con diez sesiones de Chromium](../testing/validacion-aislada-2026-12-19.md#catálogo-público-bajo-carga) | Repetir el perfil en RC |
+| R06-01 | [Avisos y cronología por hito](../../backend/tests/test_owner_updates.py) | Repetir la entrega y lectura con los canales autorizados |
+| R06-02 | OWN-03, TEAM-03 y [bloqueo visible en el historial del CRM con reintento del mismo aviso](../../frontend/e2e/owner-capture.spec.ts) | Repetir con el proveedor autorizado |
 | R06-03 | OWN-13, OWN-14, MAIL-05, MAIL-08 | Aceptación de callbacks reales en los proveedores acordados |
 | R06-04 | OWN-15, TEAM-04 y [SIGKILL en entrega de captación](../testing/worker-recuperacion.md) | Repetir el corte controlado en el entorno operativo autorizado y comprobar los proveedores previstos |
-| R07-03 | WA-12 | Evaluación de varios turnos con inventario cambiante |
-| R08-02 | OTP-09 y prueba de navegador con permiso desmarcado | Comprobar el caso de consentimiento explícito en navegador |
-| R08-03 | WA-04, OTP-11 y 404 desde otro contexto de navegador | Repetir con otra sesión que declare el mismo número |
+| R06-05 y R06-07 | [Reasignación antes de Telegram, acceso al enlace y callbacks tardíos](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir con el grupo y los destinatarios reales autorizados |
+| R06-06 | [Reintentos y resultados inciertos](../../backend/tests/test_notification_architecture.py) y [rebote, queja y callbacks tardíos](../../backend/tests/test_capture_mail.py) | Repetir estados con el proveedor autorizado |
+| R07-01 | [Búsqueda y cambio de intención en Q9](../testing/corpus-q9-2026-12-18.md) | Medir calidad de aclaraciones con modelo real |
+| R07-02 | [Corrección acotada y prohibición de escrituras desde la reparación](../../backend/tests/test_turn_contract.py); [salida mixta en Q9](../testing/corpus-q9-2026-12-18.md) | Ejecutar las repeticiones con modelo real |
+| R07-03 | WA-12, Q9-01, Q9-02 y [precio oculto, retirada y alternativa vigente en turnos sucesivos](../../backend/tests/test_q9_corpus.py) | Repetir con el modelo real |
+| R07-04 | [Datos privados fuera del contexto y lote inválido sin escrituras](../testing/corpus-q9-2026-12-18.md) | Ampliar ataques de instrucciones y extracción en el corpus del modelo real |
+| R07-05 | F2-01, [la entrada más reciente invalida la respuesta](../../backend/tests/test_increment.py), [pausa durante generación en Q9](../testing/corpus-q9-2026-12-18.md) y [SIGKILL con un segundo mensaje ya en cola](../testing/validacion-aislada-2026-12-19.md#segunda-pasada-de-f1) | Repetir el corte con la topología operativa de RC |
+| R07-06 | [Reparación acotada y recuperación factual](../../backend/tests/test_turn_contract.py) y [siguiente turno tras el corte](../testing/validacion-aislada-2026-12-19.md#f2-recuperación-tras-sigkill) | Validar la presentación en los canales autorizados |
+| R07-07 | [Controles de repetición y presentación](../../backend/tests/test_presentation.py) | Aplicar la rúbrica de claridad y naturalidad con modelo real |
+| R08-01 | [Exploración e interés independientes del formulario de contacto](../../backend/tests/test_increment.py) | Confirmar presentación en dispositivos físicos |
+| R08-02 | OTP-09 y [consentimiento concedido y retirado en navegador](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Aceptación en el canal real autorizado |
+| R08-03 | WA-04, OTP-11 y [dos sesiones con el mismo número](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir con teléfonos autorizados |
 | R08-04 | Prueba de navegador de pausa, mensaje conservado y reanudación | Repetir con entrega real al asesor autorizado |
+| R08-05 | [Dos solicitudes simultáneas y reasignación](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Confirmar con el asesor y aviso reales |
 | R09-01 | WA-11, CAL-01 y confirmación repetida en Chromium con Calendar simulado | Aceptación con una cuenta de Calendar real |
-| R09-02 | CAL-04 | Dos sesiones en competencia y resultado visible de ambas |
+| R09-02 | CAL-04 y [dos navegadores compiten por el mismo horario en ambos órdenes](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Repetir con Calendar real autorizado |
 | R09-03 | CAL-02, CAL-03 y recuperación en Chromium con cola y procesos reales | Aceptación con una cuenta de Calendar real |
-| R14-02 | [SIGKILL y recuperación de avisos de captación](../testing/worker-recuperacion.md) | Otros tipos de trabajo y corte operativo con la topología de RC |
-| R09-04 | CAL-05, CAL-06, CAL-07 | Comprobar los estados intermedios en la agenda |
-| R10-02 | FUP-04, FUP-08 | Baja y respuesta concurrentes con transporte y cola |
-| R13-01 | En [Chromium](../testing/captacion-navegador.md), la aceptación desde la sesión propietaria actualiza «Por atender», el indicador y la acción «Publicar inmueble» en CRM sin F5 | Medir el p99 de propagación bajo la carga normal de Q8/Q10 y repetir en el entorno de RC |
+| R09-04 | CAL-05, CAL-06, CAL-07 y [estados intermedios de reprogramación y cancelación en Chromium](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir con Calendar autorizado |
+| R09-05 y R09-06 | [Asesor original, OAuth rechazado y cambio de fecha en UTC](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio) | Repetir el recorrido visual con Calendar autorizado |
+| R10-01 | FUP-16 fija los [cuatro límites de ventana y el mantenimiento repetido en los ocho días naturales](../testing/validacion-aislada-2026-12-19.md#séptima-pasada-de-f1) | Observar los días naturales en el entorno autorizado |
+| R10-02 | FUP-04, FUP-08 y [baja durante generación y después de la aceptación del proveedor](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Repetir con proveedor y destino autorizados |
+| R10-03 | [Consulta posterior a la baja tras reiniciar el worker](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Repetir en el canal real autorizado |
+| R10-04 y R10-05 | [Caducidad de plantilla o credencial en el mantenimiento](../../backend/tests/test_followups.py) y [contratos del proveedor simulado](../../backend/tests/test_external_whatsapp.py) | Repetir con una plantilla y cuenta de Meta autorizadas |
+| R10-06 | [Piloto, finalización, ventana acelerada y reintento](../../backend/tests/test_followups.py) | Observar el piloto con plantillas, destinos y tiempos autorizados |
+| R11-01 y R11-02 | [Dos orígenes con ID coincidente, lease y cambio de fuente](../../backend/tests/test_easybroker.py) | Comparar las cuentas autorizadas reales |
+| R11-03 | [Página repetida y continuidad de barrido](../../backend/tests/test_sync_resume_contracts.py), [variantes del proveedor](../../backend/tests/test_easybroker.py) | Observar límites en un barrido con inventario real |
+| R11-04, R11-05 y R11-06 | EB-11 y [selección concurrente de fuente, exclusión manual y hechos cambiantes](../../backend/tests/test_easybroker.py) | Repetir con dos orígenes autorizados |
+| R12-01 | CLOSE-01 y [confirmación, fechas, permisos e historial de cierres](../../backend/tests/test_closings.py) | Repetir en la candidata desplegada |
+| R12-02 | CLOSE-02 y [dos confirmaciones desde el resultado de la propiedad en venta y renta](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Aceptación en la versión de RC |
+| R12-03 y R12-05 | CLOSE-03, CLOSE-05 y [corrección, anulación, reversión y lectura autorizada del historial](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites) | Aceptación en la versión de RC |
+| R12-04 | CLOSE-04 y [la intención posterior sigue abierta al resolver la anterior](../../backend/tests/test_closings.py) | Repetir desde el CRM con sus permisos de RC |
+| R13-01 | En [Chromium](../testing/captacion-navegador.md), la aceptación actualiza «Por atender», el indicador y la acción «Publicar inmueble» sin F5. En el [perfil Q8/Q10](../testing/validacion-aislada-2026-12-19.md#captación-y-visitas-en-chromium), el p99 del cambio a «Lista para publicar» fue 1 967 ms | Repetir en el entorno de RC |
+| R13-02 y R13-03 | [Edición durante lectura tardía y sesión invalidada](../testing/validacion-aislada-2026-12-18.md#continuación-del-laboratorio). En [1 000 reconexiones](../testing/validacion-aislada-2026-12-19.md#reconexión-del-crm-bajo-carga), la edición se conservó y el indicador volvió en 957 ms de p99 | Repetir la reconexión bajo carga en RC |
+| R13-04 | [Una solicitud sale de revisión al aprobarse, vuelve con el pendiente de publicar al aceptar y sale al publicar](../../frontend/e2e/owner-capture.spec.ts) | Repetir en el entorno de RC |
+| R13-05 | [Filtros y cero coincidencias en inventario público](../testing/validacion-aislada-2026-12-18.md#inventario-público) y [estado vacío conservado al ir del inventario a la agenda con teclado, con retorno del foco al limpiar](../../frontend/e2e/owner-capture.spec.ts) | Completar la navegación con los dispositivos físicos |
+| R14-01 | OPS-01, OPS-04 y OPS-07. Un fallo de cola revirtió conversación, cita, publicación automática, ingreso de WhatsApp, seguimiento y la confirmación de una observación de EasyBroker. [Casos nuevos](../testing/validacion-aislada-2026-12-19.md#quinta-pasada-de-f1) | Repetir con la topología de cola y proveedores autorizados de RC |
+| R14-02 | [SIGKILL en avisos de captación](../testing/worker-recuperacion.md), [cortes de conversación, citas y seguimiento con dos workers](../testing/validacion-aislada-2026-12-19.md#f2-recuperación-tras-sigkill), FILE-11 y [SIGKILL antes y después del borrado de una foto](../testing/validacion-aislada-2026-12-19.md#interrupción-del-worker-al-retirar-una-foto) | Repetir el corte operativo con la topología de RC |
+| R14-03 | [Carreras de cita y publicación](../testing/validacion-aislada-2026-12-18.md#carreras-y-límites), [competencia tras reinicio](../testing/validacion-aislada-2026-12-19.md#f2-recuperación-tras-sigkill) y [worker anterior de EasyBroker](../../backend/tests/test_easybroker.py) | Repetir con la topología y proveedores de RC |
+| R14-04 | [Contratos y mutaciones en copia desechable](../testing/validacion-aislada-2026-12-18.md#contratos-y-sensibilidad). OPS-03 comprueba los métodos en 40 rutas fuera de OpenAPI. OPS-05 y OPS-06 cubren sesión, rol, CSRF y entrada inválida en las [18 rutas manuales del CRM](../testing/validacion-aislada-2026-12-19.md#quinta-pasada-de-f1). [OPS-08](../testing/validacion-aislada-2026-12-19.md#sexta-pasada-de-f1) añade acceso y salida por recurso tras reasignación. [OPS-09](../testing/validacion-aislada-2026-12-19.md#octava-pasada-de-f1) fija las salidas GET y HEAD de sitemap y robots en Django y el proxy | Repetir los contratos contra la candidata e integrar las variantes de salida pendientes |
+| R14-05 | [1 000 observaciones por recorrido en Chromium y saturación con 100 sesiones HTTP](../testing/validacion-aislada-2026-12-19.md#f4-perfil-normal-de-navegador) | Repetir en el entorno de RC |
+| R14-06 | [Respuestas ambiguas o malformadas en Calendar](../../backend/tests/test_calendar_recovery_contracts.py), [WhatsApp](../../backend/tests/test_external_whatsapp.py) y [modelo](../testing/corpus-q9-2026-12-18.md) | Repetir la configuración final de proveedores |
+| R15-01 | La réplica y el volumen del laboratorio recuperaron [la revisión y la foto confirmadas por HTTP después del respaldo](../testing/validacion-aislada-2026-12-19.md#foto-confirmada-después-del-respaldo). Calendar simulado conservó el evento aceptado | Repetir con infraestructura y almacenamiento independientes y efectos externos reales en RC |
+| R15-02, R15-03 y R15-04 | [Controles previos al arranque](../testing/validacion-aislada-2026-12-19.md#controles-previos-al-arranque-restaurado) con archivos ausentes o corruptos, retiro pendiente ausente, clave ausente o incorrecta y un segundo proceso independiente | Integrar el control al arranque en la infraestructura final |
+| R15-05 | [Recuperación en 62,89 s. Chromium verificó el borrador, las huellas de la foto y el MP4 recién procesado y la cita por el proxy restaurado](../testing/validacion-aislada-2026-12-19.md#video-listo-justo-antes-del-corte) | Restaurar infraestructura de RC y repetir los dos recorridos completos en hasta una hora |

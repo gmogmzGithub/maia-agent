@@ -71,6 +71,15 @@ def test_video_upload_validates_input_before_storage(owner, settings, name, size
     assert not capture.videos.exists()
 
 
+@pytest.mark.parametrize("size", [capture_video.MAX_INPUT - 1, capture_video.MAX_INPUT])
+def test_video_upload_accepts_both_sizes_through_the_limit(owner, s3, size):
+    capture = save_draft(owner, {}, uuid.uuid4(), 0)
+    upload = SimpleUploadedFile("video.mp4", b"simulated undersized stream")
+    upload.size = size
+    saved = capture_video.upload(owner, capture.pk, capture.revision, uuid.uuid4(), upload)
+    assert capture_video.projection(saved)["state"] == "pending"
+
+
 def test_video_retries_are_idempotent_and_parallel_upload_requires_cancellation(owner, s3):
     capture = save_draft(owner, {}, uuid.uuid4(), 0)
     request = uuid.uuid4()

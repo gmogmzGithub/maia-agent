@@ -8,11 +8,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from datalayer.inventory import public_inventory
 from datalayer.models import (
     Advisor,
     Appointment,
     AppointmentOperation,
+    AppointmentProposal,
     BookingPolicy,
     CalendarConnection,
     Conversation,
@@ -21,11 +21,16 @@ from datalayer.models import (
     ProspectEvent,
 )
 from datalayer.notifications import appointment_result as notify_appointment  # noqa: F401 - existing callers
+from datalayer.public_inventory import public_inventory
 from worker.google_calendar import CalendarError, GoogleCalendar
 
 LOCAL = ZoneInfo("America/Mexico_City")
 ACTIVE_OPERATIONS = ["queued", "running", "verifying", "review"]
 ACTIVE_APPOINTMENTS = ["pending", "confirmed", "review"]
+
+
+class ProposalConflict(Exception):
+    pass
 
 
 def visit_time(start, end=None):
@@ -72,9 +77,9 @@ def date_time(value):
 
 
 def booking_policy(lock=False):
-    BookingPolicy.objects.get_or_create(pk=1)
     query = BookingPolicy.objects.select_for_update() if lock else BookingPolicy.objects
-    return query.get(pk=1)
+    policy, _ = query.get_or_create(pk=1)
+    return policy
 
 
 def visit_advisor(prop):
@@ -194,8 +199,11 @@ def google_free(calendar, start, end, *, existing=None):
 
 def appointment_output(appointment, *, staff=False):
     from datalayer.public_history import public_title
-    operations = appointment.operations.order_by("-created_at")
-    last = operations.first()
+    operations = getattr(appointment, "read_operations", None)
+    if operations is None and staff:
+        operations = list(appointment.operations.order_by("-created_at"))
+    last = (next(iter(operations), None) if operations is not None
+            else appointment.operations.order_by("-created_at").first())
     result = {
         "id": str(appointment.pk),
         "property_id": appointment.property_id,
@@ -246,10 +254,16 @@ def proposal_output(proposal):
 
 
 @transaction.atomic
-def pending_request(conversation, summary):
+def pending_request(conversation, summary, *, execution_id=None):
     from datalayer.prospects import notice
 
     with transaction.atomic():
+        if execution_id is not None:
+            from datalayer.turns import require_active_turn
+
+            current = Conversation.objects.select_for_update().get(pk=conversation.pk)
+            require_active_turn(current, conversation.revision, execution_id)
+            conversation = current
         conversation.human_requested = True
         conversation.save(update_fields=["human_requested", "updated_at"])
         notice(
@@ -261,14 +275,16 @@ def pending_request(conversation, summary):
     return {"pending": True, "detail": "Solicitud pendiente en CRM; no hay cita confirmada."}
 
 
-def slots(conversation, property_id, day=None, *, appointment=None, offset=0, calendar=None):
+def slots(conversation, property_id, day=None, *, appointment=None, offset=0, calendar=None,
+          execution_id=None):
     prop = public_inventory().filter(pk=property_id).first()
     if prop is None:
         reject("La propiedad ya no está disponible para nuevas visitas.")
     advisor = appointment.advisor if appointment else visit_advisor(prop)
     if not advisor:
         return pending_request(
-            conversation, "Solicitud de visita: falta asesor de la propiedad o predeterminado."
+            conversation, "Solicitud de visita: falta asesor de la propiedad o predeterminado.",
+            execution_id=execution_id,
         )
     policy = booking_policy()
     now = timezone.now().astimezone(LOCAL)
@@ -288,14 +304,18 @@ def slots(conversation, property_id, day=None, *, appointment=None, offset=0, ca
         start_day.date()
         > (timezone.now().astimezone(LOCAL) + timedelta(days=policy.horizon_days)).date()
     ):
-        return pending_request(conversation, "Solicitud de visita fuera del horizonte: " + day)
+        return pending_request(
+            conversation, "Solicitud de visita fuera del horizonte: " + day,
+            execution_id=execution_id,
+        )
     try:
         conn = connection_for(advisor)
         calendar = calendar or GoogleCalendar(conn)
         busy = calendar.busy(start_day, end_range)
     except CalendarError:
         return pending_request(
-            conversation, "Solicitud de visita pendiente: Google Calendar no está disponible."
+            conversation, "Solicitud de visita pendiente: Google Calendar no está disponible.",
+            execution_id=execution_id,
         )
     candidates = []
     for minute in range(0, int((end_range - start_day).total_seconds() // 60), 30):
@@ -334,6 +354,33 @@ def slots(conversation, property_id, day=None, *, appointment=None, offset=0, ca
 
 
 @transaction.atomic
+def confirm_visit_proposal(conversation, proposal_id, confirmed=True):
+    from datalayer.prospects import is_paused
+
+    policy = booking_policy(lock=True)
+    conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+    proposal = AppointmentProposal.objects.select_for_update().get(
+        conversation=conversation, pk=proposal_id
+    )
+    if is_paused(conversation):
+        raise ProposalConflict("El asesor tiene el control de esta conversación.")
+    if not confirmed or proposal.created_at < timezone.now() - timedelta(minutes=10):
+        raise ProposalConflict("Consulta nuevamente el horario y confirma la cita.")
+    return _submit_locked(
+        policy,
+        conversation,
+        proposal.property,
+        proposal.start,
+        request_id=proposal.pk,
+        action=proposal.action,
+        appointment=proposal.appointment,
+        actor=None,
+        expected_end=proposal.end,
+        expected_advisor=proposal.advisor_id,
+    )
+
+
+@transaction.atomic
 def submit(
     conversation,
     prop,
@@ -346,11 +393,38 @@ def submit(
     expected_end=None,
     expected_advisor=None,
 ):
-    from worker.dispatch import enqueue_appointment
-
-    # Global short lock keeps the small pilot simple. No Google call under it.
     policy = booking_policy(lock=True)
     conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+    return _submit_locked(
+        policy,
+        conversation,
+        prop,
+        start,
+        request_id=request_id,
+        action=action,
+        appointment=appointment,
+        actor=actor,
+        expected_end=expected_end,
+        expected_advisor=expected_advisor,
+    )
+
+
+def _submit_locked(
+    policy,
+    conversation,
+    prop,
+    start,
+    *,
+    request_id,
+    action,
+    appointment,
+    actor,
+    expected_end,
+    expected_advisor,
+):
+    """Apply the change while holding the booking policy and conversation locks."""
+    from worker.dispatch import enqueue_appointment
+
     if actor is not None:
         from datalayer.access import Access
         Access(actor).require_appointment(conversation, prop, appointment)

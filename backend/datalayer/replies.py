@@ -30,7 +30,7 @@ def reply_projection(conversation):
             "active_message_id": latest.pk}
 
 
-def validate_reply(conversation_id, revision, value, available_cards):
+def validate_reply(conversation_id, revision, value, available_cards, *, interest_card=None):
     """Short snapshot read. Publishing repeats validation under the conversation lock."""
     from datalayer.errors import Superseded
     from datalayer.models import Conversation
@@ -53,7 +53,7 @@ def validate_reply(conversation_id, revision, value, available_cards):
             human_requested=conversation.human_requested,
             visit_id=visit.pk if visit else None,
         )
-        proposal, text, cards = validate_proposal(value, available_cards, facts)
+        proposal, text, cards = validate_proposal(value, available_cards, facts, interest_card=interest_card)
         if conversation.channel == "whatsapp":
             structured_payload(conversation, proposal.model_dump(mode="json")["blocks"], cards)
         return proposal, text, cards

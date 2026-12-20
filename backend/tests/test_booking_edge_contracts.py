@@ -3,7 +3,9 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection as database
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from datalayer.appointments import (
@@ -173,6 +175,24 @@ def test_proposal_confirmation_is_explicit_and_blocked_when_team_controls_conver
     conv.save()
     with pytest.raises(ProposalConflict, match="control"):
         confirm_visit_proposal(conv, proposal.pk)
+
+
+def test_proposal_confirmation_locks_reservation_and_conversation_once(setup):
+    conv, prop, conn, start = setup
+    proposal = AppointmentProposal.objects.create(
+        conversation=conv,
+        property=prop,
+        advisor=conn.advisor,
+        start=start,
+        end=start + timedelta(hours=1),
+    )
+    with CaptureQueriesContext(database) as queries:
+        appointment = confirm_visit_proposal(conv, proposal.pk)
+
+    locked = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
+    assert sum('FROM "core_bookingpolicy"' in sql for sql in locked) == 1
+    assert sum('FROM "core_conversation"' in sql for sql in locked) == 1
+    assert confirm_visit_proposal(conv, proposal.pk).pk == appointment.pk
 
 
 def test_staff_http_booking_rules_and_outcomes(setup):

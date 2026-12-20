@@ -1,12 +1,24 @@
 from django.contrib import admin
 from django.urls import path
 
-from api import capture, capture_mail, closings, easybroker, location, phone_verification, team
+from api import (
+    capture,
+    capture_mail,
+    closings,
+    discovery,
+    easybroker,
+    location,
+    phone_verification,
+    property_description,
+    team,
+)
 from api.auth import login_view, logout_view, session_view
 from api.routes import api
 from api.whatsapp import webhook
 
 urlpatterns = [
+    path("api/sitemap.xml", discovery.sitemap),
+    path("api/robots.txt", discovery.robots),
     path("api/team/invitation", team.invitation),
     path("api/crm/team", team.members),
     path("api/phone-verification", phone_verification.verification),
@@ -31,6 +43,7 @@ urlpatterns = [
     path("api/location/points/<uuid:point_id>", location.point),
     path("api/location/properties/<int:property_id>", location.property_location),
     path("api/capture/catalog", capture.options),
+    path("api/capture/description-suggestion", property_description.suggestion),
     path("api/capture/mail/webhook", capture_mail.webhook),
     path("api/capture/account", capture.account),
     path("api/capture/requests", capture.listing),

@@ -58,12 +58,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-export function money(value: string | number | null, currency: string | null = "MXN") {
+export function money(
+  value: string | number | null,
+  currency: string | null = "MXN",
+  currencyDisplay: Intl.NumberFormatOptions["currencyDisplay"] = "symbol",
+) {
   if (value === null) return "Precio por consultar";
   if (!currency) return "Importe sin moneda confirmada";
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency,
+    currencyDisplay,
     maximumFractionDigits: 0,
   }).format(Number(value));
 }

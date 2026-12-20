@@ -15,13 +15,20 @@ export default function Chat({ onActivityChange }: { onActivityChange: (active: 
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const pane = messages.current;
-    if (pane)
-      pane.scrollTo({
-        top: pane.scrollHeight,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      });
+    if (!pane) return;
+    const history = pane.querySelectorAll(".chat-message");
+    const cards = history[history.length - 1]?.querySelector(".chat-properties");
+    const bottom = pane.scrollHeight - pane.clientHeight;
+    // In a short viewport, start at the photos instead of the foot of the cards.
+    const top = cards
+      ? pane.scrollTop + cards.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      : bottom;
+    pane.scrollTo({
+      top: Math.min(bottom, top),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
   }, [conversation?.messages.length]);
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -34,7 +41,6 @@ export default function Chat({ onActivityChange }: { onActivityChange: (active: 
   return (
     <div
       className={`chat-shell landing-chat ${hasMessages ? "has-messages" : "is-empty"}`}
-      id="conversacion"
     >
       <div className="landing-intro">
         <h1>¿Dónde te gustaría vivir?</h1>

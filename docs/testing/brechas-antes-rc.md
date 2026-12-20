@@ -1,6 +1,6 @@
 # Pruebas que faltan antes de RC
 
-Para ejecutar el siguiente caso, consultar el responsable o marcar un resultado, usar el [tablero de pruebas](tablero-antes-rc.md). Este análisis conserva los criterios y variantes por recorrido.
+Para ejecutar el siguiente caso, consultar el responsable o marcar un resultado, usar el [tablero de pruebas](tablero-antes-rc.md). Este análisis conserva los criterios y variantes del corte inicial. Los resultados posteriores están en la [validación aislada](validacion-aislada-2026-12-18.md).
 
 **Corte del 18 de diciembre de 2026.** El catálogo define **88 obligaciones en 15 recorridos**, 85 críticas y tres funcionales. La aceptación global sigue abierta. Las siguientes pruebas con mayor valor inmediato son dos prospectos que confirman el mismo horario, una baja mientras se prepara un envío y la publicación simultánea desde CRM y worker. Las tres pueden ejecutarse en el laboratorio actual sin destinatarios reales.
 

@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import uuid
+from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -94,6 +95,38 @@ def test_simulation_retains_expiry_attempts_and_resend_limits(simulation, monkey
     with pytest.raises(proofs.VerificationError) as error:
         proofs._confirm("subject", value["id"], value["development_code"], Mock())
     assert error.value.status == 429
+
+
+@pytest.mark.parametrize("microseconds", [-1, 0])
+def test_verification_expiry_boundary_uses_server_time(simulation, monkeypatch, microseconds):
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    value = proofs.start("subject", PHONE, "owner", "ip")
+    item = PhoneVerification.objects.get()
+    now = item.expires_at + timedelta(microseconds=microseconds)
+    accept = Mock()
+    if microseconds < 0:
+        proofs._confirm("subject", item.pk, value["development_code"], accept)
+        accept.assert_called_once_with(PHONE, simulated=True)
+    else:
+        with pytest.raises(proofs.VerificationError, match="El código venció"):
+            proofs._confirm("subject", item.pk, value["development_code"], accept)
+        accept.assert_not_called()
+
+
+@pytest.mark.parametrize("microseconds", [-1, 0])
+def test_verification_resend_boundary_uses_server_time(simulation, monkeypatch, microseconds):
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    initial = proofs.start("subject", PHONE, "owner", "ip")
+    now += timedelta(seconds=60, microseconds=microseconds)
+    if microseconds < 0:
+        with pytest.raises(proofs.VerificationError) as error:
+            proofs.start("subject", PHONE, "owner", "ip")
+        assert error.value.status == 429
+    else:
+        resent = proofs.start("subject", PHONE, "owner", "ip")
+        assert initial["id"] != resent["id"]
 
 
 def test_owner_registration_draft_email_phone_and_submission(simulation, settings, tmp_path):

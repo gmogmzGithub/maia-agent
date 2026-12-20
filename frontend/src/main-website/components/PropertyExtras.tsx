@@ -46,7 +46,6 @@ export default function PropertyExtras({ property }: { property: Property }) {
   const videoLinks = links("videos");
   return (
     <>
-      {property.subtype && <p>Subtipo: {property.subtype}</p>}
       <dl className="amenities">
         {[
           ["land_m2", "Superficie total (m²)"],

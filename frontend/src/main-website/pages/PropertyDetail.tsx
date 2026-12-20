@@ -3,82 +3,108 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 
 import Link from "next/link";
-import { use, useState } from "react";
+import { useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
+import PropertyGallery from "@/main-website/components/PropertyGallery";
 import Header from "@/shared/components/Header";
-import { PropertyPhoto } from "@/shared/components/PropertyCard";
 import { api, ApiError, labels, money, type Property } from "@/shared/lib/api";
+import "@/main-website/styles/property-detail.css";
 
-export default function Detail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-  const [property, setProperty] = useState<Property | null>(null);
-  const [error, setError] = useState("");
+const nextPlace: Record<Property["kind"], string> = {
+  house: "tu próxima casa",
+  apartment: "tu próximo depa",
+  warehouse: "tu próxima bodega",
+  condominium: "tu próximo hogar",
+  mixed_house: "tu próximo espacio",
+  duplex: "tu próximo dúplex",
+  building: "tu próximo edificio",
+  orchard: "tu próxima huerta",
+  urban_income: "tu próxima inversión",
+  retail: "tu próximo local",
+  mall_retail: "tu próximo local",
+  industrial: "tu próxima nave industrial",
+  office: "tu próxima oficina",
+  country_house: "tu próxima quinta",
+  ranch: "tu próximo rancho",
+  land: "tu próximo terreno",
+  commercial_land: "tu próximo terreno comercial",
+  industrial_land: "tu próximo terreno industrial",
+  villa: "tu próxima villa",
+};
+
+export default function Detail({ initialProperty }: { initialProperty: Property }) {
+  const id = initialProperty.id;
+  const [property, setProperty] = useState<Property | null>(initialProperty);
   const liveState = useLiveRefresh(async () => {
-    try { setProperty(await api<Property>(`/properties/${id}`)); setError(""); }
+    try { setProperty(await api<Property>(`/properties/${id}`)); }
     catch (error) {
       if (error instanceof ApiError && error.status === 404) {
-        setProperty(null); setError("Esta propiedad ya no está disponible.");
+        setProperty(null);
       } else throw error;
     }
   });
+  const operation = property?.is_presale ? "presale" : property?.operation;
+  const isUsd = property?.currency === "USD";
   return (
     <>
       <Header />
-      <main className="detail-main"><LiveStatus state={liveState} />
-        <Link className="text-link" href="/#inventario">
-          ← Volver a propiedades
-        </Link>
-        {error ? (
-          <p className="notice" role="status">{error}</p>
-        ) : !property ? (
-          <p>Cargando propiedad…</p>
+      <main className="detail-main property-editorial">
+        <div className="detail-toolbar">
+          <Link className="text-link" href="/#inventario">
+            ← Volver a propiedades
+          </Link>
+          <LiveStatus state={liveState} />
+        </div>
+        {!property ? (
+          <p className="notice" role="status">Esta propiedad ya no está disponible.</p>
         ) : (
           <>
-            <div className="detail-heading">
-              <div>
-                <p className="eyebrow">
-                  {labels[property.kind]} · {property.reference}
+            <div className="property-editorial-hero">
+              <PropertyGallery property={property} />
+              <section className="property-overview" aria-label="Resumen del inmueble">
+                <p className="property-overview-classification">
+                  <span className="property-overview-kind">{labels[property.kind]}</span>
+                  <span className="property-overview-operation" data-operation={operation}>
+                    {operation === "presale" ? "En preventa" : operation === "rent" ? "En renta" : "En venta"}
+                  </span>
                 </p>
                 <h1>{property.title}</h1>
-                <p>
-                  {property.neighborhood}, {property.municipality}
+                <p className="property-overview-location">
+                  {[property.neighborhood, property.municipality].filter(Boolean).join(", ")}
                 </p>
-              </div>
-              <div className="detail-price">
-                {money(property.price, property.currency || "MXN")}
-                <span>
-                  {property.price !== null ? property.currency : ""}
-                  {property.price !== null && property.operation === "rent" ? " / mes" : ""} ·{" "}
-                  {property.is_presale
-                    ? "Preventa"
-                    : labels[property.operation]}
-                </span>
-              </div>
+                <p className="property-overview-price">
+                  {money(property.price, property.currency || "MXN", isUsd ? "narrowSymbol" : "symbol")}
+                  {property.price !== null && (isUsd || property.operation === "rent") && (
+                    <span className="property-overview-price-details">
+                      {isUsd && <span className="property-overview-currency">USD</span>}
+                      {property.operation === "rent" && <span>/ mes</span>}
+                    </span>
+                  )}
+                </p>
+                <a
+                  href={`/?propiedad=${property.id}#conversacion`}
+                  className="button primary"
+                >
+                  Me interesa esta propiedad ↗
+                </a>
+              </section>
             </div>
-            <PropertyPhoto property={property} />
-            <div className="detail-columns">
-              <section>
-                <div className="detail-specs">
-                  {[
-                    ["Recámaras", property.bedrooms],
-                    ["Baños", property.bathrooms],
-                    ["Estacionamientos", property.parking],
-                    [
-                      "Superficie",
-                      property.area_m2 ? `${property.area_m2} m²` : null,
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={String(label)}>
-                      <span>{label}</span>
-                      <strong>{value ?? "Por confirmar"}</strong>
-                    </div>
-                  ))}
+            <dl className="property-facts" aria-label="Datos del inmueble">
+              {[
+                ["Recámaras", property.bedrooms],
+                ["Baños", property.bathrooms],
+                ["Estacionamientos", property.parking],
+                ["Superficie", property.area_m2 ? `${property.area_m2} m²` : null],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd data-unknown={value == null}>{value ?? "Por confirmar"}</dd>
                 </div>
-                <h2>Sobre este lugar</h2>
+              ))}
+            </dl>
+            <div className="property-story">
+              <section>
+                <h2>Sobre {nextPlace[property.kind] ?? "tu próximo espacio"}</h2>
                 <p className="description-text">
                   {property.description ||
                     "Consulta los detalles de esta propiedad con la inmobiliaria."}
@@ -89,6 +115,8 @@ export default function Detail({
                     <p>{property.public_address}</p>
                   </>
                 )}
+              </section>
+              <section className="property-features">
                 <h2>Características</h2>
                 <dl className="amenities">
                   {["furnished", "accepts_pets", "near_schools"].map((key) => {
@@ -110,33 +138,11 @@ export default function Detail({
                     );
                   })}
                 </dl>
-                <PropertyExtras property={property} />
               </section>
-              <aside className="detail-contact">
-                <span className="eyebrow">Tu búsqueda continúa</span>
-                <h2>¿Este lugar se parece a lo que buscas?</h2>
-                <p>
-                  Cuéntale a Maia qué te interesa o qué te gustaría cambiar.
-                </p>
-                <a
-                  href={`/?propiedad=${property.id}#conversacion`}
-                  className="button primary"
-                >
-                  Me interesa esta propiedad ↗
-                </a>
-              </aside>
             </div>
-            {property.photos.length > 1 && (
-              <div className="photo-gallery">
-                {property.photos.slice(1).map((src, i) => (
-                  <img
-                    key={src}
-                    src={src}
-                    alt={`${property.title}, fotografía ${i + 2}`}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="property-materials">
+              <PropertyExtras property={property} />
+            </div>
           </>
         )}
       </main>

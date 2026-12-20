@@ -1,12 +1,16 @@
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connections
+from django.test import Client
 
 from datalayer import closings, property_records
 from datalayer.inventory import public_property, save_property
-from datalayer.models import Advisor, Capture, Closing, Property, User
+from datalayer.models import Advisor, Capture, Closing, PhysicalProperty, Property, User
 from datalayer.schemas import PropertyInput
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -19,12 +23,12 @@ def team():
     return actor, advisor
 
 
-def internal(team):
+def internal(team, operation="sale"):
     return save_property(
         PropertyInput.model_validate(
             {
                 "title": "Casa conservada",
-                "operation": "sale",
+                "operation": operation,
                 "kind": "house",
                 "currency": "MXN",
                 "state": "Jalisco",
@@ -89,6 +93,67 @@ def test_internal_property_closes_with_only_final_price_and_date(team):
     assert property_records.result(team[0], offer.pk)["property"]["commercial_status"] == "sold"
     public = public_property(offer)
     assert "private_data" not in public and "Libertad" not in str(public)
+
+
+@pytest.mark.parametrize("operation,final_price", [("sale", "3100000.50"), ("rent", "17000.25")])
+def test_two_staff_confirm_from_property_only_one_operation_is_recorded(team, operation, final_price):
+    offer = internal(team, operation)
+    other_offer = internal(team, "rent" if operation == "sale" else "sale")
+    identity = PhysicalProperty.objects.create()
+    Property.objects.filter(pk__in=[offer.pk, other_offer.pk]).update(physical_property=identity)
+    second = User.objects.create_user(email="property-second-actor@example.test", is_staff=True)
+    path = f"/api/crm/properties/{offer.pk}/result"
+    clients = []
+    for actor in (team[0], second):
+        client = Client()
+        client.force_login(actor)
+        initial = client.get(path).json()
+        response = client.post(
+            path,
+            data={
+                "action": "prepare",
+                "request_id": str(uuid.uuid4()),
+                "source": initial["source"],
+                "date": "2022-06-12",
+                "price": final_price,
+            },
+            content_type="application/json",
+        )
+        assert response.status_code == 200, response.content
+        clients.append((client, actor.email, response.json()))
+
+    barrier = Barrier(2)
+
+    def confirm_from_preview(entry):
+        client, email, preview = entry
+        try:
+            barrier.wait(timeout=5)
+            response = client.post(
+                f"/api/crm/closings/{preview['id']}/actions",
+                data={
+                    "action": "confirm",
+                    "request_id": str(uuid.uuid4()),
+                    "revision": preview["revision"],
+                    "preview_token": preview["preview_token"],
+                    "reviewed_duplicates": preview["duplicates"],
+                },
+                content_type="application/json",
+            )
+            return response.status_code, email
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(2) as pool:
+        results = sorted(pool.map(confirm_from_preview, clients))
+    assert [result[0] for result in results] == [200, 409]
+    read = clients[0][0].get(path).json()
+    assert read["property"]["commercial_status"] == {"sale": "sold", "rent": "rented"}[operation]
+    assert len(read["operations"]) == 1
+    confirmed = read["operations"][0]
+    assert confirmed["data"]["price"] == final_price and confirmed["data"]["operation"] == operation
+    assert confirmed["history"][-1]["actor_email"] == results[0][1]
+    assert Client().get(f"/api/properties/{offer.pk}").status_code == 404
+    assert Client().get(f"/api/properties/{other_offer.pk}").status_code == 200
 
 
 def test_external_capture_reuses_address_and_characteristics_without_new_form(team):

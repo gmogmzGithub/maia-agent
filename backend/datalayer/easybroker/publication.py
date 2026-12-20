@@ -1,13 +1,11 @@
 """A single availability guard shared by every public consumer."""
 
-from datetime import timedelta
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Q
-from django.utils import timezone
 
+from datalayer.easybroker import source_state
 from datalayer.models import ImportedOfferPolicy
 
 
@@ -20,16 +18,13 @@ def eligible_imports():
         advisor__isnull=False,
         import_policy__publish_requested=True,
         import_policy__manual_block=False,
-        import_policy__review_required=False,
-        import_policy__source_block=False,
-        import_policy__disconnected=False,
-        import_policy__compatible=True,
+        **{f"import_policy__{field}": value for field, value in source_state.REVIEW_FLAGS.items()},
         **{
             prefix + "active": True,
             prefix + "role": "primary",
             prefix + "listing__connection__enabled": True,
             prefix + "listing__connection__continuity_verified": True,
-            prefix + "listing__checked_at__gt": timezone.now() - timedelta(hours=24),
+            prefix + "listing__checked_at__gt": source_state.freshness_cutoff(),
             prefix + "listing__checked_generation": F(prefix + "listing__connection__generation"),
             prefix + "listing__status": "published",
         },
@@ -37,7 +32,7 @@ def eligible_imports():
 
 
 def public_projection(prop, result):
-    from datalayer.inventory import public_inventory
+    from datalayer.public_inventory import public_inventory
 
     if not public_inventory().filter(pk=prop.pk).exists():
         raise ValidationError("La oferta importada no está disponible para el público.")
@@ -60,26 +55,9 @@ def set_imported_publication(prop, published, *, actor=None):
 
     policy = ImportedOfferPolicy.objects.get(offer=prop)
     if published:
-        link = policy.primary_link
-        listing = link.listing
-        connection = listing.connection
-        if (
-            not link.active
-            or link.role != "primary"
-            or not connection.enabled
-            or not connection.continuity_verified
-            or listing.status != "published"
-            or listing.checked_generation != connection.generation
-            or not listing.checked_at
-            or listing.checked_at <= timezone.now() - timedelta(hours=24)
-        ):
+        if not source_state.primary_is_current(policy.primary_link):
             raise ValidationError("Actualiza y revisa el origen antes de publicar.")
-        if (
-            policy.review_required
-            or policy.disconnected
-            or policy.source_block
-            or not policy.compatible
-        ):
+        if source_state.needs_review(policy):
             raise ValidationError("Revisa la ficha de EasyBroker antes de publicar.")
         if (
             prop.withdrawn_at
@@ -100,9 +78,7 @@ def set_imported_publication(prop, published, *, actor=None):
     prop.published = published
     prop.save(update_fields=["published", "updated_at"])
     notify_unpublished(prop, was_published)
-    from datalayer.easybroker.imports import event
-
-    event(
+    source_state.record_event(
         prop,
         "source_publication",
         actor=actor,
@@ -138,12 +114,10 @@ def source_evidence(offer):
 
 
 def expire_imports():
-    now = timezone.now()
-    from datalayer.easybroker.imports import hide
     from datalayer.models import ImportedOfferPolicy, Property
 
     overdue = ImportedOfferPolicy.objects.filter(
-        expired=False, primary_link__listing__checked_at__lte=now - timedelta(hours=24)
+        expired=False, primary_link__listing__checked_at__lte=source_state.freshness_cutoff()
     ).values_list("offer_id", flat=True)
     for offer_id in overdue:
         with transaction.atomic():
@@ -151,6 +125,7 @@ def expire_imports():
             policy = ImportedOfferPolicy.objects.select_related("primary_link__listing").get(
                 offer=offer
             )
-            if policy.primary_link.listing.checked_at <= timezone.now() - timedelta(hours=24):
+            listing = policy.primary_link.listing
+            if not policy.expired and listing.checked_at and not source_state.checked_recently(listing):
                 policy.expired = True
-                hide(offer, policy, reason="source_expired", listing=policy.primary_link.listing)
+                source_state.hide(offer, policy, reason="source_expired", listing=listing)

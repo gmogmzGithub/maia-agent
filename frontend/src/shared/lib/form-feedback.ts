@@ -54,6 +54,8 @@ export class FormFeedback {
     note.id = `maia-field-error-${++this.sequence}`;
     note.className = "field-error";
     note.textContent = message;
+    // Keep the inline error out of the wrapping label's name. The field still describes it by ID.
+    if (field.closest("label")) note.setAttribute("aria-hidden", "true");
     this.marks.set(field, {
       note,
       source,

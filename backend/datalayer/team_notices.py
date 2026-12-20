@@ -13,14 +13,13 @@ logger = logging.getLogger(__name__)
 
 
 def capture_notice(capture, action, *, milestone=None):
-    from datalayer.capture_work import publication_work
+    from datalayer.publication_authorization import preparing, projection, publication_work
 
     advisor = capture.advisor
     publication = publication_work(capture)
-    preparing = capture.publication_authorization.get("state") in {"waiting", "queued"}
     acceptance_step = (
         "Publicación automática en preparación."
-        if preparing
+        if preparing(capture)
         else publication["reason"]
         if publication and not publication["ready"]
         else "Lista para publicar. Abre el expediente y pulsa Publicar inmueble."
@@ -28,7 +27,7 @@ def capture_notice(capture, action, *, milestone=None):
     next_step = {
         "Exclusividad aceptada": acceptance_step,
         "Propiedad publicada": "Publicada en el catálogo. Consulta el expediente.",
-        "Publicación detenida": capture.publication_authorization.get(
+        "Publicación detenida": projection(capture).get(
             "reason", "Revisa los requisitos de publicación."
         ),
         "Captación aprobada": "Información: esperamos que el propietario revise y acepte su acuerdo.",
@@ -212,9 +211,7 @@ def current_capture_notice(row):
     if action == "Propiedad despublicada":
         return not capture.property_id or not capture.property.published
     if action == "Publicación detenida":
-        return capture.publication_authorization.get("state") in {
-            "blocked",
-            "technical_error",
-            "failed",
-        }
+        from datalayer.publication_authorization import stopped
+
+        return stopped(capture)
     return True

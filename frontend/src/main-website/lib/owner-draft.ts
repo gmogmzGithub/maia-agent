@@ -29,7 +29,7 @@ export function reconcileOwnerDraft(previous: Capture, local: CaptureData, remot
     merged[field] = value;
   }
   if (conflict) {
-    // Show the latest video but keep the old revision so stale edits cannot overwrite the server.
+    // Show the latest files but keep the old revision so stale edits cannot overwrite the server.
     return {
       capture: { ...previous, video: remote.video, assets: remote.assets },
       data: { ...local, videos: remoteData.videos || [] },

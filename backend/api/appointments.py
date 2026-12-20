@@ -2,6 +2,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
@@ -23,7 +24,13 @@ from datalayer.appointments import (
     validate_windows,
 )
 from datalayer.conversations import conversation_output
-from datalayer.models import Appointment, AppointmentProposal, Conversation, Property
+from datalayer.models import (
+    Appointment,
+    AppointmentOperation,
+    AppointmentProposal,
+    Conversation,
+    Property,
+)
 from worker.google_calendar import CalendarError
 
 crm = Router(auth=SessionAuthIsStaff())
@@ -99,10 +106,12 @@ def update_property_visits(request, property_id: int, data: RulesInput):
 
 @crm.get("/appointments", response=list[dict])
 def appointments(request):
-    return [
-        appointment_output(a, staff=True)
-        for a in scope(Appointment.objects.select_related("property", "advisor"), request.user, "appointment").order_by("-created_at")
-    ]
+    rows = Appointment.objects.select_related("property", "advisor").prefetch_related(
+        Prefetch("operations", AppointmentOperation.objects.order_by("-created_at"),
+                 to_attr="read_operations"),
+    )
+    return [appointment_output(a, staff=True)
+            for a in scope(rows, request.user, "appointment").order_by("-created_at")]
 
 
 @crm.get("/appointments/options", response=dict)

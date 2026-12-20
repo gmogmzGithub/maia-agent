@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import Client
 from django.utils import timezone
 
 from datalayer import closings
@@ -106,7 +107,7 @@ def test_immutable_history_and_rent_independent_of_sale(team):
         data=facts(team, operation="rent", price="16000"),
         physical_property_id=row["physical_property_id"],
     )
-    confirm(team, rental)
+    rental = confirm(team, rental)
     correction = closings.command(
         team[1],
         row["id"],
@@ -126,6 +127,54 @@ def test_immutable_history_and_rent_independent_of_sale(team):
         old.save()
     with pytest.raises(closings.ClosingConflict):
         closings.delete_draft(team[1], row["id"], revision=3)
+
+    client = Client()
+    client.force_login(team[1])
+    sale_path = f"/api/crm/closings/{row['id']}"
+    rent_path = f"/api/crm/closings/{rental['id']}"
+    annulled = client.post(
+        f"{sale_path}/actions",
+        data={
+            "action": "annul",
+            "request_id": str(uuid.uuid4()),
+            "revision": correction["revision"],
+            "reason": "La venta nunca se concretó",
+        },
+        content_type="application/json",
+    )
+    assert annulled.status_code == 200, annulled.content
+    sale = client.get(sale_path).json()
+    rent = client.get(rent_path).json()
+    assert sale["status"] == "annulled"
+    assert [(entry["action"], entry["reason"], entry["data"]["price"]) for entry in sale["history"][1:]] == [
+        ("confirm", "", "3100000.00"),
+        ("correct", "Error de captura", "3000000.00"),
+        ("annul", "La venta nunca se concretó", "3000000.00"),
+    ]
+    assert rent["status"] == "confirmed" and rent["revision"] == rental["revision"]
+    reversed_rent = client.post(
+        f"{rent_path}/actions",
+        data={
+            "action": "reverse",
+            "request_id": str(uuid.uuid4()),
+            "revision": rent["revision"],
+            "reason": "La renta se deshizo después de concretarse",
+            "reversal_date": "2022-07-01",
+        },
+        content_type="application/json",
+    )
+    assert reversed_rent.status_code == 200, reversed_rent.content
+    history = client.get(rent_path).json()
+    assert history["status"] == "reversed"
+    assert history["history"][-2]["data"]["price"] == "16000.00"
+    reversal = history["history"][-1]
+    assert reversal["reason"] == "La renta se deshizo después de concretarse"
+    assert reversal["reversal_date"] == "2022-07-01"
+    assert client.get(sale_path).json() == sale
+
+    outsider = Client()
+    outsider.force_login(User.objects.create_user(email="outside-history@example.test"))
+    assert outsider.get(sale_path).status_code == outsider.get(rent_path).status_code == 403
 
 
 def test_session_staff_can_confirm_without_extra_permission_and_email_is_immutable(team):

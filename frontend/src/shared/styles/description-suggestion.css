@@ -1,0 +1,41 @@
+.description-suggestion {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.description-suggestion > .button {
+  justify-self: start;
+}
+
+.description-suggestion p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.description-suggestion [role="alert"] {
+  color: #8d3028;
+  font-size: 14px;
+}
+
+.description-preview {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #d9e2d2;
+  border-radius: 12px;
+  background: #edf1e8;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.description-preview-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.description-suggestion .button {
+  min-height: 44px;
+  gap: 7px;
+}

@@ -2,10 +2,24 @@ import uuid
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection
+from django.test import Client
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from datalayer.access import Access
 from datalayer.inventory import save_property, search_inventory
-from datalayer.models import Conversation, Property, Prospect, User
+from datalayer.models import (
+    Appointment,
+    AppointmentOperation,
+    Capture,
+    CaptureAgreement,
+    CaptureAsset,
+    Conversation,
+    Property,
+    Prospect,
+    User,
+)
 from datalayer.schemas import PropertyInput, SearchCriteria
 from datalayer.tool_actions import apply_tool
 from tests.test_appointments import setup as setup  # noqa: F401
@@ -78,6 +92,128 @@ def test_advisor_http_commands_share_domain_permissions(setup):
     )
     client.force_login(no_advisor)
     assert client.get("/api/crm/properties").status_code == 403
+
+
+def test_crm_inventory_read_keeps_private_fields_scoped_at_large_row_counts(setup):
+    _, own, conn, _ = setup
+    _, _, client = advisor_account(conn.advisor)
+    own.internal_notes = "Nota de mi expediente"
+    own.save(update_fields=["internal_notes"])
+    other = Property.objects.create(
+        title="Otra ficha", operation="rent", kind="house", internal_notes="Nota ajena",
+    )
+    with CaptureQueriesContext(connection) as small:
+        response = client.get("/api/crm/properties")
+    assert response.status_code == 200
+    initial = {row["id"]: row for row in response.json()}
+    assert initial[own.pk]["internal_notes"] == "Nota de mi expediente"
+    assert initial[other.pk]["internal_notes"] == ""
+
+    Property.objects.bulk_create([
+        Property(title=f"Ficha de carga {index}", operation="rent", kind="house")
+        for index in range(25)
+    ])
+    with CaptureQueriesContext(connection) as large:
+        response = client.get("/api/crm/properties")
+    assert response.status_code == 200
+    full = {row["id"]: row for row in response.json()}
+    assert len(full) == len(initial) + 25
+    assert {key: full[key] for key in initial} == initial
+    assert len(large) <= len(small) + 1
+
+
+def test_capture_lists_preserve_review_state_as_inventory_grows(setup):
+    from datetime import timedelta
+
+    _, _, conn, _ = setup
+    _, advisor, staff = advisor_account(conn.advisor)
+    now = timezone.now()
+    owner = User.objects.create_user("capture-profile@example.test", phone="+523300000011", email_verified_at=now)
+    client = Client()
+    client.force_login(owner)
+
+    def accepted_capture(title):
+        offer = Property.objects.create(title=title, operation="sale", kind="house", advisor=advisor)
+        row = Capture.objects.create(
+            owner=owner, advisor=advisor, property=offer, status="accepted",
+            verified_at=now, data={"title": title, "kind": "house"},
+        )
+        CaptureAgreement.objects.create(
+            capture=row, version="actual", accepted_by=owner,
+            accepted_at=now, expires_at=now + timedelta(days=1),
+        )
+        CaptureAsset.objects.bulk_create([
+            CaptureAsset(capture=row, request_id=uuid.uuid4(), kind="photo",
+                         position=index, file=f"capture/{index}.png", size=100, content_type="image/png")
+            for index in range(5)
+        ])
+        return str(row.pk)
+
+    def read_lists():
+        with CaptureQueriesContext(connection) as queries:
+            responses = [staff.get("/api/crm/captures"), client.get("/api/capture/requests")]
+        assert [response.status_code for response in responses] == [200, 200]
+        return [{row["id"]: row for row in response.json()["captures"]}
+                for response in responses], len(queries)
+
+    original = accepted_capture("Lista para revisión")
+    initial, initial_queries = read_lists()
+    for index in range(16):
+        accepted_capture(f"Captación {index}")
+    other = User.objects.create_user("other-capture@example.test")
+    hidden = Capture.objects.create(owner=other, status="approved")
+    final, final_queries = read_lists()
+    assert len(final[0]) == len(final[1]) == 17
+    assert all(str(hidden.pk) not in rows for rows in final)
+    assert [rows[original] for rows in initial] == [rows[original] for rows in final]
+    assert final[0][original]["work"]["publication"]["ready"] is True
+    assert final[1][original]["agreement"]["version"] == "actual"
+    assert len(final[1][original]["assets"]) == 5
+    assert final_queries <= initial_queries + 2, (initial_queries, final_queries)
+
+
+def test_crm_agenda_reads_keep_latest_operation_and_interests_at_scale(setup):
+    from datetime import timedelta
+
+    _, prop, conn, start = setup
+    _, advisor, client = advisor_account(conn.advisor)
+    end = start + timedelta(hours=1)
+
+    def visit(index, owner, calendar):
+        prospect = Prospect.objects.create(phone=f"+52330001{index:04}", advisor=owner)
+        prospect.properties.add(prop)
+        conv = Conversation.objects.create(prospect=prospect, advisor=owner)
+        row = Appointment.objects.create(
+            conversation=conv, prospect=prospect, property=prop, advisor=owner, start=start, end=end,
+            connection=calendar, connection_generation=calendar.generation, status="confirmed",
+        )
+        for status in ("completed", "review"):
+            AppointmentOperation.objects.create(
+                appointment=row, request_id=uuid.uuid4(), action="move",
+                google_id=row.google_id, start=start, end=end, status=status,
+            )
+        return str(row.pk), prospect.pk
+
+    def read_lists():
+        with CaptureQueriesContext(connection) as queries:
+            responses = [client.get("/api/crm/appointments"), client.get("/api/crm/prospects")]
+        assert [response.status_code for response in responses] == [200, 200]
+        return [{row["id"]: row for row in response.json()}
+                for response in responses], len(queries)
+
+    appointment_id, prospect_id = visit(0, advisor, conn)
+    initial, initial_queries = read_lists()
+    for index in range(1, 17):
+        visit(index, advisor, conn)
+    final, final_queries = read_lists()
+
+    assert len(final[0]) == len(initial[0]) + 16
+    assert len(final[1]) == len(initial[1]) + 16
+    assert final[0][appointment_id] == initial[0][appointment_id]
+    assert final[0][appointment_id]["operation_status"] == "review"
+    assert [row["status"] for row in final[0][appointment_id]["operations"]] == ["review", "completed"]
+    assert final[1][prospect_id]["property_ids"] == [prop.pk]
+    assert final_queries <= initial_queries + 2, (initial_queries, final_queries)
 
 
 def test_role_policy_rejects_unowned_assignments_contacts_and_historical_links(setup):

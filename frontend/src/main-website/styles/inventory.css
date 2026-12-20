@@ -1,0 +1,100 @@
+.inventory-editorial .filter-bar {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  background: #edf1e8;
+  border-color: #d9e2d2;
+  border-radius: 16px;
+}
+
+.inventory-editorial .filter-bar label {
+  min-width: 0;
+  color: #465c50;
+  font-size: 12px;
+}
+
+.inventory-editorial .filter-bar input,
+.inventory-editorial .filter-bar select {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.inventory-editorial .filter-bar .button {
+  min-height: 44px;
+}
+
+.inventory-editorial .result-count {
+  color: #465c50;
+  font-size: 13px;
+}
+
+.inventory-editorial .property-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 36px);
+}
+
+.inventory-editorial .property-card {
+  background: #fafbf7;
+  border-color: #d9e2d2;
+  border-radius: 16px;
+}
+
+.inventory-editorial .property-card .property-photo {
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+.inventory-editorial .property-card .photo-badge {
+  border-radius: 20px;
+}
+
+.inventory-editorial .property-card h3 {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.5vw, 32px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.inventory-editorial .property-card .property-price {
+  white-space: normal;
+}
+
+.inventory-editorial .property-card .property-specs {
+  flex-wrap: wrap;
+}
+
+.inventory-editorial .property-card .text-link {
+  align-items: center;
+  min-height: 44px;
+  font-size: 12px;
+}
+
+@media (max-width: 940px) {
+  .inventory-editorial .filter-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .inventory-editorial .filter-bar label + label {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .inventory-editorial .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inventory-editorial .filter-bar input,
+  .inventory-editorial .filter-bar select {
+    font-size: 16px;
+  }
+
+  .inventory-editorial .property-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .inventory-editorial .filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

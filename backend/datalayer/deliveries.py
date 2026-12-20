@@ -65,23 +65,51 @@ def audience(row):
     return "team" if row.channel == "telegram" else "account"
 
 
-def current(row):
-    if isinstance(row, CaptureDelivery) and row.attachment.get("kind") in {
-        "owner_notice",
-        "capture_contract",
-    }:
+def _obsolescence(row):
+    if not isinstance(row, CaptureDelivery):
+        return ""
+    kind = row.attachment.get("kind")
+    if kind == "capture_contract":
         from datalayer.capture_approval import approval_matches
-        from datalayer.owner_notices import current
 
-        return (
-            approval_matches(row.capture, row.attachment)
-            if row.attachment.get("kind") == "capture_contract"
-            else current(row.capture, row.attachment)
-        )
-    if isinstance(row, CaptureDelivery) and row.attachment.get("kind") == "team_notice":
+        return "" if approval_matches(row.capture, row.attachment) else "approval_no_longer_current"
+    if kind == "owner_notice":
+        from datalayer.owner_notices import current as current_owner_notice
+
+        return "" if current_owner_notice(row.capture, row.attachment) else "notice_no_longer_current"
+    if kind == "team_notice":
         from datalayer.team_notices import current_capture_notice
 
-        return current_capture_notice(row)
+        return "" if current_capture_notice(row) else "notice_no_longer_current"
+    return ""
+
+
+def current(row):
+    return not _obsolescence(row)
+
+
+def _team_recipient(row):
+    return row.capture.advisor.telegram_chat_id if row.capture.advisor else ""
+
+
+def prepare_capture_delivery(row):
+    """Revalidate a pending notice under its row lock before taking an attempt."""
+    kind = row.attachment.get("kind")
+    reason = _obsolescence(row)
+    if kind == "team_invitation":
+        from datalayer.models import Advisor
+
+        if not Advisor.objects.filter(
+            pk=row.attachment.get("advisor_id"), invitation_nonce=row.attachment.get("nonce"),
+            invitation_email=row.recipient, user__isnull=True,
+        ).exists():
+            reason = "invitation_no_longer_current"
+    if reason:
+        row.status, row.error_code = "superseded", reason
+        row.save()
+        return False
+    if kind == "team_notice":
+        row.recipient = _team_recipient(row)
     return True
 
 
@@ -113,23 +141,23 @@ def retry_capture_delivery(row):
         raise ValueError(
             "Este aviso no admite reenvío. Revisa su resultado y la configuración del canal."
         )
-    from worker.tasks import deliver_capture_message
+    from worker.dispatch import enqueue_capture_delivery
 
     if audience(row) == "owner":
         row.recipient = (
             row.capture.owner.email if row.channel == "email" else row.capture.owner.phone
         )
     elif audience(row) == "team" and row.channel == "telegram":
-        row.recipient = row.capture.advisor.telegram_chat_id if row.capture.advisor else ""
+        row.recipient = _team_recipient(row)
     row.status, row.error_code = "pending", ""
     row.save()
-    deliver_capture_message.defer(delivery_id=row.pk)
+    enqueue_capture_delivery(row.pk)
     return row
 
 
 @transaction.atomic
 def delivery(channel, key, recipient, subject, body, capture=None, attachment=None):
-    from worker.tasks import deliver_capture_message
+    from worker.dispatch import enqueue_capture_delivery
 
     metadata = dict(attachment or {})
     metadata.setdefault(
@@ -152,5 +180,5 @@ def delivery(channel, key, recipient, subject, body, capture=None, attachment=No
         },
     )
     if created:
-        deliver_capture_message.defer(delivery_id=row.pk)
+        enqueue_capture_delivery(row.pk)
     return row

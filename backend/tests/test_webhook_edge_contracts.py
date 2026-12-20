@@ -2,7 +2,8 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from django.db import transaction
+from django.db import OperationalError, transaction
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.models import Message, WhatsAppDelivery, WhatsAppEvent
 from datalayer.whatsapp import apply_status, process_event, store_events
@@ -20,6 +21,30 @@ def test_malformed_provider_messages_are_not_queued(setup, message):
         else {"entry": [{"id": "other-account"}]}
     )
     assert not WhatsAppEvent.objects.exists()
+
+
+def test_whatsapp_ingress_can_retry_a_batch_after_a_queue_failure(setup, monkeypatch):
+    from worker import dispatch
+
+    batch = payload(message={"id": "queue-batch-replay"})
+    jobs = ProcrastinateJob.objects.filter(task_name="process_whatsapp_event")
+    original = dispatch.enqueue_whatsapp_event
+
+    def fail_after_enqueue(event_id):
+        original(event_id)
+        assert jobs.count() == 1
+        raise OperationalError("Fallo sintético antes de confirmar la recepción")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(dispatch, "enqueue_whatsapp_event", fail_after_enqueue)
+        with pytest.raises(OperationalError):
+            store_events(batch)
+    assert not WhatsAppEvent.objects.exists() and not jobs.exists()
+
+    store_events(batch)
+    store_events(batch)
+    event = WhatsAppEvent.objects.get(key="in:queue-batch-replay")
+    assert jobs.count() == 1 and jobs.get().args == {"event_id": event.pk}
 
 
 @pytest.mark.parametrize(

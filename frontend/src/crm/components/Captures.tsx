@@ -1,6 +1,7 @@
 "use client";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
+import DescriptionSuggestion from "@/shared/components/DescriptionSuggestion";
 import PropertyVideo from "@/shared/components/PropertyVideo";
 import MoneyInput from "@/shared/components/MoneyInput";
 import {
@@ -736,17 +737,13 @@ export default function Captures({ attentionOnly = false, active = true, adminis
                   />
                   Preventa
                 </label>
-                <label>
-                  Descripción
-                  <textarea
-                    value={String(editing.description || "")}
-                    onChange={(e) =>
-                      setEditing(
-                        (d) => d && { ...d, description: e.target.value },
-                      )
-                    }
-                  />
-                </label>
+                <DescriptionSuggestion
+                  key={selected.id}
+                  value={String(editing.description || "")}
+                  onChange={(description) => setEditing((d) => d && { ...d, description })}
+                  readFacts={() => editing}
+                  disabled={busy || selected.status === "closed"}
+                />
                 <button
                   className="button primary"
                   disabled={busy || locationPending || selected.status === "closed"}

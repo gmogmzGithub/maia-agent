@@ -2,11 +2,13 @@
 
 import asyncio
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from django.db import transaction
+from django.db import close_old_connections, connection, transaction
 from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.models import (
@@ -20,17 +22,21 @@ from datalayer.models import (
     Prospect,
     WhatsAppDelivery,
 )
+from datalayer.public_inventory import lookup_public_title, read_public_offer
 from datalayer.replies import validate_reply
 from datalayer.turns import load_turn
 from datalayer.whatsapp import apply_status, queue_reply
-from harness.runtime import attend
+from harness.runtime import attend, repair_message
 from tests.test_increment import (
     ScriptedClient,
+    browser,
     close_async_connections,  # noqa: F401
     new_turn,
+    post,
     response,
     tool,
 )
+from worker.tasks import maintain_conversations
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -72,6 +78,177 @@ def visit_proposal(c, prop):
     )
 
 
+def test_named_lookup_reads_only_public_matching_titles_without_changing_search(home, monkeypatch):
+    home.title = "Casa con Jardín"
+    home.save(update_fields=["title"])
+    Property.objects.create(
+        title=home.title, operation="rent", kind="house", municipality="Guadalajara",
+        published=False,
+    )
+    other = Property.objects.create(
+        title="Casa con patio", operation="rent", kind="house", municipality="Zapopan",
+        published=True,
+    )
+    c = new_turn("¿Puedo ver la casa con jardin?")
+    c.criteria = {"operation": "sale"}
+    c.save(update_fields=["criteria"])
+    monkeypatch.setattr("harness.tools.visit_tool",
+                        lambda *a, **kw: pytest.fail("another property reached the calendar"))
+    _, reply = execute(
+        c,
+        response({"type": "tool_use", "id": "lookup", "name": "find_property_by_title",
+                  "input": {"title": " CASA CON JARDIN "}}),
+        response({"type": "tool_use", "id": "wrong", "name": "visit_slots",
+                  "input": {"property_id": other.pk}}),
+        response(final("¿Quieres revisar horarios para la ficha que mencionaste?")),
+    )
+    assert not reply.is_error and c.criteria == {"operation": "sale"}
+    assert not c.interests.exists() and not c.appointments.exists()
+    events = c.executions.get().tool_events
+    assert events[0]["property_ids"] == [home.pk]
+    assert events[1]["outcome"] == "property_selection_needed"
+
+
+def test_ambiguous_title_cannot_authorize_a_visit(home, monkeypatch):
+    another = Property.objects.create(
+        title=home.title, operation="rent", kind="house", municipality="Guadalajara",
+        published=True,
+    )
+    c = new_turn("¿Puedo ver PRUEBA · Casa?")
+    monkeypatch.setattr("harness.tools.visit_tool",
+                        lambda *a, **kw: pytest.fail("an ambiguous title reached the calendar"))
+    execute(
+        c,
+        response({"type": "tool_use", "id": "lookup", "name": "find_property_by_title",
+                  "input": {"title": home.title}}),
+        response({"type": "tool_use", "id": "ambiguous", "name": "visit_slots",
+                  "input": {"property_id": home.pk}}),
+        response(final("Hay dos fichas con ese nombre. ¿De qué municipio es la que viste?")),
+    )
+    events = c.executions.get().tool_events
+    assert events[0]["property_ids"] == [home.pk, another.pk]
+    assert events[1]["outcome"] == "property_selection_needed"
+
+
+def test_title_includes_locality_and_price_only_disambiguates_public_amounts(home):
+    home.title = "Casa sin muebles en Marina"
+    home.price = 18500
+    home.municipality = "Puerto Vallarta"
+    home.save(update_fields=["title", "price", "municipality"])
+    hidden = Property.objects.create(
+        title=home.title, operation="rent", kind="house", municipality=home.municipality,
+        published=True, price=19900, price_visible=False,
+    )
+    assert [p["id"] for p in lookup_public_title("Casa sin muebles", "Marina")["matches"]] == [
+        home.pk, hidden.pk,
+    ]
+    assert [p["id"] for p in lookup_public_title(home.title, price=18500)["matches"]] == [home.pk]
+    assert lookup_public_title(home.title, price=19900)["matches"] == []
+
+
+def test_retomar_visita_keeps_the_title_the_user_named_before_a_wrong_suggestion(home, monkeypatch):
+    home.title = "Casa con patio"
+    home.save(update_fields=["title"])
+    other = Property.objects.create(
+        title="Casa en Santa Fe", operation="rent", kind="house", municipality="Zapopan",
+        published=True,
+    )
+    c = new_turn("Me interesa Casa con patio. ¿Puedo verla el lunes?")
+    Message.objects.create(
+        conversation=c, role="assistant", text="Tengo esta otra opción.",
+        properties=[read_public_offer(other.pk)],
+    )
+    receive_message(c.pk, c.browser_id, "Quiero retomar, ¿qué horarios tienen para verla?", uuid.uuid4())
+    monkeypatch.setattr("harness.tools.visit_tool",
+                        lambda *a, **kw: pytest.fail("a suggested property replaced the requested title"))
+    execute(
+        c,
+        response({"type": "tool_use", "id": "wrong", "name": "visit_slots",
+                  "input": {"property_id": other.pk}}),
+        response(final("Te ayudo con la casa que mencionaste.")),
+    )
+    assert c.executions.get().tool_events[0]["outcome"] == "property_selection_needed"
+
+
+def test_farewell_cannot_create_property_interest(home):
+    c = new_turn("Ya con eso. Luego vuelvo.")
+    execute(
+        c,
+        response({"type": "tool_use", "id": "interest", "name": "record_interest",
+                  "input": {"property_ids": [home.pk]}}),
+        response(final("Aquí seguimos cuando quieras.")),
+    )
+    assert not c.interest_expressed and not c.interests.exists()
+    assert c.executions.get().tool_events[0]["outcome"] == "conversation_closing"
+
+
+def test_selected_property_intro_repairs_repeated_facts(home):
+    c = new_turn("Busco una casa")
+    receive_message(c.pk, c.browser_id, "ignored", uuid.uuid4(), property_id=home.pk)
+    _, reply = execute(
+        c,
+        response(final(f"Te interesa {home.title}, en {home.neighborhood}.")),
+        response(final("Claro, ¿con quién tengo el gusto?")),
+    )
+    assert reply.text == "Claro, ¿con quién tengo el gusto?"
+    assert c.executions.get().tool_events[0]["reason"] == "repeated_card_details"
+
+
+def test_handoff_without_a_contact_does_not_promise_a_callback():
+    c = new_turn("Busco a alguien del equipo, pero prefiero no dar mi celular.")
+    _, reply = execute(
+        c,
+        response({"type": "tool_use", "id": "handoff", "name": "record_interest",
+                  "input": {"human_requested": True}}),
+        response(final("Registré tu solicitud para que una persona del equipo te contacte.")),
+        response(final("Tu solicitud quedó registrada. Una persona del equipo puede revisarla.")),
+    )
+    assert c.human_requested and not c.prospect_id
+    assert reply.text == "Tu solicitud quedó registrada. Una persona del equipo puede revisarla."
+    assert c.executions.get().tool_events[1]["reason"] == "unverified_contact_promise"
+
+
+def test_direct_handoff_is_registered_even_without_a_model_tool_call():
+    c = new_turn("Prefiero que mi consulta la atienda una persona. No quiero dar mi celular.")
+    execute(c, response(final("Tu solicitud quedó registrada para que el equipo la revise.")))
+    assert c.human_requested and not c.prospect_id
+    assert c.executions.get().tool_events[0]["source"] == "explicit_handoff"
+
+
+def test_unrecorded_handoff_is_not_confirmed():
+    c = new_turn("¿Cómo podría hablar con alguien del equipo si lo necesitara?")
+    _, reply = execute(
+        c,
+        response(final("Tu solicitud de atención humana quedó registrada.")),
+        response(final("Si quieres que una persona revise tu consulta, dímelo por aquí.")),
+    )
+    assert not c.human_requested
+    assert "Si quieres" in reply.text
+    assert c.executions.get().tool_events[0]["reason"] == "unverified_handoff"
+
+
+def test_handoff_recovery_confirms_only_the_request_that_was_saved():
+    c = new_turn("Me urge que me atienda alguien de la inmobiliaria. No voy a dar mi teléfono.")
+    _, reply = execute(
+        c,
+        response(final("Un asesor te llamará.")),
+        response(final("El equipo te contactará.")),
+    )
+    assert c.human_requested and not c.prospect_id
+    assert reply.text == (
+        "Tu solicitud quedó registrada para que el equipo la revise. Si vuelves a escribir, aquí sigo."
+    )
+    assert c.executions.get().error_code == "handoff_recovery"
+
+
+def test_output_repair_knows_which_cards_can_be_shown():
+    no_cards = repair_message([{"id": "reply"}], "unauthorized card", [])
+    with_cards = repair_message([{"id": "reply"}], "repeated details", [{"id": 17}])
+    assert no_cards["content"][0]["is_error"]
+    assert "omite el bloque properties" in no_cards["content"][-1]["text"]
+    assert "property_ids: [17]" in with_cards["content"][-1]["text"]
+
+
 def test_exploration_click_name_then_interruption_survives_reload(home, monkeypatch):
     c = new_turn("Un departamento hasta 25000")
     execute(c, response(tool({"max_price": 40000})),
@@ -106,7 +283,7 @@ def test_specific_date_uses_tool_without_name_or_contact_side_question(home, mon
     c = new_turn("¿Puedo verla mañana?")
     calls = []
 
-    def availability(cid, revision, name, args):
+    def availability(cid, revision, name, args, *, execution_id):
         calls.append(name)
         return {"options": [{"start": "2026-11-09T11:00:00-06:00"}]}
 
@@ -174,6 +351,87 @@ def test_correcting_output_keeps_name_write_without_repeating_it():
         response(final("Ana, ¿buscas comprar o rentar?", pending={"kind": "clarification", "subject": "operación"})))
     assert c.contact_name == "Ana" and not reply.is_error and len(client.calls) == 3
     assert [e["tool"] for e in Execution.objects.get().tool_events].count("record_name") == 1
+
+
+def test_interrupted_turn_cannot_record_a_late_tool_or_replace_the_recovery_result():
+    conversation = new_turn("Quiero información")
+
+    async def worker_returns_late():
+        await conversation.executions.filter(status="running").aupdate(
+            status="failed", error_code="worker_interrupted",
+        )
+        return response({"type": "tool_use", "id": "late", "name": "record_name", "input": {"name": "Ana"}})
+
+    execute(conversation, worker_returns_late, response(final("Ya registré tu nombre.")))
+    assert conversation.contact_name == ""
+    assert not conversation.messages.filter(role="assistant").exists()
+    assert conversation.executions.get().error_code == "worker_interrupted"
+
+
+@pytest.mark.parametrize("newer_message", [False, True], ids=["current", "newer"])
+@pytest.mark.parametrize("live", [False, True], ids=["interrupted", "live"])
+def test_recovery_preserves_current_conversation_across_competing_workers(live, newer_message):
+    client, headers = browser()
+    started = post(client, "/api/conversations", {}, headers).json()
+    conversation = Conversation.objects.get(pk=started["id"])
+    path = f"/api/conversations/{conversation.pk}"
+    assert post(client, path + "/messages", {
+        "text": "Busco una casa", "client_message_id": str(uuid.uuid4()),
+    }, headers).status_code == 200
+    jobs = ProcrastinateJob.objects.filter(
+        task_name="attend_conversation", args={"conversation_id": str(conversation.pk)},
+    )
+    original = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        worker = cursor.fetchone()[0]
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing', worker_id = %s WHERE id = %s", [worker, original.pk])
+        if not live:
+            cursor.execute("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '2 minutes' WHERE id = %s", [worker])
+    load_turn(conversation.pk, job_id=original.pk)
+    if newer_message:
+        assert post(client, path + "/messages", {
+            "text": "Prefiero rentar", "client_message_id": str(uuid.uuid4()),
+        }, headers).status_code == 200
+
+    def maintenance():
+        close_old_connections()
+        try:
+            maintain_conversations(0)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        list(workers.map(lambda _: maintenance(), range(2)))
+
+    output = client.get(path).json()
+    errors = [message for message in output["messages"] if message["is_error"]]
+    assert len(errors) == int(not live and not newer_message)
+    assert output["processing"] == (live or newer_message)
+    assert jobs.filter(status="todo").count() == int(newer_message)
+    assert jobs.get(pk=original.pk).status == ("doing" if live else "failed")
+
+
+def test_interruption_before_the_first_model_call_reenqueues_the_pending_turn():
+    client, headers = browser()
+    started = post(client, "/api/conversations", {}, headers).json()
+    path = f"/api/conversations/{started['id']}"
+    assert post(client, path + "/messages", {
+        "text": "Sigo buscando", "client_message_id": str(uuid.uuid4()),
+    }, headers).status_code == 200
+    jobs = ProcrastinateJob.objects.filter(
+        task_name="attend_conversation", args={"conversation_id": started["id"]},
+    )
+    original = jobs.get()
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing' WHERE id = %s", [original.pk])
+    maintain_conversations(0)
+    maintain_conversations(0)
+    output = client.get(path).json()
+    assert output["processing"]
+    assert [message["role"] for message in output["messages"]] == ["user"]
+    assert jobs.exclude(pk=original.pk).get().status == "todo"
+    assert jobs.get(pk=original.pk).status == "failed"
 
 
 def test_existing_visit_proposal_is_not_attached_to_an_unrelated_reply(home, monkeypatch):

@@ -22,13 +22,33 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!expanded) return;
+    const page = root.current;
+    if (!expanded || !page) return;
     const viewport = window.visualViewport;
+    const keepFieldVisible = () => {
+      if (!page.hasAttribute("data-keyboard-open")) return;
+      const field = document.activeElement;
+      if (!(field instanceof HTMLElement)) return;
+      const pane = field.closest<HTMLElement>(".chat-messages");
+      if (!pane || !page.contains(pane) || field === pane) return;
+      const bounds = pane.getBoundingClientRect();
+      const input = field.getBoundingClientRect();
+      if (input.bottom > bounds.bottom - 12) {
+        pane.scrollTop += input.bottom - bounds.bottom + 12;
+      } else if (input.top < bounds.top + 12) {
+        pane.scrollTop += input.top - bounds.top - 12;
+      }
+    };
     const update = () => {
-      root.current?.style.setProperty("--conversation-height", `${viewport?.height ?? window.innerHeight}px`);
-      root.current?.style.setProperty("--conversation-top", `${viewport?.offsetTop ?? 0}px`);
+      const height = viewport?.height ?? window.innerHeight;
+      page.style.setProperty("--conversation-height", `${height}px`);
+      page.style.setProperty("--conversation-top", `${viewport?.offsetTop ?? 0}px`);
+      const unscaledHeight = height * (viewport?.scale ?? 1);
+      page.toggleAttribute("data-keyboard-open", unscaledHeight < document.documentElement.clientHeight - 100);
+      keepFieldVisible();
     };
     update();
+    page.addEventListener("focusin", keepFieldVisible);
     viewport?.addEventListener("resize", update);
     viewport?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
@@ -36,8 +56,10 @@ export default function Home() {
       viewport?.removeEventListener("resize", update);
       viewport?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
-      root.current?.style.removeProperty("--conversation-height");
-      root.current?.style.removeProperty("--conversation-top");
+      page.removeEventListener("focusin", keepFieldVisible);
+      page.style.removeProperty("--conversation-height");
+      page.style.removeProperty("--conversation-top");
+      page.removeAttribute("data-keyboard-open");
     };
   }, [expanded]);
 
@@ -46,7 +68,7 @@ export default function Home() {
   }, [inventoryView]);
 
   return (
-    <div ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
+    <div id="conversacion" ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
       <Header onPropertiesClick={(event) => {
         if (!hasConversation || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

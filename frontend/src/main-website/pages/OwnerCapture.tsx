@@ -3,6 +3,7 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
+import DescriptionSuggestion from "@/shared/components/DescriptionSuggestion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Header from "@/shared/components/Header";
 import { api, ApiError, type ApiIssue, money, session } from "@/shared/lib/api";
@@ -90,7 +91,6 @@ export default function OwnerCapture() {
     { name: string; reason: string }[]
   >([]);
   const [accepted, setAccepted] = useState(false);
-  const draftKey = "maia-owner-draft";
   useEffect(() => {
     if (showAccount || (verifyToken && !owner)) {
       accountPanel.current?.scrollIntoView({
@@ -133,6 +133,7 @@ export default function OwnerCapture() {
           setShowAccount(true);
         },
         blocked: () => latestUploadRunning.current,
+        storage: () => window.sessionStorage,
       }),
     [],
   );
@@ -157,7 +158,6 @@ export default function OwnerCapture() {
       );
     }
     setRequestedCaptureId(requested);
-    const saved = requested ? null : sessionStorage.getItem(draftKey);
     setDraftId(crypto.randomUUID());
     const hash = new URLSearchParams(window.location.hash.slice(1));
     setVerifyToken(hash.get("verify") || "");
@@ -170,7 +170,7 @@ export default function OwnerCapture() {
         window.location.pathname + window.location.search,
       );
     void journey
-      .bootstrap(saved)
+      .bootstrap(requested ? null : undefined)
       .then((result) => {
         if (!active || !result) return;
         setCatalog(result.catalog);
@@ -199,22 +199,8 @@ export default function OwnerCapture() {
     };
   }, [journey]);
   useEffect(() => {
-    if (
-      ready &&
-      showForm &&
-      draftId &&
-      (!capture || capture.status === "draft")
-    )
-      sessionStorage.setItem(
-        draftKey,
-        JSON.stringify({
-          id: draftId,
-          data,
-          ownerEmail: owner?.email || null,
-          capture: capture ? { ...capture, location: undefined } : null,
-        }),
-      );
-  }, [ready, showForm, draftId, data, capture, owner?.email]);
+    if (ready && showForm) journey.cacheDraft();
+  }, [journey, ready, showForm, draftId, data, capture, owner?.email]);
   useEffect(() => {
     if (!verifyToken || !owner) return;
     let active = true;
@@ -277,8 +263,9 @@ export default function OwnerCapture() {
     blocked: busy,
     capture,
     limits: uploadLimits,
-    prepare: persist,
-    changed: setCapture,
+    begin: () => journey.assetSession((id, item, uploading) =>
+      uploadAsset(id, item.kind, item.file!, item.requestId, uploading),
+    ),
   });
   latestUploadRunning.current = uploads.running;
   const mediaQueueRef = useRef(uploads.queue);
@@ -467,7 +454,7 @@ export default function OwnerCapture() {
                   void run(async () => {
                     if (!uploads.confirmDiscard()) return;
                     await api("/auth/logout", { method: "POST" });
-                    sessionStorage.removeItem(draftKey);
+                    journey.forgetDraft();
                     setOwner(null);
                     setRows([]);
                     setCapture(null);
@@ -944,7 +931,7 @@ export default function OwnerCapture() {
                               const saved = await persist();
                               const sent = await captureAction(saved, "submit");
                               setCapture(sent);
-                              sessionStorage.removeItem(draftKey);
+                              journey.forgetDraft();
                               setNotice(
                                 "Recibimos tu propiedad. Nuestro equipo revisará la información.",
                               );
@@ -1108,17 +1095,13 @@ export default function OwnerCapture() {
                               </div>
                               {check("no_maintenance", "Sin mantenimiento")}
                               {field("title", "Título de tu inmueble")}
-                              <label>
-                                Descripción
-                                <textarea
-                                  value={String(data.description || "")}
-                                  maxLength={5000}
-                                  rows={5}
-                                  onChange={(e) =>
-                                    update("description", e.target.value)
-                                  }
-                                />
-                              </label>
+                              <DescriptionSuggestion
+                                key={draftId}
+                                value={String(data.description || "")}
+                                onChange={(description) => update("description", description)}
+                                readFacts={() => data}
+                                disabled={busy}
+                              />
                               {check(
                                 "valuation_requested",
                                 "Solicitar una opinión de valor al equipo",

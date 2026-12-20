@@ -2,24 +2,42 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from datalayer.inventory import public_inventory, public_property
 from datalayer.memory import visible_messages
 from datalayer.models import Conversation, Message
 from datalayer.prospects import is_paused, notice, prepare_declared_phone, record_interest
+from datalayer.public_inventory import public_inventory, public_property
 
 
 def message_output(message):
-    from datalayer.public_history import message_projection
+    return messages_output([message])[0]
 
-    public = message_projection(message)
-    delivery = message.whatsappdelivery_set.order_by("created_at").last()
+
+def messages_output(messages):
+    from datalayer.models import WhatsAppDelivery
+    from datalayer.public_history import project_messages
+
+    messages = list(messages)
+    projections = project_messages(messages)
+    statuses = dict(
+        WhatsAppDelivery.objects.filter(message_id__in=projections)
+        .order_by("message_id", "-created_at", "-pk")
+        .distinct("message_id")
+        .values_list("message_id", "status")
+    )
+    return [
+        _message_output(message, projections[message.pk], statuses.get(message.pk))
+        for message in messages
+    ]
+
+
+def _message_output(message, public, delivery_status):
     return {
         "id": message.pk,
         "role": "assistant" if message.display_kind == "card" else message.role,
         "text": "" if message.display_kind == "card" else public["text"],
         "properties": public["properties"] if message.role == "assistant" or message.display_kind == "card" else [],
         "is_error": message.is_error,
-        "delivery_status": delivery.status if delivery else None,
+        "delivery_status": delivery_status,
         "presentation": public["presentation"],
     }
 
@@ -110,5 +128,5 @@ def conversation_output(conversation):
         "visits_processing": AppointmentOperation.objects.filter(
             appointment__conversation=conversation, status__in=["queued", "running", "verifying"]
         ).exists(),
-        "messages": [message_output(m) for m in visible_messages(conversation).exclude(display_kind="hidden")],
+        "messages": messages_output(visible_messages(conversation).exclude(display_kind="hidden")),
     }
