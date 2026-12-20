@@ -10,10 +10,17 @@ from django.test import Client
 from django.utils import timezone
 
 from datalayer.conversations import receive_message
-from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.inventory import search_inventory
+from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.models import (
-    Closing, Conversation, Execution, Message, OfferClosure, PhysicalProperty, Property, User,
+    Closing,
+    Conversation,
+    Execution,
+    Message,
+    OfferClosure,
+    PhysicalProperty,
+    Property,
+    User,
 )
 from datalayer.schemas import SearchCriteria
 from harness.memory.context import build_messages
