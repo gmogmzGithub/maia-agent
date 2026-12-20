@@ -175,8 +175,9 @@ def claim_conversation(notification_id):
                 else {}
             ),
         }
-        DeliveryAttempt(event).start()
-        return outgoing
+        attempt = DeliveryAttempt(event)
+        attempt.start()
+        return attempt, outgoing
 
 
 def current_capture_notice(row):

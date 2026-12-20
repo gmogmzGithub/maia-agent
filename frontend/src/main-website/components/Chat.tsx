@@ -1,14 +1,19 @@
 "use client";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEventHandler } from "react";
 import ContactCard from "@/main-website/components/ContactCard";
 import VisitCard from "@/main-website/components/VisitCard";
 import Replies from "@/main-website/conversation/Replies";
 import useConversation from "@/main-website/conversation/useConversation";
 import useSearchSuggestion from "@/main-website/components/useSearchSuggestion";
 
-export default function Chat({ onActivityChange }: { onActivityChange: (active: boolean) => void }) {
+export default function Chat({ homeView, onActivityChange, onPropertiesClick, onOpenConversation }: {
+  homeView: boolean;
+  onActivityChange: (active: boolean) => void;
+  onPropertiesClick: MouseEventHandler<HTMLAnchorElement>;
+  onOpenConversation: () => void;
+}) {
   const { conversation, text, setText, error, sending, waitingLong, available,
     canRetry, canRefresh, sendMessage, updateConversation, newSearch, retry, refresh } = useConversation();
   const messages = useRef<HTMLDivElement>(null);
@@ -32,33 +37,52 @@ export default function Chat({ onActivityChange }: { onActivityChange: (active: 
   }, [conversation?.messages.length]);
   function send(e: React.FormEvent) {
     e.preventDefault();
+    if (homeView && text.trim() && !sending && available === true) onOpenConversation();
     void sendMessage(text);
   }
 
   const hasMessages = !!conversation && (!!conversation.messages.length || conversation.processing || conversation.has_interest);
+  const showHomeActions = homeView && hasMessages;
   useEffect(() => onActivityChange(hasMessages), [hasMessages, onActivityChange]);
   const searchSuggestion = useSearchSuggestion(!hasMessages && text.length === 0);
   return (
     <div
-      className={`chat-shell landing-chat ${hasMessages ? "has-messages" : "is-empty"}`}
+      className={`chat-shell landing-chat ${hasMessages && !showHomeActions ? "has-messages" : "is-empty"}`}
+      data-show-home-actions={showHomeActions || undefined}
     >
       <div className="landing-intro">
         <h1>¿Dónde te gustaría vivir?</h1>
-        <p>Escribe lo que buscas. Maia te ayuda a encontrarlo.</p>
+        {!showHomeActions && <p>Escribe lo que buscas. Maia te ayuda a encontrarlo.</p>}
       </div>
+      {showHomeActions && (
+        <div className="chat-home-actions">
+          <button type="button" className="button primary" onClick={onOpenConversation}>
+            Continuar conversación
+          </button>
+          <button type="button" className="button secondary" disabled={sending} onClick={() => {
+            newSearch();
+            requestAnimationFrame(() => input.current?.focus());
+          }}>
+            Nueva búsqueda
+          </button>
+        </div>
+      )}
       {hasMessages && (
         <div className="chat-heading">
           <span className="conversation-label">Tu búsqueda con Maia</span>
-          <button
-            className="link-button new-chat"
-            disabled={sending}
-            onClick={() => {
-              newSearch();
-              input.current?.focus();
-            }}
-          >
-            Nueva búsqueda
-          </button>
+          <div className="chat-heading-actions">
+            <a href="#inventario" onClick={onPropertiesClick} className="link-button">Ver propiedades</a>
+            <button
+              className="link-button"
+              disabled={sending}
+              onClick={() => {
+                newSearch();
+                input.current?.focus();
+              }}
+            >
+              Nueva búsqueda
+            </button>
+          </div>
         </div>
       )}
         <div
@@ -114,18 +138,25 @@ export default function Chat({ onActivityChange }: { onActivityChange: (active: 
         </details>
       )}
       {error && (
-        <ErrorNotice>
+        <ErrorNotice retry={canRetry ? retry : canRefresh ? refresh : undefined}>
           {error}{" "}
           {canRetry && <button type="button" className="link-button" disabled={sending}
             onClick={retry}>Reintentar envío</button>}{" "}
-          {canRefresh && <button className="link-button" onClick={refresh}>Actualizar</button>}
+          {canRefresh && <button type="button" className="link-button" onClick={refresh}>Actualizar</button>}
         </ErrorNotice>
       )}
         </div>
       <form className="chat-form" onSubmit={send}>
         <span className="composer-home" aria-hidden="true">
           <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-            <path d="M4 14 16 4l12 10M7 12v15h18V12M13 27V18h6v9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M3 15.5 14.5 6l4 3.3M6 13v14h17V17M12 27v-8h5v8"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path d="M25 2.5Q26 7 30.5 8Q26 9 25 13.5Q24 9 19.5 8Q24 7 25 2.5Z" fill="currentColor" />
           </svg>
         </span>
         <label className="sr-only" htmlFor="chat-input">

@@ -9,7 +9,13 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from datalayer.models import FollowupAttempt, WhatsAppDelivery, WhatsAppTemplate
+from datalayer.followups import (
+    delivery_block_reason,
+    recover_uncertain_deliveries,
+    resume_delivery,
+    sync_delivery_outcome,
+)
+from datalayer.models import WhatsAppDelivery, WhatsAppTemplate
 from datalayer.prospects import is_paused
 
 logger = logging.getLogger(__name__)
@@ -17,9 +23,6 @@ logger = logging.getLogger(__name__)
 
 class WhatsAppError(Exception):
     pass
-
-
-AUTH_ERRORS = {"whatsapp_token_expired", "whatsapp_auth_failed"}
 
 
 def provider_error(response):
@@ -79,13 +82,7 @@ def request(method, path, *, client=None, payload=None):
             client.close()
 
 
-def _template_identity(delivery):
-    template = delivery.payload.get("template", {})
-    return template.get("name"), template.get("language", {}).get("code"), delivery.message.text
-
-
 def deliver(delivery_id, client=None):
-    from datalayer.followups import delivery_block_reason
     from datalayer.whatsapp import canonical_number
 
     with transaction.atomic():
@@ -97,17 +94,8 @@ def deliver(delivery_id, client=None):
         if item.status != "queued":
             return
         conversation = item.conversation
-        attempt = (
-            FollowupAttempt.objects.select_related("cycle__prospect", "cycle__conversation")
-            .filter(delivery=item)
-            .first()
-        )
-        reason = ""
-        if attempt:
-            reason = delivery_block_reason(
-                attempt, identify_template=lambda: _template_identity(item)
-            )
-        elif (not item.message_id or item.message.kind != "advisor_reply") and (
+        reason = delivery_block_reason(item)
+        if reason is None and (not item.message_id or item.message.kind != "advisor_reply") and (
             is_paused(conversation)
             or (item.revision is not None and conversation.revision != item.revision)
         ):
@@ -125,9 +113,7 @@ def deliver(delivery_id, client=None):
             item.status, item.sent_at = "sending", timezone.now()
         item.save()
         if item.status != "sending":
-            if attempt:
-                attempt.status, attempt.reason = item.status, item.error_code
-                attempt.save(update_fields=["status", "reason", "updated_at"])
+            sync_delivery_outcome(item)
             return
         payload = {
             "messaging_product": "whatsapp",
@@ -141,8 +127,11 @@ def deliver(delivery_id, client=None):
 
         if message_projection(item.message)["changed"]:
             with transaction.atomic():
-                WhatsAppDelivery.objects.filter(pk=item.pk, status="sending").update(
+                changed = WhatsAppDelivery.objects.filter(pk=item.pk, status="sending").update(
                     status="skipped", error_code="property_facts_changed")
+                if changed:
+                    item.status, item.error_code = "skipped", "property_facts_changed"
+                    sync_delivery_outcome(item)
             return
     status, error, provider_id = "uncertain", "unknown_result", ""
     try:
@@ -169,16 +158,7 @@ def deliver(delivery_id, client=None):
         elif provider_id and not item.provider_id:
             item.provider_id = provider_id
             item.save(update_fields=["provider_id", "updated_at"])
-        FollowupAttempt.objects.filter(delivery=item).update(
-            status=item.status, reason=item.error_code, updated_at=timezone.now()
-        )
-        if attempt and item.error_code in AUTH_ERRORS:
-            from datalayer.models import FollowupCycle
-
-            FollowupCycle.objects.filter(pk=attempt.cycle_id, closed_at__isnull=True).update(
-                suspended=True,
-                reason=item.error_code,
-            )
+        sync_delivery_outcome(item, suspend_for_auth=True)
     logger.info(
         "whatsapp_send delivery=%s status=%s error=%s", delivery_id, item.status, item.error_code
     )
@@ -186,20 +166,16 @@ def deliver(delivery_id, client=None):
 
 def recover():
     from datalayer.models import WhatsAppEvent
-    from worker.dispatch import enqueue_followup, enqueue_whatsapp_delivery, enqueue_whatsapp_event
+    from worker.dispatch import enqueue_whatsapp_delivery, enqueue_whatsapp_event
 
     now = timezone.now()
-    WhatsAppDelivery.objects.filter(
-        status="sending", sent_at__lt=now - timedelta(minutes=2)
-    ).update(status="uncertain", error_code="process_interrupted", updated_at=now)
-    FollowupAttempt.objects.filter(delivery__status="uncertain").update(
-        status="uncertain", reason="unknown_delivery"
-    )
+    with transaction.atomic():
+        WhatsAppDelivery.objects.filter(
+            status="sending", sent_at__lt=now - timedelta(minutes=2)
+        ).update(status="uncertain", error_code="process_interrupted", updated_at=now)
+        recover_uncertain_deliveries()
     for item in WhatsAppDelivery.objects.filter(status="queued"):
-        attempt = FollowupAttempt.objects.filter(delivery=item).first()
-        if attempt:
-            enqueue_followup(attempt.pk)
-        else:
+        if not resume_delivery(item.pk):
             enqueue_whatsapp_delivery(item.pk)
     for event_id in WhatsAppEvent.objects.filter(status="queued").values_list("pk", flat=True):
         enqueue_whatsapp_event(event_id)

@@ -1,0 +1,35 @@
+services:
+  garage:
+    image: dxflrs/garage:v2.3.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    env_file:
+      - .local/maia-garage.env
+    volumes:
+      - ./.local/maia-garage.toml:/etc/garage.toml:ro
+      - video_data:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "bucket", "info", "maia-video"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment: &mac_calendar
+      GOOGLE_REDIRECT_URI: https://sandbox.elmenlabs.com/api/calendar/callback
+    env_file:
+      - .local/maia-public.env
+      - .local/maia-video.env
+      - path: .local/resend.env
+        required: false
+  worker:
+    environment: *mac_calendar
+    env_file:
+      - .local/maia-public.env
+      - .local/maia-video.env
+      - path: .local/resend.env
+        required: false
+volumes:
+  video_data:

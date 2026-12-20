@@ -212,6 +212,35 @@ export class OwnerCaptureJourney {
     this.io.changed(saved);
     return saved;
   };
+  submit = async (accountChanged: (account: Owner) => void, phoneNeeded: () => void) => {
+    const { owner } = this.context;
+    const generation = this.generation;
+    if (!owner?.verified) return;
+    const { account } = await this.io.request<{ account: Owner | null }>("/capture/account");
+    this.assertCurrent(generation);
+    if (!account?.verified || account.email !== owner.email) {
+      throw new Error("La cuenta cambió. Vuelve a abrir tu propiedad.");
+    }
+    accountChanged(account);
+    if (!account.phone_verified) {
+      phoneNeeded();
+      return;
+    }
+    if (account.phone !== owner.phone) return;
+
+    const saved = await this.persist();
+    this.assertCurrent(generation);
+    const sent = await this.io.request<Capture>(`/capture/requests/${saved.id}`, {
+      method: "POST",
+      body: JSON.stringify({ action: "submit", revision: saved.revision }),
+    });
+    this.assertCurrent(generation);
+    this.context = { ...this.context, capture: sent };
+    this.io.changed(sent);
+    this.forgetDraft();
+    this.io.feedback({ notice: "Recibimos tu propiedad. Nuestro equipo revisará la información." });
+    await this.loadRows();
+  };
   private writeDraft() {
     const { capture: latest, data, draftId } = this.context;
     return this.io.request<Capture>("/capture/requests", {

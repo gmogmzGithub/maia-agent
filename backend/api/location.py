@@ -97,7 +97,7 @@ def property_location(request, property_id):
     blocked = throttle(request, "location-public", 180)
     if blocked:
         return blocked
-    from datalayer.public_inventory import public_inventory
+    from datalayer.public_offer_visibility import public_inventory
 
     prop = public_inventory().get(pk=property_id)
     if prop.origin == "easybroker":

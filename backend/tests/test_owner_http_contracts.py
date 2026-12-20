@@ -236,7 +236,8 @@ def test_owner_can_rotate_reorder_remove_photos_and_manage_video_link(owner):
         {"action": "video_link", "links": ["https://example.test/video"], "revision": revision},
     )
     assert response.status_code == 200, response.content
-    assert send(client, "POST", path, {"action": "video_cancel"}).status_code == 200
+    assert send(client, "POST", path, {"action": "video_cancel"}).status_code == 422
+    assert send(client, "POST", path, {"action": "video_cancel", "attempt_id": str(uuid.uuid4())}).status_code == 200
     assert send(client, "POST", path, {"action": "accept", "accepted": False}).status_code == 422
     assert send(client, "POST", path, {"action": "unknown"}).status_code == 422
     assert send(client, "POST", f"/api/capture/assets/{ids[0]}").status_code == 405

@@ -8,13 +8,28 @@ from django.utils import timezone
 from datalayer import google_locations as locations
 from datalayer.capture_catalog import CONTRACT_VERSION
 from datalayer.captures import accept
-from datalayer.inventory import set_publication
+from datalayer.inventory import managed_property, set_publication
 from datalayer.models import GoogleLocation, Property
+from datalayer.public_inventory import public_property
 from tests.test_capture import approved  # noqa: F401
 from tests.test_capture import owner as owner
 from tests.test_google_locations import google as google  # noqa: F401
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def test_public_listing_keeps_the_pin_without_the_street_address():
+    point = {"latitude": 20.75, "longitude": -103.45, "approximate": False}
+    address = "Calle de prueba 123"
+    property = Property.objects.create(
+        title="Casa de prueba", operation="rent", kind="house", price=100,
+        public_address=address, public_location=point,
+    )
+
+    published = public_property(property)
+    assert published["public_location"] == point
+    assert published["public_address"] == ""
+    assert managed_property(property)["public_address"] == address
 
 
 def test_locations_reject_non_mexican_addresses_and_expired_references(owner):
@@ -55,7 +70,10 @@ def test_exact_public_location_and_approximate_zone_keep_separate_facts(owner, g
     set_publication(capture.property_id, True)
     capture.property.refresh_from_db()
     result = locations.public_point(capture.property)
-    assert result == {"latitude": 20.75, "longitude": -103.45, "approximate": False}
+    assert result == {
+        "latitude": 20.75, "longitude": -103.45, "approximate": False,
+        "expires_at": point.expires_at.isoformat(),
+    }
     capture.exact_location_approved = False
     capture.save()
     first = locations.public_point(capture.property)

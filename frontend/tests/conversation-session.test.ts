@@ -78,6 +78,43 @@ test("retry reuses message identity and does not create a second conversation", 
   session.stop();
 });
 
+test("a missing saved conversation does not block a property link", async () => {
+  const { session, calls, io } = setup(async (path) => {
+    if (path === "/conversations/missing") throw Object.assign(new Error("Not found"), { status: 404 });
+    return conversation();
+  }, "missing");
+  let consumed = 0;
+  await session.start("3", () => { consumed++; });
+  assert.equal(consumed, 1);
+  assert.equal(io.saved.get(), "one");
+  assert.equal(calls.filter(call => call.path === "/conversations/one/messages").length, 1);
+  assert.equal(session.snapshot().error, "");
+  session.stop();
+});
+
+test("a temporary restoration failure preserves the property link until refresh", async () => {
+  let failed = false;
+  const { session, calls, io } = setup(async () => {
+    if (!failed) {
+      failed = true;
+      throw Object.assign(new Error("Unavailable"), { status: 503 });
+    }
+    return conversation();
+  }, "one");
+  let consumed = 0;
+  await session.start("3", () => { consumed++; });
+  assert.equal(consumed, 0);
+  assert.equal(io.saved.get(), "one");
+  assert.equal(session.snapshot().canRefresh, true);
+  await session.send("No reemplazar la sesión pendiente");
+  session.refreshAfterError();
+  await tick();
+  assert.equal(consumed, 1);
+  assert.equal(calls.filter(call => call.path === "/conversations/one/messages").length, 1);
+  assert.equal(calls.filter(call => call.path === "/conversations").length, 0);
+  session.stop();
+});
+
 test("late polling cannot restore a discarded conversation", async () => {
   const late = deferred<Conversation>();
   let reads = 0;

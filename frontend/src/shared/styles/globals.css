@@ -249,10 +249,6 @@ p {
   color: var(--muted);
   font-size: 10px;
 }
-.new-chat {
-  margin-left: auto;
-  font-size: 10px !important;
-}
 .chat-messages {
   padding: 30px 24px 20px;
   min-height: 315px;
@@ -422,33 +418,6 @@ p {
   font-size: 12px;
   line-height: 1.8;
   margin: 0;
-}
-.filter-bar {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr 1.15fr 1fr auto;
-  background: var(--white);
-  padding: 16px;
-  gap: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  align-items: end;
-}
-.filter-bar label {
-  font-size: 10px;
-  color: var(--muted);
-  gap: 4px;
-}
-.filter-bar input,
-.filter-bar select {
-  border: 0;
-  border-radius: 0;
-  padding: 5px 0;
-  font-size: 12px;
-  min-width: 0;
-}
-.filter-bar label + label {
-  border-left: 1px solid var(--line);
-  padding-left: 14px;
 }
 .button {
   display: inline-flex;
@@ -870,9 +839,6 @@ td small {
   .hero-notes span + span:before {
     margin-right: 8px;
   }
-  .filter-bar {
-    gap: 10px;
-  }
   .crm-heading h1 {
     font-size: 35px;
   }
@@ -933,18 +899,6 @@ td small {
   .section-heading > p {
     margin-top: 15px;
   }
-  .filter-bar {
-    grid-template-columns: 1fr 1fr;
-    padding: 16px;
-    gap: 16px;
-  }
-  .filter-bar label + label {
-    border: 0;
-    padding: 0;
-  }
-  .filter-bar button {
-    grid-column: 1/-1;
-  }
   .property-grid {
     grid-template-columns: 1fr;
   }
@@ -998,9 +952,6 @@ td small {
   .login-panel {
     padding: 25px;
     margin: 40px auto;
-  }
-  .new-chat {
-    font-size: 9px !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1084,25 +1035,12 @@ td small {
   .crm-main {
     overflow-wrap: anywhere;
   }
-  .filter-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .filter-bar select {
-    width: 100%;
-    min-width: 0;
-  }
   .detail-toolbar .text-link {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
   }
 }
-@media (max-width: 360px) {
-  .filter-bar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .money-input {
   position: relative;
   display: block;

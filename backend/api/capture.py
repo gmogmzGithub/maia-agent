@@ -358,7 +358,11 @@ def detail(request, capture_id):
             request.user, capture_id, payload.get("revision"), payload.get("links")
         )
     elif action == "video_cancel":
-        capture = capture_video.cancel(request.user, capture_id)
+        try:
+            attempt_id = uuid.UUID(str(payload.get("attempt_id")))
+        except ValueError:
+            raise ValueError("Actualiza el expediente para identificar la carga de video que quieres cancelar.") from None
+        capture = capture_video.cancel(request.user, capture_id, attempt_id)
     else:
         raise ValueError("Acción inválida")
     return JsonResponse(captures.output(capture))
@@ -422,7 +426,11 @@ def crm_list(request):
             "captures": [
                 captures.output(c, staff=True)
                 for c in captures.with_capture_output(
-                    scope(Capture.objects.exclude(status="draft"), request.user, "capture").order_by("-updated_at"),
+                    scope(
+                        Capture.objects.exclude(status="draft", property__isnull=True),
+                        request.user,
+                        "capture",
+                    ).order_by("-updated_at"),
                     staff=True,
                 )
             ]

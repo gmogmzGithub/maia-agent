@@ -5,14 +5,69 @@ import { django } from "./lab";
 
 const listing = "/propiedades/casas-en-zapopan";
 
+test("volver de una ficha restaura la búsqueda y los filtros editados", async ({ page }) => {
+  const title = "Casa E2E para volver al inventario";
+  const expensive = "Casa E2E fuera del presupuesto aplicado";
+  const ids = django(
+    'from datalayer.models import Property; '
+    + 'print(*[Property.objects.create(title=title, operation="rent", kind="house", municipality="Zapopan", '
+    + 'state="Jalisco", currency="USD", price=price, published=True).pk '
+    + `for title, price in [("${title}", 100000), ("${expensive}", 180000)]])`,
+  ).split(" ").map(Number);
+  try {
+    await page.goto("/#inventario");
+    const inventory = page.locator("#inventario");
+    const operation = inventory.getByRole("combobox", { name: "Operación" });
+    const kind = inventory.getByRole("combobox", { name: "Tipo", exact: true });
+    const location = inventory.getByRole("combobox", { name: "Ubicación" });
+    const currency = inventory.getByRole("combobox", { name: "Moneda" });
+    const budget = inventory.getByRole("textbox", { name: "Presupuesto máximo" });
+
+    await operation.selectOption("rent");
+    await kind.selectOption("house");
+    await location.fill("Guadalajara");
+    await inventory.getByRole("option", { name: /Guadalajara Zona metropolitana/ }).click();
+    await inventory.getByRole("button", { name: "Afinar por municipio" }).click();
+    const municipality = inventory.getByRole("combobox", { name: "Municipio", exact: true });
+    await municipality.selectOption({ label: "Zapopan" });
+    await currency.selectOption("USD");
+    await budget.fill("150000");
+    await inventory.getByRole("button", { name: "Buscar" }).click();
+
+    const card = inventory.getByRole("link", { name: title, exact: true });
+    await expect(card).toBeVisible();
+    await budget.fill("250000");
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/propiedades/${ids[0]}$`));
+    await page.goBack();
+
+    for (const returnViaLink of [false, true]) {
+      await expect(operation).toHaveValue("rent");
+      await expect(kind).toHaveValue("house");
+      await expect(location).toHaveValue("Guadalajara");
+      await expect(municipality.locator("option:checked")).toHaveText("Zapopan");
+      await expect(currency).toHaveValue("USD");
+      await expect(budget).toHaveValue("250,000");
+      await expect(card).toBeVisible();
+      await expect(inventory.getByRole("link", { name: expensive, exact: true })).toHaveCount(0);
+      if (!returnViaLink) {
+        await card.click();
+        await page.getByRole("link", { name: /Volver a propiedades/ }).click();
+      }
+    }
+  } finally {
+    django(`from datalayer.models import Property; Property.objects.filter(pk__in=[${ids.join(",")}]).update(published=False)`);
+  }
+});
+
 test("el selector de tipo agrupa las ofertas disponibles y vuelve a todos los tipos", async ({ page }) => {
   await page.goto("/#inventario");
   const inventory = page.locator("#inventario");
   const type = inventory.getByRole("combobox", { name: "Tipo", exact: true });
-  const rural = type.locator('optgroup[label="Rural"]');
-  await expect(type.locator('optgroup[label="Residencial"]')
-    .getByRole("option", { name: "Casa", exact: true })).toBeAttached();
-  await expect(rural).toHaveCount(0);
+  const ranch = type.getByRole("option", { name: "Rancho", exact: true });
+  await expect(type.getByRole("option", { name: "Casa", exact: true })).toBeAttached();
+  await expect(type.locator("optgroup")).toHaveCount(0);
+  await expect(ranch).toHaveCount(0);
 
   const offer = Number(django(
     'from datalayer.models import Property; '
@@ -20,7 +75,7 @@ test("el selector de tipo agrupa las ofertas disponibles y vuelve a todos los ti
     + 'municipality="Tepatitlán de Morelos", state="Jalisco", price=100, published=True).pk)',
   ));
   try {
-    await expect(rural.getByRole("option", { name: "Rancho", exact: true })).toBeAttached();
+    await expect(ranch).toBeAttached();
     await type.selectOption({ label: "Rancho" });
     await inventory.getByRole("button", { name: "Buscar" }).click();
     await expect(inventory.getByRole("link", { name: "Rancho E2E", exact: true })).toBeVisible();
@@ -30,7 +85,7 @@ test("el selector de tipo agrupa las ofertas disponibles y vuelve a todos los ti
       return pathname === "/api/properties" && response.ok() && !searchParams.has("kind");
     });
     django(`from datalayer.models import Property; Property.objects.filter(pk=${offer}).update(published=False)`);
-    await expect(rural).toHaveCount(0);
+    await expect(ranch).toHaveCount(0);
     await expect(type).toHaveValue("");
     await reset;
   } finally {
@@ -41,15 +96,12 @@ test("el selector de tipo agrupa las ofertas disponibles y vuelve a todos los ti
 test("el selector incorpora municipios publicados y limpia el filtro al quedar sin ofertas", async ({ page }) => {
   await page.goto("/#inventario");
   const inventory = page.locator("#inventario");
-  const municipality = inventory.getByRole("combobox", { name: "Municipio" });
-  const all = municipality.getByRole("option", { name: "Todo México", exact: true });
+  const location = inventory.getByRole("combobox", { name: "Ubicación" });
   const city = "Municipio E2E";
-  const first = municipality.getByRole("option", { name: `${city}, Coahuila`, exact: true });
-  const second = municipality.getByRole("option", { name: `${city}, Aguascalientes`, exact: true });
-  await expect(all).toBeAttached();
+  const first = inventory.getByRole("option", { name: `${city} Coahuila`, exact: true });
+  const second = inventory.getByRole("option", { name: `${city} Aguascalientes`, exact: true });
+  await location.fill(city);
   await expect(first).toHaveCount(0);
-  await expect(municipality.locator('optgroup[label="Zona metropolitana de Guadalajara"]')
-    .getByRole("option", { name: "Zapopan, Jalisco", exact: true })).toBeAttached();
 
   const [firstOffer, secondOffer] = django(
     'from datalayer.models import Property; '
@@ -58,11 +110,9 @@ test("el selector incorpora municipios publicados y limpia el filtro al quedar s
     + 'for state in ("Coahuila", "Aguascalientes")])',
   ).split(" ").map(Number);
   try {
-    const coahuila = municipality.locator('optgroup[label="Coahuila"]');
-    await expect(coahuila.getByRole("option", { name: `${city}, Coahuila`, exact: true })).toBeAttached();
-    await expect(municipality.locator('optgroup[label="Aguascalientes"]')
-      .getByRole("option", { name: `${city}, Aguascalientes`, exact: true })).toBeAttached();
-    await municipality.selectOption({ label: `${city}, Coahuila` });
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    await first.click();
     await inventory.getByRole("button", { name: "Buscar" }).click();
     await expect(inventory.getByRole("link", { name: "Coahuila", exact: true })).toBeVisible();
     await expect(inventory.getByRole("link", { name: "Aguascalientes", exact: true })).toHaveCount(0);
@@ -72,16 +122,80 @@ test("el selector incorpora municipios publicados y limpia el filtro al quedar s
       return pathname === "/api/properties" && response.ok() && !searchParams.has("municipality");
     });
     django(`from datalayer.models import Property; Property.objects.filter(pk=${firstOffer}).update(published=False)`);
-    await expect(first).toHaveCount(0);
-    await expect(coahuila).toHaveCount(0);
-    await expect(municipality).toHaveValue("");
+    await expect(location).toHaveValue("");
     await reset;
-    await expect(municipality.getByRole("option", { name: city, exact: true })).toBeAttached();
+    await location.fill(city);
+    await expect(first).toHaveCount(0);
+    await expect(second).toBeVisible();
   } finally {
     django(
       `from datalayer.models import Property; Property.objects.filter(pk__in=[${firstOffer}, ${secondOffer}]).update(published=False)`,
     );
   }
+});
+
+test("la búsqueda de ciudad permite afinar Guadalajara y CDMX", async ({ page }) => {
+  const ids = django(
+    'from datalayer.models import Property; '
+    + 'print(*[Property.objects.create(title=city, operation="sale", kind="house", municipality=city, '
+    + 'state=state, neighborhood="Centro", price=100, published=True).pk '
+    + 'for city, state in [("Guadalajara", "Jalisco"), ("Zapopan", "Jalisco"), '
+    + '("Iztapalapa", "Ciudad de México"), ("Naucalpan de Juárez", "Estado de México")]])',
+  ).split(" ").map(Number);
+  try {
+    await page.goto("/#inventario");
+    const inventory = page.locator("#inventario");
+    const field = inventory.getByRole("combobox", { name: "Ubicación" });
+    const search = inventory.getByRole("button", { name: "Buscar" });
+    await field.fill("Guadalajara");
+    await inventory.getByRole("option", { name: /Guadalajara Zona metropolitana/ }).click();
+    await search.click();
+    await expect(inventory.getByRole("link", { name: "Guadalajara", exact: true })).toBeVisible();
+    await expect(inventory.getByRole("link", { name: "Zapopan", exact: true })).toBeVisible();
+    await inventory.getByRole("button", { name: "Afinar por municipio" }).click();
+    await inventory.getByRole("combobox", { name: "Municipio", exact: true }).selectOption({ label: "Zapopan" });
+    await search.click();
+    await expect(inventory.getByRole("link", { name: "Guadalajara", exact: true })).toHaveCount(0);
+
+    await field.fill("CDMX");
+    await inventory.getByRole("option", { name: "CDMX Ciudad de México", exact: true }).click();
+    await inventory.getByRole("button", { name: "Afinar por alcaldía" }).click();
+    await inventory.getByRole("combobox", { name: "Alcaldía" }).selectOption({ label: "Iztapalapa" });
+    await search.click();
+    await expect(inventory.getByRole("link", { name: "Iztapalapa", exact: true })).toBeVisible();
+    await expect(inventory.getByRole("link", { name: "Naucalpan de Juárez", exact: true })).toHaveCount(0);
+  } finally {
+    django(`from datalayer.models import Property; Property.objects.filter(pk__in=[${ids.join(",")}]).update(published=False)`);
+  }
+});
+
+test("la ficha abierta descarta el punto exacto al retirar su autorización", async ({ page }) => {
+  const id = Number(django(
+    'from datalayer.models import Property; '
+    + 'print(Property.objects.create(title="Ficha para revisar la ubicación", operation="sale", '
+    + 'kind="house", municipality="Zapopan", state="Jalisco", published=True, '
+    + 'public_location={"lookup": True, "approximate": False}).pk)',
+  ));
+  const lookup = `/api/location/properties/${id}`;
+  await page.route("https://maps.google.com/**", route => route.abort());
+  await page.route(`**${lookup}`, route => route.fulfill({
+    json: { location: { latitude: 20.6, longitude: -103.4, approximate: false,
+      expires_at: new Date(Date.now() + 60_000).toISOString() } },
+  }));
+  await page.goto(`/propiedades/${id}`);
+  const exactMap = page.getByTitle("Mapa con el pin del inmueble");
+  await expect(exactMap).toHaveCount(1);
+
+  const rechecked = page.waitForResponse(response => new URL(response.url()).pathname === lookup);
+  django(
+    `from datalayer.models import Property; offer = Property.objects.get(pk=${id}); `
+    + 'offer.public_location = {"lookup": True, "approximate": True}; '
+    + 'offer.save(update_fields=["public_location", "updated_at"])',
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await rechecked;
+  await expect(exactMap).toHaveCount(0);
+  await expect(page.getByText("El mapa muestra la zona del inmueble.")).toBeVisible();
 });
 
 test("la navegación y los formularios principales caben en un móvil estrecho", async ({ browser, baseURL }) => {

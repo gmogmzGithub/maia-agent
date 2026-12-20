@@ -219,6 +219,7 @@ uv run --project backend --directory backend python manage.py check
 uv run --project backend --directory backend python manage.py makemigrations --check --dry-run
 uv run --project backend --directory backend python manage.py export_openapi > frontend/openapi.json
 pnpm --dir frontend api:generate
+bash scripts/check-openapi-contract.sh
 pnpm --dir frontend typecheck
 pnpm --dir frontend build
 ```

@@ -2,24 +2,19 @@
 
 import logging
 
-from datalayer.deliveries import DeliveryAttempt
-from datalayer.models import Notification
 from datalayer.team_notices import claim_conversation as claim_notification
 from worker.telegram_transport import send
 
 logger = logging.getLogger(__name__)
 
 
-def finish_notification(notification_id, status, error_code="", message_id=""):
-    DeliveryAttempt(Notification(pk=notification_id)).finish(status, error_code, message_id)
-    logger.info(
-        "telegram_delivery notification=%s status=%s error=%s", notification_id, status, error_code
-    )
-
-
 def deliver_notification(notification_id, client=None):
-    payload = claim_notification(notification_id)
-    if payload is None:
+    claimed = claim_notification(notification_id)
+    if claimed is None:
         return
+    attempt, payload = claimed
     status, error, receipt = send(payload, client=client)
-    finish_notification(notification_id, status, error, receipt)
+    if attempt.finish(status, error, receipt):
+        logger.info(
+            "telegram_delivery notification=%s status=%s error=%s", notification_id, status, error
+        )

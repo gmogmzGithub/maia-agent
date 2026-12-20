@@ -1,6 +1,5 @@
 """Durable calendar operations and reconciliation, without open SQL/network transactions."""
 
-import hashlib
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -13,10 +12,9 @@ from datalayer.appointments import (
     booking_policy,
     date_time,
     google_free,
-    notify_appointment,
     validate_slot,
 )
-from datalayer.models import Appointment, AppointmentOperation
+from datalayer.models import Appointment
 from worker.dispatch import running_job
 from worker.google_calendar import CalendarError, GoogleCalendar
 
@@ -186,58 +184,23 @@ def inspect_appointment(appointment_id, calendar=None):
     ):
         return
     calendar = calendar or GoogleCalendar(a.connection)
-    inspected_etag, inspected_id = a.etag, a.google_id
     try:
         event = calendar.event(a.google_id)
-        if event.get("etag") == a.etag and event.get("status") != "cancelled":
-            Appointment.objects.filter(pk=a.pk).update(checked_at=timezone.now())
-            return
     except CalendarError as exc:
         if exc.status not in {404, 410} and exc.code != "calendar_disconnected":
             return
         event = {"unavailable": exc.code}
-    with transaction.atomic():
-        booking_policy(lock=True)
-        a = Appointment.objects.select_for_update().get(pk=a.pk)
-        if (
-            a.status != "confirmed"
-            or a.etag != inspected_etag
-            or a.google_id != inspected_id
-            or a.operations.filter(status__in=operations.BLOCKS_APPOINTMENT_CHANGES).exists()
-        ):
-            return
-        a.status, a.observed, a.checked_at = (
-            "review",
-            projection(event) if "id" in event else event,
-            timezone.now(),
-        )
-        a.save(update_fields=["status", "observed", "checked_at", "updated_at"])
-        import uuid
 
-        try:
-            observed_start, observed_end = event_times(event)
-            if observed_start >= observed_end:
-                raise KeyError
-        except (KeyError, TypeError, ValidationError):
-            observed_start, observed_end = a.start, a.end
-        AppointmentOperation.objects.create(
-            appointment=a,
-            request_id=uuid.uuid4(),
-            action="external",
-            status="review",
-            start=observed_start,
-            end=observed_end,
-            google_id=a.google_id,
-            error_code="external_change",
-        )
-        notify_appointment(
-            a,
-            "external:"
-            + str(a.pk)
-            + ":"
-            + hashlib.sha256(str(event.get("etag", "missing")).encode()).hexdigest()[:16],
-            "Cambio externo detectado. Revisa la cita en el CRM.",
-        )
+    observed_times = None
+    try:
+        start, end = event_times(event)
+        if start < end:
+            observed_times = (start, end)
+    except (KeyError, TypeError, ValidationError):
+        pass
+    operations.apply_inspection(
+        a, projection(event) if "id" in event else event, observed_times=observed_times
+    )
 
 
 def maintain():

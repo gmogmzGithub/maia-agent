@@ -21,7 +21,6 @@ from urllib.request import urlopen
 import django
 import httpx
 import psycopg
-from botocore.exceptions import ClientError
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -31,6 +30,16 @@ from django.test import Client, override_settings
 from django.utils import timezone
 from PIL import Image
 from pypdf import PdfWriter
+
+from datalayer.restore_preflight import (
+    check_confirmed_material,
+    check_latest_photo,
+    check_video,
+    mail_to_reconcile,
+    pending_photo_removals,
+    verify_restoration,
+    visit_to_verify,
+)
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -433,80 +442,6 @@ def restore_photo_rotation(record, media):
     print("Foto confirmada intacta. Retiro pendiente recuperado y repetido sin efectos adicionales")
 
 
-def pending_photo_removals(record):
-    from procrastinate.contrib.django.models import ProcrastinateJob
-
-    return ProcrastinateJob.objects.filter(
-        task_name="remove_capture_file", args={"name": record["photo"]["retired"]}, status="todo"
-    )
-
-
-def check_photo(record, draft, media):
-    photo = record["photo"]
-    asset = draft.assets.filter(pk=photo["id"]).first()
-    material = media / photo["current"]
-    if not asset or asset.file.name != photo["current"] or not material.is_file():
-        raise ValueError("foto confirmada ausente")
-    if hashlib.sha256(material.read_bytes()).hexdigest() != photo["sha256"]:
-        raise ValueError("foto confirmada corrupta")
-    if pending_photo_removals(record).count() != 1:
-        raise ValueError("retiro pendiente de foto ausente o duplicado")
-
-
-def check_latest_photo(record, draft, media):
-    photo = record["latest_photo"]
-    saved = draft.assets.filter(pk=photo["id"], kind="photo").first()
-    material = media / photo["file"]
-    if not saved or saved.file.name != photo["file"] or not material.is_file():
-        raise ValueError("última foto confirmada ausente")
-    if hashlib.sha256(material.read_bytes()).hexdigest() != photo["sha256"]:
-        raise ValueError("última foto confirmada corrupta")
-
-
-def check_video(record):
-    from datalayer.capture_video_storage import VideoStorage
-
-    try:
-        with VideoStorage().playback(record["video"], None).body as stream:
-            material = stream.read()
-    except ClientError as error:
-        if error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
-            raise
-        raise ValueError("video confirmado ausente") from None
-    if hashlib.sha256(material).hexdigest() != record["video_sha256"]:
-        raise ValueError("video de otra versión")
-    return material
-
-
-def preflight(record, media, key):
-    from datalayer.models import CalendarConnection, Capture
-    from worker.google_calendar import CalendarError, decrypt
-
-    draft = Capture.objects.get(pk=record["capture"])
-    if (draft.revision, draft.owner_id, draft.data["title"]) != (record["revision"], record["owner"], record["title"]):
-        raise ValueError("cambio confirmado o propietario ausente")
-    asset = draft.assets.get(pk=record["asset"])
-    material = media / asset.file.name
-    if asset.file.name != record["file"] or not material.is_file():
-        raise ValueError(f"archivo ausente: {record['asset']}")
-    if hashlib.sha256(material.read_bytes()).hexdigest() != record["sha256"]:
-        raise ValueError(f"archivo corrupto: {record['asset']}")
-    check_photo(record, draft, media)
-    if "latest_photo" in record:
-        check_latest_photo(record, draft, media)
-    if str(draft.videos.get(status="ready").pk) != record["video"]:
-        raise ValueError("referencia de video ausente")
-    check_video(record)
-    credential = CalendarConnection.objects.get(pk=record["credential"])
-    if not key:
-        raise ValueError("clave de calendario ausente")
-    with override_settings(CALENDAR_ENCRYPTION_KEY=key):
-        try:
-            decrypt(credential.credentials)
-        except CalendarError as error:
-            raise ValueError("credencial de calendario ilegible") from error
-
-
 def expect_blocked(reason, check):
     try:
         check()
@@ -516,26 +451,6 @@ def expect_blocked(reason, check):
         print(f"Bloqueado antes de servir tráfico: {error}")
     else:
         raise AssertionError(f"El control permitió: {reason}")
-
-
-def visit_to_verify(record):
-    from datalayer.models import AppointmentOperation
-
-    operation = AppointmentOperation.objects.filter(pk=record["operation"]).first()
-    if (operation is None or operation.sent_at is None or operation.status != "verifying"
-            or operation.google_id != record["google_id"]):
-        raise ValueError("operación de calendario aceptada ausente")
-    return operation
-
-
-def mail_to_reconcile(record):
-    from datalayer.models import CaptureDelivery
-
-    notice = CaptureDelivery.objects.filter(pk=record["notice"], capture_id=record["capture"],
-                                            provider="resend", status="uncertain", attempts=1).first()
-    if notice is None:
-        raise ValueError("intento de correo aceptado ausente")
-    return notice
 
 
 def restore_mail(record, receipt_file):
@@ -616,7 +531,7 @@ def restore_checks(root, media, dsn, key, *, empty_storage=None):
     original = restored.read_bytes()
 
     def checked():
-        preflight(record, media, key)
+        verify_restoration(record, media, key)
 
     restored.unlink()
     expect_blocked("archivo ausente", checked)
@@ -648,13 +563,11 @@ def restore_checks(root, media, dsn, key, *, empty_storage=None):
     video = check_video(record)
     if empty_storage:
         print("MP4 recuperado de Garage con la huella confirmada y sin copia exportada")
-    expect_blocked("clave de calendario ausente", lambda: preflight(record, media, ""))
+    expect_blocked("clave de calendario ausente", lambda: check_confirmed_material(record, media, ""))
     expect_blocked("credencial de calendario ilegible",
-                   lambda: preflight(record, media, Fernet.generate_key().decode()))
+                   lambda: check_confirmed_material(record, media, Fernet.generate_key().decode()))
     probe_recovery_lease(dsn, blocked=True)
     checked()
-    visit_to_verify(record)
-    mail_to_reconcile(record)
     with override_settings(MEDIA_ROOT=media, ALLOWED_HOSTS=["testserver"]):
         owner, stranger = Client(enforce_csrf_checks=True), Client()
         for name, value in record["owner_session"].items():
@@ -957,7 +870,7 @@ def main(*, browser=False, synchronous=False):
                 docker("exec", "-i", target, "pg_restore", "--exit-on-error",
                        "-U", user, "-d", "maia_stale", stdin=backup)
             connection.settings_dict.update(PORT=port, NAME="maia_stale")
-            expect_blocked("cambio confirmado", lambda: preflight(record, root / "media-backup", key))
+            expect_blocked("cambio confirmado", lambda: check_confirmed_material(record, root / "media-backup", key))
             expect_blocked("operación de calendario aceptada ausente", lambda: visit_to_verify(record))
             expect_blocked("intento de correo aceptado ausente", lambda: mail_to_reconcile(record))
             connection.close()

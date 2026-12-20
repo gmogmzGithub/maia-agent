@@ -64,6 +64,38 @@ def post(client, path, payload, headers):
     return client.post(path, data=json.dumps(payload), content_type="application/json", **headers)
 
 
+def test_public_inventory_prioritizes_the_region_before_pagination():
+    def offer(state, city, price):
+        return Property.objects.create(
+            title=city, operation="sale", kind="house", state=state,
+            municipality=city, neighborhood="Centro", price=price, published=True,
+        ).pk
+
+    merida = offer("Yucatán", "Mérida", 100)
+    chihuahua = offer("Chihuahua", "Juárez", 200)
+    san_pedro = offer("Nuevo León", "San Pedro Garza García", 300)
+    tonala = offer("Jalisco", "Tonalá", 400)
+    zapopan = offer("Jalisco", "Zapopan", 500)
+    apodaca = offer("Nuevo León", "Apodaca", 600)
+    client = Client()
+
+    def listing(**filters):
+        response = client.get("/api/properties", filters)
+        assert response.status_code == 200
+        body = response.json()
+        return [row["id"] for row in body["results"]], body["total"], body["next_offset"]
+
+    assert listing() == ([merida, chihuahua, san_pedro], 6, 3)
+    assert listing(priority_region="guadalajara") == ([tonala, zapopan, merida], 6, 3)
+    assert listing(priority_region="monterrey") == ([san_pedro, apodaca, merida], 6, 3)
+    assert listing(priority_region="monterrey", offset=3) == ([chihuahua, tonala, zapopan], 6, None)
+    assert listing(priority_region="monterrey", municipality="Mérida") == ([merida], 1, None)
+    assert listing(metropolis="Zona metropolitana de Guadalajara") == ([tonala, zapopan], 2, None)
+    assert listing(metropolis="Zona metropolitana de Guadalajara", municipality="Zapopan") == ([zapopan], 1, None)
+    assert listing(metropolis="Zona metropolitana inexistente") == ([], 0, None)
+    assert client.get("/api/properties", {"priority_region": "torreon"}).status_code == 422
+
+
 def test_municipalities_track_public_availability_and_distinguish_states():
     def offer(state, municipality, published=True, operation="sale"):
         return Property.objects.create(
@@ -212,6 +244,34 @@ def test_filters_unknowns_pagination_and_private_data(home):
     page = search_inventory(SearchCriteria(operation="sale"))
     assert len(page["results"]) == 3 and page["next_offset"] == 3 and page["total"] == 4
     assert len(search_inventory(SearchCriteria(operation="sale"), 3)["results"]) == 1
+
+
+def test_catalog_can_request_six_properties_per_page():
+    offers = [
+        Property.objects.create(
+            title=f"PRUEBA · Página de catálogo {index}",
+            operation="sale",
+            kind="house",
+            municipality="Zapopan",
+            neighborhood="Centro",
+            price=1000000 + index,
+            published=True,
+        )
+        for index in range(7)
+    ]
+    client = Client()
+    path = "/api/properties?municipality=Zapopan"
+    default_page = client.get(path).json()
+    first_page = client.get(f"{path}&limit=6").json()
+    last_page = client.get(f"{path}&limit=6&offset=6").json()
+
+    assert len(default_page["results"]) == 3
+    assert default_page["next_offset"] == 3
+    assert [row["id"] for row in first_page["results"]] == [offer.pk for offer in offers[:6]]
+    assert first_page["next_offset"] == 6
+    assert [row["id"] for row in last_page["results"]] == [offers[6].pk]
+    assert last_page["next_offset"] is None
+    assert client.get(f"{path}&limit=7").status_code == 422
 
 
 def test_crm_public_projection_auth_and_publish(home):

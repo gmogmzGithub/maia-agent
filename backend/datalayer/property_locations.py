@@ -6,8 +6,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from datalayer.access import administrator, advisor_id, can_read_capture
-from datalayer.capture_approval import active_agreement
 from datalayer.models import Capture, GoogleLocation
+from datalayer.public_offer_visibility import capture_is_public
 
 TTL = timedelta(days=29)
 
@@ -100,14 +100,15 @@ def validate_reference(owner, data, complete=False):
 
 def public_point(prop, *, lookup_zone):
     capture = Capture.objects.filter(property_id=prop.pk).first()
-    if not capture or not prop.published or not active_agreement(capture):
+    if prop.origin != "local" or not capture or not capture_is_public(capture):
         return None
     if not capture.data.get("location_ref"):
         return prop.public_location or None
     if capture.exact_location_approved:
         point = capture_point(capture)
         return (
-            {"latitude": point["latitude"], "longitude": point["longitude"], "approximate": False}
+            {"latitude": point["latitude"], "longitude": point["longitude"], "approximate": False,
+             "expires_at": point["expires_at"]}
             if point and point["latitude"] is not None
             else None
         )

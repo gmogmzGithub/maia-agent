@@ -1718,6 +1718,9 @@ export interface operations {
                 near_schools?: boolean | null;
                 verified_only?: boolean;
                 offset?: number;
+                limit?: number;
+                priority_region?: ("guadalajara" | "monterrey") | null;
+                metropolis?: string | null;
             };
             header?: never;
             path?: never;

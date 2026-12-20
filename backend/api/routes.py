@@ -20,7 +20,14 @@ from datalayer.access import commercial_properties
 from datalayer.conversations import conversation_output, receive_message
 from datalayer.inventory import managed_property, save_property, set_publication
 from datalayer.models import Conversation, Property
-from datalayer.public_inventory import public_municipalities, public_property_types, read_public_offer, search_inventory
+from datalayer.public_inventory import (
+    PAGE_SIZE,
+    InventoryRegion,
+    public_municipalities,
+    public_property_types,
+    read_public_offer,
+    search_inventory,
+)
 from datalayer.schemas import (
     ConversationOutput,
     ManagedProperty,
@@ -83,10 +90,18 @@ def health(request):
 
 
 @api.get("/properties", response=SearchResult, operation_id="core_api_properties")
-def properties(request, filters: Query[SearchCriteria], offset: int = 0):
+def properties(
+    request, filters: Query[SearchCriteria], offset: int = 0, limit: int = PAGE_SIZE,
+    priority_region: InventoryRegion | None = None,
+    metropolis: str | None = None,
+):
     if offset < 0 or offset > 10000:
         raise HttpError(422, "Página inválida")
-    return search_inventory(filters, offset)
+    if not 1 <= limit <= 6:
+        raise HttpError(422, "El límite debe estar entre 1 y 6 propiedades.")
+    if metropolis and len(metropolis) > 160:
+        raise HttpError(422, "Zona metropolitana inválida.")
+    return search_inventory(filters, offset, limit=limit, priority_region=priority_region, metropolis=metropolis)
 
 
 @api.get("/properties/municipalities", response=list[PublicMunicipality], operation_id="core_api_public_municipalities")

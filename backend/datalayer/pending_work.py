@@ -232,18 +232,26 @@ def work_items(actor, session_hash=None):
     for row in WhatsAppDelivery.objects.filter(
         status__in=["blocked", "failed", "uncertain"],
         conversation__in=scope(Conversation.objects.all(), actor, "conversation"),
-    ).select_related("conversation__prospect"):
+    ).select_related("conversation__prospect__advisor", "conversation__advisor"):
+        conversation = row.conversation
+        advisor = conversation.prospect.advisor if conversation.prospect_id else conversation.advisor
+        href = f"/crm?conversation={row.conversation_id}"
+        if row.message_id:
+            href += f"&message={row.message_id}"
         add(
-            row.conversation_id,
+            row.pk,
             "whatsapp",
             "Entrega de WhatsApp requiere revisión",
-            "",
+            advisor.name if advisor else "",
             row.created_at,
-            f"/crm?conversation={row.conversation_id}",
+            href,
             0,
             row.error_code or row.status,
             attention={"prospects": str(row.conversation_id)},
-            prospect_id=row.conversation.prospect_id,
+            prospect_id=conversation.prospect_id,
+            conversation_id=str(row.conversation_id),
+            delivery_id=str(row.pk),
+            message_id=row.message_id,
         )
     for row in scope(
         Closing.objects.filter(status="draft").select_related("offer__advisor"), actor, "closing"

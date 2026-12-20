@@ -1,6 +1,7 @@
 import type { Conversation } from "../../shared/lib/api";
 
 type Submission = { text: string; id: string; clearDraft: boolean; propertyId?: number };
+type Restoration = { propertyId: string | null; consumeProperty: () => void };
 export type ConversationIO = {
   request: <T>(path: string, init?: RequestInit) => Promise<T>;
   session: () => Promise<{ ai_configured: boolean }>;
@@ -22,6 +23,7 @@ export class ConversationSession {
   private listeners = new Set<() => void>();
   private activeId: string | null = null;
   private submission: Submission | null = null;
+  private restoration: Restoration | null = null;
   private timer?: ReturnType<typeof setTimeout>;
   private waitingTimer?: ReturnType<typeof setTimeout>;
   private generation = 0;
@@ -60,11 +62,12 @@ export class ConversationSession {
 
   async start(propertyId: string | null, consumeProperty: () => void) {
     this.closed = false;
+    this.restoration = { propertyId, consumeProperty };
     const generation = ++this.generation;
+    this.patch({ available: null, error: "", canRefresh: false });
     try {
       const session = await this.io.session();
       if (!this.current(generation)) return;
-      this.patch({ available: session.ai_configured });
       const saved = this.io.saved.get();
       if (saved) {
         try {
@@ -74,11 +77,19 @@ export class ConversationSession {
           this.patch({ canRefresh: true });
           this.accept(previous);
           if (previous.processing || previous.visits_processing) void this.refresh();
-        } catch {
-          if (this.current(generation)) this.patch({ error: "No pudimos recuperar tu conversación. Recarga para volver a intentarlo." });
-          return;
+        } catch (error) {
+          if (!this.current(generation)) return;
+          if (!(error instanceof Error && "status" in error && error.status === 404)) {
+            this.patch({ error: "No pudimos recuperar tu conversación. Intenta actualizarla.", canRefresh: true });
+            return;
+          }
+          if (this.io.saved.get() === saved) this.io.saved.clear();
+          this.activeId = null;
+          this.patch({ conversation: null, waitingLong: false });
         }
       }
+      this.restoration = null;
+      this.patch({ available: session.ai_configured });
       if (propertyId && /^\d+$/.test(propertyId)) {
         if (!session.ai_configured) {
           this.patch({ error: "El asistente todavía no está disponible para recibir tu interés." });
@@ -88,7 +99,7 @@ export class ConversationSession {
         await this.send("Me interesa esta propiedad. ¿Me puedes dar más información?", false, Number(propertyId));
       }
     } catch {
-      if (this.current(generation)) this.patch({ error: "No pudimos conectar. Intenta nuevamente." });
+      if (this.current(generation)) this.patch({ error: "No pudimos conectar. Intenta actualizar la conversación.", canRefresh: true });
     }
   }
 
@@ -106,13 +117,14 @@ export class ConversationSession {
     if (this.waitingTimer !== undefined) this.io.cancel(this.waitingTimer);
     this.activeId = null;
     this.submission = null;
+    this.restoration = null;
     this.io.saved.clear();
     this.patch({ ...initialState, available: this.state.available });
   };
 
   send = async (message: string, clearDraft = true, propertyId?: number) => {
     const text = message.trim();
-    if (!text || this.state.sending || this.closed) return;
+    if (!text || this.state.sending || this.closed || this.restoration) return;
     const generation = this.generation;
     this.cancelPoll();
     this.refreshRevision++;
@@ -183,6 +195,11 @@ export class ConversationSession {
     }
   };
   refreshAfterError = () => {
+    if (this.restoration) {
+      const { propertyId, consumeProperty } = this.restoration;
+      void this.start(propertyId, consumeProperty);
+      return;
+    }
     this.patch({ error: "" });
     void this.refresh();
   };

@@ -58,6 +58,11 @@ class TurnTools:
             if self.closing and name in (VISIT_TOOLS | {"record_interest", "prepare_contact"}):
                 result = {"error": "conversation_closing", "detail": "Despídete sin registrar interés ni proponer otra acción."}
             elif (
+                self.turn.get("property_selection_needed") and name in {"visit_slots", "prepare_visit", "record_interest"}
+                and not arguments.get("appointment_id")
+            ):
+                result = {"error": "property_selection_needed", "detail": "La opción indicada ya no se puede identificar como disponible. Pide que elija una ficha vigente antes de registrar interés o consultar horarios."}
+            elif (
                 self.lookup_property_id is not None and name in VISIT_TOOLS
                 and (
                     not self.lookup_property_id

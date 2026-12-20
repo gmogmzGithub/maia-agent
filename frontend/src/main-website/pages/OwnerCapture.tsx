@@ -448,7 +448,8 @@ export default function OwnerCapture() {
             <div className="capture-account-menu">
               <span>{owner.email}</span>
               <button
-                className="link-button"
+                type="button"
+                className="button primary capture-sign-out"
                 disabled={busy || uploads.running}
                 onClick={() =>
                   void run(async () => {
@@ -543,12 +544,12 @@ export default function OwnerCapture() {
             </svg>
             <h2 id="verification-title">Verifica tu correo para continuar</h2>
             <p>
-              Enviamos un enlace de verificación a<br />
+              Correo de la cuenta<br />
               <strong>{owner.email}</strong>
             </p>
             <p>
-              Abre el correo y pulsa el enlace para acceder a tus propiedades.
-              Si no lo encuentras, revisa spam.
+              Abre el enlace de verificación para acceder a tus propiedades.
+              Si aún no tienes el enlace, solicita el correo o revisa spam.
             </p>
             <p>Tu avance se conserva en este navegador.</p>
             <button
@@ -560,11 +561,11 @@ export default function OwnerCapture() {
                     method: "POST",
                     body: JSON.stringify({ action: "resend" }),
                   });
-                  setNotice("Solicitamos un nuevo correo de verificación.");
+                  setNotice("Solicitud de correo de verificación recibida.");
                 })
               }
             >
-              Reenviar correo
+              Solicitar correo de verificación
             </button>
             <button
               className="link-button"
@@ -577,7 +578,7 @@ export default function OwnerCapture() {
                   setOwner(result.account);
                   if (!result.account.verified)
                     setNotice(
-                      "Tu correo todavía no está verificado. Abre el enlace que te enviamos.",
+                      "Tu correo todavía no está verificado. Abre tu enlace de verificación para continuar.",
                     );
                 })
               }
@@ -916,27 +917,11 @@ export default function OwnerCapture() {
                               }));
                             setStep(step + 1);
                           } else if (!phonePending)
-                            ensureAccount(async () => {
-                              const current = await api<{ account: Owner }>("/capture/account");
-                              updateOwnerPhone(current.account);
-                              if (!current.account.phone_verified) {
-                                const panel = document.getElementById("owner-phone");
-                                panel?.scrollIntoView({ block: "center" });
-                                panel?.focus({ preventScroll: true });
-                                return;
-                              }
-                              if (owner && owner.phone !== current.account.phone) {
-                                return;
-                              }
-                              const saved = await persist();
-                              const sent = await captureAction(saved, "submit");
-                              setCapture(sent);
-                              journey.forgetDraft();
-                              setNotice(
-                                "Recibimos tu propiedad. Nuestro equipo revisará la información.",
-                              );
-                              await loadRows();
-                            });
+                            ensureAccount(() => journey.submit(updateOwnerPhone, () => {
+                              const panel = document.getElementById("owner-phone");
+                              panel?.scrollIntoView({ block: "center" });
+                              panel?.focus({ preventScroll: true });
+                            }));
                         }}
                       >
                         <fieldset disabled={busy} className="capture-fields">
@@ -1163,9 +1148,12 @@ export default function OwnerCapture() {
                                 upload={(file) => ensureAccount(() => journey.updateVideo((row) =>
                                   uploadAsset(row.id, "video", file, crypto.randomUUID(), undefined, row.revision),
                                 ))}
-                                cancel={() => ensureAccount(() => journey.updateVideo((row) =>
-                                  captureAction(row, "video_cancel"),
-                                ))}
+                                cancel={() => {
+                                  const attempt_id = capture?.video?.attempt_id;
+                                  if (attempt_id) ensureAccount(() => journey.updateVideo((row) =>
+                                    captureAction(row, "video_cancel", { attempt_id }),
+                                  ));
+                                }}
                               />
                               {linkList("tours", "Recorrido 360° (opcional)")}
                             </>

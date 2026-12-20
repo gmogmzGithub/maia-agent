@@ -29,6 +29,11 @@
   flex-wrap: wrap;
   font-size: 14px;
 }
+.capture-account-menu .capture-sign-out {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+}
 .capture-workspace,
 .capture-dashboard,
 .owner-account {

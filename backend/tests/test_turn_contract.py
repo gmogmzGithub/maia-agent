@@ -6,11 +6,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
+from asgiref.sync import async_to_sync
 from django.db import close_old_connections, connection, transaction
 from django.utils import timezone
 from procrastinate.contrib.django.models import ProcrastinateJob
 
 from datalayer.conversations import conversation_output, receive_message
+from datalayer.memory import read_memory
 from datalayer.models import (
     Advisor,
     AppointmentOperation,
@@ -22,11 +24,12 @@ from datalayer.models import (
     Prospect,
     WhatsAppDelivery,
 )
-from datalayer.public_inventory import lookup_public_title, read_public_offer
+from datalayer.public_inventory import lookup_public_title, public_property, read_public_offer
 from datalayer.replies import validate_reply
 from datalayer.turns import load_turn
 from datalayer.whatsapp import apply_status, queue_reply
 from harness.runtime import attend, repair_message
+from harness.tools import TurnTools
 from tests.test_increment import (
     ScriptedClient,
     browser,
@@ -47,6 +50,31 @@ def home():
         title="PRUEBA · Casa", operation="rent", kind="house", municipality="Zapopan",
         neighborhood="La Estancia", price=24000, published=True, accepts_pets=True,
     )
+
+
+def test_ordinal_keeps_the_displayed_identity_when_an_offer_is_withdrawn(home):
+    other = Property.objects.create(title="Otra casa", operation="rent", kind="house", published=True)
+    conversation = Conversation.objects.create(browser_id=uuid.uuid4())
+    Message.objects.create(
+        conversation=conversation, role="assistant", text="Estas son las opciones.",
+        properties=[public_property(other), public_property(home)],
+        presentation=[{"kind": "properties", "property_ids": [home.pk, other.pk]}],
+    )
+    Message.objects.create(conversation=conversation, role="user", text="Quiero visitar la primera opción.")
+    assert [card["id"] for card in read_memory(conversation)["referenced_properties"]] == [home.pk]
+    home.published = False
+    home.save()
+
+    turn = read_memory(conversation)
+    assert turn["property_selection_needed"] and turn["referenced_properties"] == []
+    tools = TurnTools(conversation.pk, turn)
+    for name in ("visit_slots", "prepare_visit"):
+        result = async_to_sync(tools.execute)({"name": name, "input": {"property_id": other.pk}})
+        assert result["error"] == "property_selection_needed"
+    Message.objects.create(conversation=conversation, role="user", text="Quiero visitar la segunda opción.")
+    recovered = read_memory(conversation)
+    assert not recovered["property_selection_needed"]
+    assert [card["id"] for card in recovered["referenced_properties"]] == [other.pk]
 
 
 def final(text, *, pending=None, cards=None, control=None, purpose="atender la intención actual"):

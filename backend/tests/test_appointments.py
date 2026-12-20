@@ -875,7 +875,7 @@ def test_whatsapp_calendar_result_is_a_public_message_without_error_codes(setup)
 def test_telegram_appointment_uses_event_snapshot_without_interests_and_keeps_it_on_retry(
     setup, settings
 ):
-    from worker.telegram import claim_notification, finish_notification
+    from worker.telegram import claim_notification
 
     settings.TELEGRAM_BOT_TOKEN = "test-secret"
     settings.PUBLIC_BASE_URL = "https://sandbox.elmenlabs.com"
@@ -887,7 +887,7 @@ def test_telegram_appointment_uses_event_snapshot_without_interests_and_keeps_it
     a, _ = reserve(setup)
     event = Notification.objects.get(advisor=conn.advisor)
     assert not c.interests.exists()
-    payload = claim_notification(event.pk)
+    attempt, payload = claim_notification(event.pk)
     text = payload["text"]
     assert text.startswith("Visita confirmada\nInformación\n")
     assert prop.title in text and "hora de Guadalajara" in text
@@ -895,8 +895,9 @@ def test_telegram_appointment_uses_event_snapshot_without_interests_and_keeps_it
     assert "sin propiedad" not in text and "sin verificar" not in text
     assert "sandbox.elmenlabs.com/crm" in text
     assert "_visit" not in payload
-    finish_notification(event.pk, "failed", "telegram_400")
-    assert claim_notification(event.pk)["text"] == text
+    attempt.finish("failed", "telegram_400")
+    _, retried_payload = claim_notification(event.pk)
+    assert retried_payload["text"] == text
 
 
 @pytest.mark.parametrize("action", ["move", "cancel", None])

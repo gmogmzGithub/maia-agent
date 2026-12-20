@@ -7,7 +7,7 @@ from datalayer.phone_verification import contact_verified
 from datalayer.public_inventory import public_titles_mentioned
 
 
-def referenced_properties(history):
+def referenced_properties(history, displayed_orders):
     """Use only the prospect's recent references, never an assistant suggestion."""
     user_messages = 0
     for position in range(len(history) - 1, -1, -1):
@@ -18,21 +18,37 @@ def referenced_properties(history):
             break
         user_messages += 1
         if message["properties"]:
-            return message["properties"]
+            return message["properties"], False
         matches = public_titles_mentioned(message["text"])
         if matches:
-            return matches
+            return matches, False
         ordinal = re.search(
             r"\b(?:la|el) (primer[oa]?|segund[oa]|tercer[oa]?)(?="
             r"\s+(?:opci[oó]n|casa|ficha|departamento|inmueble)\b|\s*[.,!?]|\s*$)",
             message["text"].casefold(),
         )
         if ordinal:
-            choices = next((m["properties"] for m in reversed(history[:position])
-                            if m["role"] == "assistant" and m["properties"]), [])
+            source = next((i for i in range(position - 1, -1, -1) if displayed_orders[i]), None)
             index = {"pri": 0, "seg": 1, "ter": 2}[ordinal.group(1)[:3]]
-            return choices[index:index + 1]
-    return []
+            if source is None or index >= len(displayed_orders[source]):
+                return [], True
+            property_id = displayed_orders[source][index]
+            match = [card for card in history[source]["properties"] if card["id"] == property_id]
+            return match, not match
+    return [], False
+
+
+def displayed_property_order(message):
+    if message.role != "assistant" or message.display_kind == "hidden":
+        return []
+    if message.presentation is None:
+        return [card["id"] for card in message.properties[:3]]
+    saved_ids = {card["id"] for card in message.properties}
+    return [
+        property_id
+        for block in message.presentation if block.get("kind") == "properties"
+        for property_id in [value for value in block.get("property_ids", []) if value in saved_ids][:3]
+    ]
 
 
 def visible_messages(conversation):
@@ -73,11 +89,12 @@ def read_memory(conversation):
         if m is not None:
             projected[m.pk] = m
     projections = project_messages(projected.values())
+    history_messages = [message for message in messages if not message.is_error]
     history = [
         {"role": message.role, "text": public["text"],
          "properties": [{key: card.get(key) for key in ("id", "reference", "title")}
                         for card in public["properties"]]}
-        for message in messages if not message.is_error
+        for message in history_messages
         for public in [projections[message.pk]]
     ]
     from django.db.models import Q
@@ -102,6 +119,9 @@ def read_memory(conversation):
         if origin else None
     )
     interest_cards = projections[interest.pk]["properties"] if interest else []
+    references, selection_needed = referenced_properties(
+        history, [displayed_property_order(message) for message in history_messages],
+    )
     return {
         "revision": conversation.revision,
         "public_sources": {**origin_sources, **conversation_sources(conversation), **versions([proposal.property_id] if proposal else [])},
@@ -113,7 +133,8 @@ def read_memory(conversation):
         "origin_history": origin_history,
         "shown_property_ids": shown_property_ids,
         "interest_action": interest_cards[0] if interest_cards else None,
-        "referenced_properties": referenced_properties(history),
+        "referenced_properties": references,
+        "property_selection_needed": selection_needed,
         "name_requested": conversation.name_requested,
         "criteria": conversation.criteria,
         "contact_registered": contact_verified(conversation),

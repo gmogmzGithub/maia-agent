@@ -353,6 +353,52 @@
               "type": "integer"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 3,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "priority_region",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "guadalajara",
+                    "monterrey"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority Region"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "metropolis",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metropolis"
+            },
+            "required": false
           }
         ],
         "responses": {

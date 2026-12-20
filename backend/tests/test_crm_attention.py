@@ -15,7 +15,9 @@ from datalayer.models import (
     Conversation,
     EasyBrokerConnection,
     EasyBrokerListing,
+    Message,
     User,
+    WhatsAppDelivery,
 )
 from tests.test_appointments import setup as setup  # noqa: F401
 from tests.test_capture import approved
@@ -35,6 +37,32 @@ def test_attention_is_staff_only(owner):
     assert result.status_code == 200
     assert all(result.json()[key] == [] for key in ["inventory", "captures", "prospects", "advisors", "appointments", "easybroker"])
     assert "credentials" not in result.content.decode()
+
+
+def test_each_whatsapp_delivery_retains_its_own_operational_pending():
+    staff = User.objects.create_user("staff-delivery@example.test", is_staff=True)
+    conversation = Conversation.objects.create(browser_id=uuid.uuid4(), channel="whatsapp")
+    first, second = [
+        WhatsAppDelivery.objects.create(
+            conversation=conversation,
+            message=Message.objects.create(conversation=conversation, role="assistant", text=status),
+            event_key=f"review-{status}", recipient="525500000001", status=status,
+        )
+        for status in ("uncertain", "failed")
+    ]
+    client = Client()
+    client.force_login(staff)
+    payload = client.get("/api/crm/attention").json()
+    cases = [item for item in payload["pending"] if item["action"] == "whatsapp"]
+    assert {item["delivery_id"] for item in cases} == {str(first.pk), str(second.pk)}
+    assert {item["href"] for item in cases} == {
+        f"/crm?conversation={conversation.pk}&message={delivery.message_id}" for delivery in (first, second)
+    }
+    assert payload["prospects"] == [str(conversation.pk)]
+    second.status = "sent"
+    second.save(update_fields=["status"])
+    cases_after = [item for item in client.get("/api/crm/attention").json()["pending"] if item["action"] == "whatsapp"]
+    assert cases_after == [next(item for item in cases if item["delivery_id"] == str(first.pk))]
 
 
 def test_capture_attention_checks_publishability_and_deduplicates(owner):

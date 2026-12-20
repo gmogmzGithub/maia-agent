@@ -109,14 +109,23 @@ function Notifications({
 function ConversationPanel({
   value,
   refresh,
+  focusMessageId,
 }: {
   value: CRMConversation;
   refresh: () => void;
+  focusMessageId?: number;
 }) {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const replyId = useRef("");
+  useEffect(() => {
+    if (focusMessageId === undefined) return;
+    const message = document.getElementById(`conversation-${value.id}-message-${focusMessageId}`);
+    if (!message) return;
+    message.scrollIntoView({ block: "center" });
+    message.focus({ preventScroll: true });
+  }, [value.id, focusMessageId]);
   return (
     <section className="conversation-panel">
       <div className="conversation-panel-heading">
@@ -178,7 +187,8 @@ function ConversationPanel({
       </form>}
       <div className="crm-conversation-messages">
         {value.messages.map((m) => (
-          <div key={m.id} className={`crm-message ${m.role}`}>
+          <div key={m.id} className={`crm-message ${m.role}`}
+            id={`conversation-${value.id}-message-${m.id}`} tabIndex={focusMessageId === m.id ? -1 : undefined}>
             <strong>{m.role === "user" ? "Prospecto" : m.role === "advisor" ? "Asesor" : "Maia"}</strong>
             <p>{m.text}</p>
             {m.delivery_status && (
@@ -505,6 +515,7 @@ export default function Prospects({ attention, active = true, administrator = tr
   const [requests, setRequests] = useState<CRMConversation[]>([]);
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [messageLink, setMessageLink] = useState<{ conversation: string; message: number } | null>(null);
   const [detail, setDetail] = useState<ProspectDetail | null>(null);
   const [anonymous, setAnonymous] = useState<CRMConversation | null>(null);
   const [error, setError] = useState("");
@@ -550,6 +561,8 @@ export default function Prospects({ attention, active = true, administrator = tr
     if (params.has("prospect")) setSelected(Number(params.get("prospect")));
     const id = params.get("conversation");
     if (!id) return;
+    const message = Number(params.get("message"));
+    if (Number.isSafeInteger(message) && message > 0) setMessageLink({ conversation: id, message });
     void api<CRMConversation>(`/crm/conversations/${encodeURIComponent(id)}`)
       .then((c) => {
         if (c.prospect_id !== null) setSelected(c.prospect_id);
@@ -634,6 +647,7 @@ export default function Prospects({ attention, active = true, administrator = tr
                 key={anonymous.id}
                 value={anonymous}
                 refresh={() => void refresh()}
+                focusMessageId={messageLink?.conversation === anonymous.id ? messageLink.message : undefined}
               />
             ) : selected !== null ? (
               detail ? (
@@ -657,6 +671,7 @@ export default function Prospects({ attention, active = true, administrator = tr
                       key={c.id}
                       value={c}
                       refresh={() => void refresh()}
+                      focusMessageId={messageLink?.conversation === c.id ? messageLink.message : undefined}
                     />
                   ))}
                   {detail.events.length > 0 && (

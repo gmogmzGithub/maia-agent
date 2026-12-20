@@ -21,18 +21,20 @@ class DeliveryAttempt:
 
     def __init__(self, row):
         self.row = row
+        self.number = row.attempts
 
     def start(self):
         self.row.status = "sending"
         self.row.error_code = ""
         self.row.attempts += 1
         self.row.save()
+        self.number = self.row.attempts
 
     def finish(self, status, error="", provider_id=""):
         receipt = "telegram_message_id" if isinstance(self.row, Notification) else "provider_id"
         return (
             type(self.row)
-            .objects.filter(pk=self.row.pk, status="sending")
+            .objects.filter(pk=self.row.pk, status="sending", attempts=self.number)
             .update(
                 status=status,
                 error_code=error,
@@ -51,6 +53,37 @@ class DeliveryAttempt:
             ).update(status="uncertain", error_code="interrupted_send", updated_at=now)
             for model in (CaptureDelivery, Notification)
         )
+
+
+def apply_whatsapp_status(item):
+    from datalayer.whatsapp import canonical_number
+
+    token = str(item.get("biz_opaque_callback_data", ""))
+    rows = CaptureDelivery.objects.select_for_update().filter(channel="whatsapp", provider="meta")
+    row = rows.filter(provider_id=item["id"]).first()
+    if not row and token.startswith("capture:"):
+        parts = token.split(":")
+        if len(parts) == 3 and parts[1].isdigit():
+            row = rows.filter(pk=int(parts[1]), attachment__send_token=parts[2]).first()
+    if not row or row.status not in {"sending", "sent", "uncertain", "delivered", "read"}:
+        return
+    if token and token != f"capture:{row.pk}:{row.attachment.get('send_token')}":
+        return
+    if row.provider_id and row.provider_id != item["id"]:
+        return
+    if canonical_number(str(item.get("recipient_id", ""))) != canonical_number(
+        row.recipient.lstrip("+")
+    ):
+        return
+    status, rank = item.get("status"), {"sent": 1, "delivered": 2, "read": 3}
+    if (
+        rank.get(status, 0) > rank.get(row.status, 0)
+        or status == "failed"
+        and row.status not in {"delivered", "read"}
+    ):
+        row.status, row.provider_id = status, item["id"]
+        row.error_code = "whatsapp_delivery_failed" if status == "failed" else ""
+        row.save(update_fields=["status", "provider_id", "error_code", "updated_at"])
 
 
 def audience(row):

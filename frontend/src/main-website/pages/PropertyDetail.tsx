@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import PropertyGallery from "@/main-website/components/PropertyGallery";
+import PropertyLocation from "@/main-website/components/PropertyLocation";
+import { publicLocationKey } from "@/main-website/lib/public-property-location";
 import Header from "@/shared/components/Header";
 import { api, ApiError, labels, money, type Property } from "@/shared/lib/api";
 import "@/main-website/styles/property-detail.css";
@@ -109,12 +111,6 @@ export default function Detail({ initialProperty }: { initialProperty: Property 
                   {property.description ||
                     "Consulta los detalles de esta propiedad con la inmobiliaria."}
                 </p>
-                {property.public_address && (
-                  <>
-                    <h2>Ubicación publicada</h2>
-                    <p>{property.public_address}</p>
-                  </>
-                )}
               </section>
               <section className="property-features">
                 <h2>Características</h2>
@@ -140,6 +136,7 @@ export default function Detail({ initialProperty }: { initialProperty: Property 
                 </dl>
               </section>
             </div>
+            <PropertyLocation key={publicLocationKey(property)} property={property} />
             <div className="property-materials">
               <PropertyExtras property={property} />
             </div>

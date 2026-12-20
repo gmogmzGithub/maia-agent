@@ -1,18 +1,34 @@
 """Visibility and current public facts shared by catalog, history and discovery."""
 
+from typing import Literal
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Case, DecimalField, F, Func, IntegerField, Q, Value, When
 from django.db.models.functions import Lower, Trim
-from django.utils import timezone
 
-from datalayer.capture_approval import active_agreement
 from datalayer.capture_catalog import KINDS
 from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.models import Property, normalize_zone
+from datalayer.public_offer_visibility import public_inventory
 from datalayer.schemas import SearchCriteria
 
 PAGE_SIZE = 3
+InventoryRegion = Literal["guadalajara", "monterrey"]
+
+# INEGI, CONAPO y SEDATU, Metrópolis de México 2020, tablas B.14.1.01 y B.19.1.01.
+INVENTORY_REGIONS = {
+    "guadalajara": ("Jalisco", (
+        "Guadalajara", "El Salto", "Juanacatlán", "San Pedro Tlaquepaque", "Tlaquepaque",
+        "Tlajomulco de Zúñiga", "Tonalá", "Zapopan",
+    )),
+    "monterrey": ("Nuevo León", (
+        "Apodaca", "Cadereyta Jiménez", "El Carmen", "Ciénega de Flores", "García",
+        "San Pedro Garza García", "General Escobedo", "General Zuazua", "Guadalupe", "Juárez",
+        "Monterrey", "Pesquería", "Salinas Victoria", "San Nicolás de los Garza", "Santa Catarina", "Santiago",
+    )),
+}
+
 OPTIONAL_FILTERS = {
     "min_bedrooms": ("bedrooms", "gte"),
     "min_bathrooms": ("bathrooms", "gte"),
@@ -22,7 +38,6 @@ OPTIONAL_FILTERS = {
     "near_schools": ("near_schools", "exact"),
 }
 
-
 KIND_EQUIVALENTS = {
     "condominium": ("house", "Casa en condominio"),
     "commercial_land": ("land", "Terreno comercial"),
@@ -30,7 +45,7 @@ KIND_EQUIVALENTS = {
 }
 
 
-def property_fields(prop, unconfirmed=None):
+def property_fields(prop, unconfirmed=None, *, include_address=False):
     return {
         "id": prop.pk,
         "reference": prop.reference,
@@ -45,7 +60,7 @@ def property_fields(prop, unconfirmed=None):
         "details": prop.details,
         "municipality": prop.municipality,
         "neighborhood": prop.neighborhood,
-        "public_address": prop.public_address,
+        "public_address": prop.public_address if include_address else "",
         "price": str(prop.price) if prop.price is not None else None,
         "price_visible": prop.price_visible,
         "bedrooms": prop.bedrooms,
@@ -73,26 +88,6 @@ def public_property(prop, unconfirmed=None):
     if not prop.price_visible:
         result.update(price=None, currency=None)
     return result
-
-
-def public_inventory():
-    # Hide an expired agreement immediately, even between maintenance runs.
-    from datalayer.easybroker.publication import eligible_imports
-
-    return (
-        Property.objects.filter(published=True, withdrawn_at__isnull=True)
-        .exclude(closing_periods__period=F("commercialization_round"))
-        .filter(Q(origin="local") | eligible_imports())
-        .filter(
-            Q(capture__isnull=True)
-            | Q(
-                capture__status__in=["accepted", "published"],
-                capture__agreements__ended_at__isnull=True,
-                capture__agreements__expires_at__gt=timezone.now(),
-            )
-        )
-        .distinct()
-    )
 
 
 def public_offer(property_id):
@@ -125,7 +120,12 @@ def public_property_types():
 
 def read_public_offer(property_id):
     offer = public_offer(property_id)
-    return public_property(offer) if offer is not None else None
+    if offer is None:
+        return None
+    result = public_property(offer)
+    if offer.origin == "local" and offer.public_location.get("lookup"):
+        result["public_revision"] = offer.updated_at.isoformat()
+    return result
 
 
 def normalized_public_label(field):
@@ -170,15 +170,6 @@ def lookup_public_title(title, municipality=None, price=None, currency=None):
     return {"matches": matches, "more_matches": len(offers) > PAGE_SIZE}
 
 
-def capture_media_is_public(capture, *, video=False):
-    return bool(
-        (not video or capture.status == "published")
-        and capture.property_id
-        and capture.property.published
-        and active_agreement(capture)
-    )
-
-
 def versions(ids):
     ids = [int(i) for i in ids]
     imported = set(
@@ -211,7 +202,7 @@ def project_cards(cards, *, skip_stale=True):
     return result
 
 
-def search_inventory(criteria: SearchCriteria, offset=0):
+def search_inventory(criteria: SearchCriteria, offset=0, *, limit=PAGE_SIZE, priority_region: InventoryRegion | None = None, metropolis: str | None = None):
     query = public_inventory().annotate(
         public_price=Case(
             When(price_visible=True, then=F("price")),
@@ -223,6 +214,12 @@ def search_inventory(criteria: SearchCriteria, offset=0):
         value = getattr(criteria, field)
         if value is not None:
             query = query.filter(**{field: value})
+    if metropolis:
+        members = Q(pk__in=[])
+        for place in public_municipalities():
+            if place["metropolis"] == metropolis:
+                members |= Q(state=place["state"], municipality=place["municipality"])
+        query = query.filter(members)
     if criteria.kind in KIND_EQUIVALENTS:
         base, subtype = KIND_EQUIVALENTS[criteria.kind]
         query = query.filter(Q(kind=criteria.kind) | Q(kind=base, subtype=subtype))
@@ -255,17 +252,28 @@ def search_inventory(criteria: SearchCriteria, offset=0):
             default=Value(0),
             output_field=IntegerField(),
         )
-    query = query.annotate(unknown_count=unknown_count).order_by(
-        "unknown_count", "public_price", "id"
-    )
+    query = query.annotate(unknown_count=unknown_count)
+    order = ("unknown_count", "public_price", "id")
+    if priority_region and not (criteria.municipality or criteria.state or metropolis):
+        state, municipalities = INVENTORY_REGIONS[priority_region]
+        query = query.annotate(
+            inventory_priority=Case(
+                When(state=state, municipality__in=municipalities, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        order = ("inventory_priority", *order)
+    query = query.order_by(*order)
     total = query.count()
+    next_offset = offset + limit
     results = [
         public_property(prop, [key for key in checked if getattr(prop, key) is None])
-        for prop in query[offset : offset + PAGE_SIZE]
+        for prop in query[offset:next_offset]
     ]
     return {
         "results": results,
         "total": total,
-        "next_offset": offset + PAGE_SIZE if offset + PAGE_SIZE < total else None,
+        "next_offset": next_offset if next_offset < total else None,
         "criteria": criteria.model_dump(mode="json"),
     }

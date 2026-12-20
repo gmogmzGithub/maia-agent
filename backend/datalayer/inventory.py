@@ -51,7 +51,7 @@ def managed_property(prop):
         else "available"
     )
     return {
-        **property_fields(prop),
+        **property_fields(prop, include_address=True),
         "origin": prop.origin,
         "source_current": source_current,
         "published": prop.published,

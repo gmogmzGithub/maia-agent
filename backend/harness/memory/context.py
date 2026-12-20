@@ -19,6 +19,7 @@ def build_context(turn):
         "previous_continuity": turn["continuity"],
         "interest_action": turn["interest_action"],
         "referenced_properties": turn.get("referenced_properties", []),
+        "property_selection_needed": turn.get("property_selection_needed", False),
         "visit_proposal": turn["visit_proposal"],
         "local_time": timezone.localtime().isoformat(),
     }

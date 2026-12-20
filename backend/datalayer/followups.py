@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -14,6 +16,7 @@ from django.utils import timezone
 from datalayer.models import (
     Appointment,
     Conversation,
+    Execution,
     FollowupAttempt,
     FollowupCycle,
     FollowupPolicy,
@@ -21,13 +24,16 @@ from datalayer.models import (
     Prospect,
     ProspectEvent,
     SearchIntent,
+    WhatsAppDelivery,
     WhatsAppEvent,
     WhatsAppTemplate,
 )
 from datalayer.prospects import is_paused
+from llm_ops.executions import start_execution
 
 LOCAL = ZoneInfo("America/Mexico_City")
 DAYS = (1, 5, 7, 14, 18, 22, 26, 28)
+AUTH_ERRORS = {"whatsapp_token_expired", "whatsapp_auth_failed"}
 PILOT_TEMPLATES = (
     "maia_retomar_operacion",
     "maia_retomar_municipio",
@@ -420,7 +426,12 @@ def draft_block_reason(attempt, selected):
     return ""
 
 
-def delivery_block_reason(attempt, *, identify_template):
+def delivery_block_reason(delivery):
+    attempt = FollowupAttempt.objects.select_related("cycle__prospect", "cycle__conversation").filter(
+        delivery=delivery
+    ).first()
+    if attempt is None:
+        return None
     # Eligibility can close or suspend the cycle even when the send time changed.
     reason = _attempt_eligibility_reason(attempt.cycle, attempt.expires_at, timezone.now())
     if _schedule_changed(attempt):
@@ -428,13 +439,39 @@ def delivery_block_reason(attempt, *, identify_template):
     reason = _prepared_attempt_block_reason(attempt, reason)
     if reason:
         return reason
-    identity = identify_template()
+    template = delivery.payload.get("template", {})
+    identity = template.get("name"), template.get("language", {}).get("code"), delivery.message.text
     if not any(
         (option["name"], option["language"], option["text"]) == identity
         for option in template_options(attempt.cycle, attempt.day)
     ):
         return "template_changed"
     return ""
+
+
+def sync_delivery_outcome(delivery, *, suspend_for_auth=False):
+    attempts = FollowupAttempt.objects.filter(delivery=delivery)
+    attempts.update(status=delivery.status, reason=delivery.error_code, updated_at=timezone.now())
+    if suspend_for_auth and delivery.error_code in AUTH_ERRORS:
+        FollowupCycle.objects.filter(pk__in=attempts.values("cycle_id"), closed_at__isnull=True).update(
+            suspended=True, reason=delivery.error_code
+        )
+
+
+def recover_uncertain_deliveries():
+    FollowupAttempt.objects.filter(delivery__status="uncertain").update(
+        status="uncertain", reason="unknown_delivery"
+    )
+
+
+def resume_delivery(delivery_id):
+    from worker.dispatch import enqueue_followup
+
+    attempt = FollowupAttempt.objects.filter(delivery_id=delivery_id).values_list("pk", flat=True).first()
+    if attempt is None:
+        return False
+    enqueue_followup(attempt)
+    return True
 
 
 def context(cycle):
@@ -471,6 +508,93 @@ def context(cycle):
     }
 
 
+@dataclass(frozen=True)
+class FollowupDraft:
+    data: dict
+    options: list
+    execution: Execution
+
+
+def _locked_attempt(attempt_id):
+    return (
+        FollowupAttempt.objects.select_for_update()
+        .select_related("cycle__conversation", "cycle__prospect")
+        .get(pk=attempt_id)
+    )
+
+
+def _set_attempt_status(attempt, status, reason):
+    attempt.status, attempt.reason = status, reason
+    attempt.save(update_fields=["status", "reason", "updated_at"])
+
+
+@transaction.atomic
+def claim_attempt(attempt_id) -> FollowupDraft | UUID | None:
+    attempt = _locked_attempt(attempt_id)
+    if attempt.delivery_id:
+        return attempt.delivery_id
+    if attempt.status != "queued":
+        return None
+    reason = attempt_block_reason(attempt)
+    if reason:
+        _set_attempt_status(attempt, "skipped", reason)
+        return None
+    options = template_options(attempt.cycle, attempt.day)
+    if not options:
+        _set_attempt_status(attempt, "review", "no_approved_contextual_template")
+        return None
+    attempt.snapshot = snapshot(attempt.cycle)
+    attempt.status = "preparing"
+    attempt.execution = start_execution(
+        conversation=attempt.cycle.conversation,
+        revision=attempt.cycle.conversation.revision,
+        model=settings.ANTHROPIC_MODEL,
+        purpose="followup",
+    )
+    attempt.save()
+    return FollowupDraft(context(attempt.cycle), options, attempt.execution)
+
+
+def fail_generation(attempt_id):
+    FollowupAttempt.objects.filter(pk=attempt_id, status="preparing").update(
+        status="review", reason="invalid_or_failed_generation", updated_at=timezone.now()
+    )
+
+
+@transaction.atomic
+def prepare_delivery(attempt_id, selected):
+    attempt = _locked_attempt(attempt_id)
+    if attempt.status != "preparing":
+        return None
+    reason = draft_block_reason(attempt, selected)
+    if reason:
+        _set_attempt_status(attempt, "review" if reason == "template_changed" else "skipped", reason)
+        return None
+    message = Message.objects.create(
+        conversation=attempt.cycle.conversation, role="assistant", text=selected["text"]
+    )
+    delivery = WhatsAppDelivery.objects.create(
+        conversation=attempt.cycle.conversation,
+        message=message,
+        event_key=f"followup:{attempt.cycle_id}:{attempt.day}",
+        recipient=attempt.cycle.prospect.phone.lstrip("+"),
+        payload={
+            "type": "template",
+            "template": {
+                "name": selected["name"],
+                "language": {"code": selected["language"]},
+                "components": [{
+                    "type": "body",
+                    "parameters": [{"type": "text", "text": value} for value in selected["values"]],
+                }],
+            },
+        },
+    )
+    attempt.delivery, attempt.status = delivery, "prepared"
+    attempt.save(update_fields=["delivery", "status", "updated_at"])
+    return delivery.pk
+
+
 @transaction.atomic
 def maintain():
     from worker.dispatch import enqueue_followup
@@ -491,8 +615,7 @@ def maintain():
             if created or attempt.status == "queued":
                 reason = _attempt_eligibility_reason(cycle, attempt.expires_at, now)
                 if reason:
-                    attempt.status, attempt.reason = "skipped", reason
-                    attempt.save(update_fields=["status", "reason", "updated_at"])
+                    _set_attempt_status(attempt, "skipped", reason)
                 else:
                     enqueue_followup(attempt.pk)
         if now >= end_date(cycle):
