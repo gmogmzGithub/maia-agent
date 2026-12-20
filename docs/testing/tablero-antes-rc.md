@@ -21,6 +21,8 @@ Cada casilla corresponde a un resultado observable. Una casilla marcada enlaza l
 - [x] **B3.** Mantenimiento repetido en los cuatro límites de la ventana. Las regresiones comprobaron qué se omite al variar cita, pausa, plantilla o credencial. B1 comprobó que una consulta posterior conserva la baja. [Laboratorio, 18 de diciembre](validacion-aislada-2026-12-18.md#carreras-y-límites)
 - [x] **B4.** Pasaron 100 situaciones deterministas de varios turnos. Incluyen cambio de intención, inventario retirado, salida inválida y pausa durante generación. [Hechos, acciones y resultado por caso](corpus-q9-2026-12-18.md)
 
+- [x] **Cartera pre-RC.** 112 prospectos en dos carteras, 494 seguimientos entregados en el canal simulado y 100 consultas web concurrentes conciliadas por separado. [Corrida de 28 días, canales y reproducción](cartera-prospectos-2026-12-19.md)
+
 ### C. Captación, publicación, avisos y CRM · R04, R05, R06, R13
 
 - [x] «Solo aprobar» y aceptación en otra sesión hacen aparecer «Lista para publicar» sin F5. Tras corregir el precio, la aceptación antigua recibe 422. [Evidencia](captacion-navegador.md)

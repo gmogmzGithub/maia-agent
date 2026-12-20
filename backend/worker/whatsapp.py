@@ -107,8 +107,9 @@ def deliver(delivery_id, client=None):
             reason = delivery_block_reason(
                 attempt, identify_template=lambda: _template_identity(item)
             )
-        elif is_paused(conversation) or (
-            item.revision is not None and conversation.revision != item.revision
+        elif (not item.message_id or item.message.kind != "advisor_reply") and (
+            is_paused(conversation)
+            or (item.revision is not None and conversation.revision != item.revision)
         ):
             reason = "conversation_changed"
         if item.payload.get("type") != "template" and (

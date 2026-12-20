@@ -1,18 +1,29 @@
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from django.utils import timezone
+from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuthIsStaff
+from pydantic import Field
 
 from api.auth import BrowserAuth, browser_id
-from datalayer.access import administrator, advisor_id, scope
+from datalayer.access import Access, administrator, advisor_id, scope
 from datalayer.conversations import conversation_output
 from datalayer.crm import crm_conversation, notification_output, prospect_output
-from datalayer.models import Advisor, Conversation, Notification, Property, Prospect
+from datalayer.models import (
+    Advisor,
+    Conversation,
+    Message,
+    Notification,
+    Property,
+    Prospect,
+    UnconfirmedVisit,
+)
 from datalayer.prospects import confirm_contact, prepare_contact, save_advisor, update_prospect
 from datalayer.schemas import (
     AdvisorInput,
@@ -155,3 +166,71 @@ def retry_notification(request, notification_id: int):
         notification.save(update_fields=["status", "updated_at"])
         enqueue_notification(notification.pk)
         return notification_output(notification)
+
+
+
+
+class AdvisorReply(Schema):
+    text: str = Field(min_length=1, max_length=2000)
+    request_id: uuid.UUID
+
+
+@crm.post("/conversations/{conversation_id}/reply", response=CRMConversation)
+def advisor_reply(request, conversation_id: uuid.UUID, data: AdvisorReply):
+    with transaction.atomic():
+        conversation = get_object_or_404(Conversation.objects.select_for_update(), pk=conversation_id)
+        Access(request.user).require_record(conversation, "conversation")
+        existing = conversation.messages.filter(client_message_id=data.request_id).first()
+        text = data.text.strip()
+        if not text:
+            raise HttpError(422, "Escribe una respuesta.")
+        if existing:
+            if existing.kind != "advisor_reply" or existing.text != text:
+                raise HttpError(409, "La solicitud ya se usó para otro mensaje.")
+            return crm_conversation(conversation)
+        if conversation.channel == "whatsapp" and (
+            not conversation.last_whatsapp_at or conversation.last_whatsapp_at <= timezone.now() - timedelta(hours=24)
+        ):
+            raise HttpError(409, "Terminó la ventana de respuesta de WhatsApp.")
+        if not conversation.human_requested:
+            raise HttpError(409, "Esta conversación no tiene una solicitud de atención humana.")
+        via_whatsapp = conversation.channel == "whatsapp"
+        if via_whatsapp and conversation.whatsapp_deliveries.filter(
+            revision=conversation.revision, message__kind="advisor_reply",
+            status__in=["queued", "sending", "sent", "uncertain"],
+        ).exists():
+            raise HttpError(409, "La respuesta anterior sigue pendiente de confirmar en WhatsApp.")
+        message = Message.objects.create(conversation=conversation, role="assistant", kind="advisor_reply",
+                                         text=text, client_message_id=data.request_id)
+        conversation.human_requested = via_whatsapp
+        conversation.human_request_acknowledged = via_whatsapp
+        if not via_whatsapp:
+            conversation.human_requested_at = None
+        conversation.revision += 1
+        conversation.answered_revision = conversation.revision
+        conversation.pending_since = None
+        conversation.save(update_fields=["human_requested", "human_requested_at", "human_request_acknowledged", "revision", "answered_revision", "pending_since", "updated_at"])
+        if via_whatsapp:
+            from datalayer.whatsapp import queue_reply
+            queue_reply(conversation, message)
+        return crm_conversation(conversation)
+
+
+class VisitReview(Schema):
+    message_id: int
+    property_id: int
+    outcome: str = Field(min_length=1, max_length=500)
+
+
+@crm.post("/conversations/{conversation_id}/review-visit", response=dict)
+def review_unconfirmed_visit(request, conversation_id: uuid.UUID, data: VisitReview):
+    with transaction.atomic():
+        conversation = get_object_or_404(Conversation.objects.select_for_update(), pk=conversation_id)
+        Access(request.user).require_record(conversation, "conversation")
+        outcome = data.outcome.strip()
+        if not outcome:
+            raise HttpError(422, "Registra qué ocurrió con la visita.")
+        updated = UnconfirmedVisit.objects.filter(conversation=conversation, property_id=data.property_id,
+            message_id=data.message_id, due_at__lte=timezone.now(), reviewed_at__isnull=True).update(
+                reviewed_at=timezone.now(), reviewer=request.user, outcome=outcome)
+    return {"reviewed": bool(updated)}

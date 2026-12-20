@@ -114,6 +114,9 @@ function ConversationPanel({
   refresh: () => void;
 }) {
   const [error, setError] = useState("");
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const replyId = useRef("");
   return (
     <section className="conversation-panel">
       <div className="conversation-panel-heading">
@@ -152,10 +155,31 @@ function ConversationPanel({
           {error}
         </ErrorNotice>
       )}
+      {value.human_requested && <form className="advisor-reply" onSubmit={async event => {
+        event.preventDefault();
+        if (!draft.trim() || sending) return;
+        setSending(true);
+        setError("");
+        if (!replyId.current) replyId.current = crypto.randomUUID();
+        try {
+          await api(`/crm/conversations/${value.id}/reply`, {
+            method: "POST", body: JSON.stringify({ text: draft.trim(), request_id: replyId.current }),
+          });
+          setDraft("");
+          replyId.current = "";
+          refresh();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "No pudimos enviar la respuesta.");
+        } finally { setSending(false); }
+      }}>
+        <label>Respuesta del asesor<textarea value={draft} maxLength={2000} disabled={sending}
+          onChange={e => { setDraft(e.target.value); replyId.current = ""; }} /></label>
+        <button className="button primary" disabled={sending || !draft.trim()}>Enviar respuesta</button>
+      </form>}
       <div className="crm-conversation-messages">
         {value.messages.map((m) => (
           <div key={m.id} className={`crm-message ${m.role}`}>
-            <strong>{m.role === "user" ? "Prospecto" : "Maia"}</strong>
+            <strong>{m.role === "user" ? "Prospecto" : m.role === "advisor" ? "Asesor" : "Maia"}</strong>
             <p>{m.text}</p>
             {m.delivery_status && (
               <small>WhatsApp: {whatsappStatus(m.delivery_status)}</small>
@@ -535,7 +559,7 @@ export default function Prospects({ attention, active = true, administrator = tr
   }, []);
   useLiveRefresh(async () => { await refresh(true); }, active && !formDirty);
   return (
-    <section className="crm-workspace" onChangeCapture={event => { if ((event.target as HTMLElement).closest("form")) setFormDirty(true); }}>
+    <section className="crm-workspace" onChangeCapture={event => { if ((event.target as HTMLElement).closest("form:not(.advisor-reply)")) setFormDirty(true); }}>
       {administrator && <FollowupSettings />}
       <div className="workspace-heading">
         <div>
@@ -607,6 +631,7 @@ export default function Prospects({ attention, active = true, administrator = tr
           <div className="prospect-content">
             {anonymous ? (
               <ConversationPanel
+                key={anonymous.id}
                 value={anonymous}
                 refresh={() => void refresh()}
               />

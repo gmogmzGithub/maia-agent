@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/shared/lib/api";
-export type PendingTask = { id: string; title: string; action: string; responsible: string; since: string | null; href: string; priority: number; reason: string; notification_id?: number; can_retry?: boolean };
+export type PendingTask = { id: string; title: string; action: string; responsible: string; since: string | null; href: string; priority: number; reason: string; notification_id?: number; can_retry?: boolean; visit_offer_message?: number; conversation_id?: string; property_id?: number };
 export function waitingSince(value: string | null) {
   if (!value) return "Antigüedad no disponible";
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -12,6 +12,8 @@ export function waitingSince(value: string | null) {
 }
 export default function PendingWork({ items, available }: { items: PendingTask[]; available: boolean }) {
   const [busy, setBusy] = useState<number | null>(null);
+  const [outcomes, setOutcomes] = useState<Record<string,string>>({});
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   async function retry(id: number) {
@@ -33,6 +35,18 @@ export default function PendingWork({ items, available }: { items: PendingTask[]
       <h2>{item.title}</h2><p>{item.reason}</p>
       <p className="pending-meta">Responsable: <strong>{item.responsible}</strong><br/><time dateTime={item.since || undefined} title={item.since ? new Date(item.since).toLocaleString("es-MX") : undefined}>{item.priority === 1 && item.since ? new Date(item.since).toLocaleString("es-MX") : waitingSince(item.since)}</time></p>
       <a className="button primary" href={item.href}>{({review:"Revisar solicitud", publish:"Resolver publicación", attend:"Atender", visit:"Ver cita", visit_result:"Registrar resultado", notification:"Revisar aviso", team_notification:"Revisar aviso al equipo", assignment:"Resolver asignación"} as Record<string,string>)[item.action] || "Resolver pendiente"} ↗</a>
+      {item.action === "unconfirmed_visit" && <><label>Resultado de la revisión<input maxLength={500} value={outcomes[item.id] ?? ""}
+        onChange={e => setOutcomes({ ...outcomes, [item.id]: e.target.value })} /></label><button className="button secondary" disabled={reviewing !== null || !outcomes[item.id]?.trim()}
+        onClick={async () => {
+          setReviewing(item.id); setError(""); setFeedback("");
+          try {
+            const result = await api<{ reviewed: boolean }>(`/crm/conversations/${item.conversation_id}/review-visit`, { method: "POST",
+              body: JSON.stringify({ message_id: item.visit_offer_message, property_id: item.property_id, outcome: outcomes[item.id] }) });
+            setFeedback(result.reviewed ? "Revisión registrada." : "El pendiente cambió. Consulta la versión actual.");
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "No pudimos registrar la revisión.");
+          } finally { setReviewing(null); }
+        }}>Marcar visita como revisada</button></>}
       {item.notification_id && item.can_retry && <button className="button secondary" disabled={busy !== null} onClick={() => void retry(item.notification_id!)}>{busy === item.notification_id ? "Programando…" : "Reintentar aviso"}</button>}
     </article>)}</div>
   </section>;

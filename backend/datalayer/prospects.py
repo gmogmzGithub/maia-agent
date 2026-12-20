@@ -104,7 +104,7 @@ def record_interest(conversation, arguments):
     data = InterestInput.model_validate(arguments)
     if data.name.strip():
         record_name(conversation, {"name": data.name})
-    already_requested = conversation.human_requested
+    already_requested = conversation.human_requested and not conversation.human_request_acknowledged
     from datalayer.public_inventory import public_inventory
 
     properties = {p.pk: p for p in public_inventory().filter(pk__in=data.property_ids)}
@@ -121,9 +121,14 @@ def record_interest(conversation, arguments):
     for property_id in new_ids:
         property_activity(property_id, f"interest:{conversation.pk}:{property_id}", "Hay interés en tu propiedad", "Una persona expresó interés en tu inmueble. Tu asesor coordinará la atención y te avisaremos de los siguientes pasos.")
     if data.human_requested:
+        from django.utils import timezone
+
+        if not conversation.human_requested_at:
+            conversation.human_requested_at = timezone.now()
         conversation.human_requested = True
+        conversation.human_request_acknowledged = False
     conversation.save(
-        update_fields=["advisor", "human_requested", "interest_expressed", "updated_at"]
+        update_fields=["advisor", "human_requested", "human_requested_at", "human_request_acknowledged", "interest_expressed", "updated_at"]
     )
     prepare_declared_phone(conversation, data.name or conversation.contact_name)
     from datalayer.followups import mark_intent
@@ -337,7 +342,7 @@ def update_prospect(prospect_id, data, actor):
             automation_paused=False,
         )
     if "status" in changes and data.status == "attending":
-        Conversation.objects.filter(prospect=prospect).update(human_requested=False)
+        Conversation.objects.filter(prospect=prospect, human_requested=True).update(human_request_acknowledged=True)
     if changes:
         labels = {
             "name": "nombre",

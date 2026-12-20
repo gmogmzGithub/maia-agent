@@ -38,7 +38,7 @@ RESOURCE_ROUTES = [
     (r"captures/([^/]+)", Capture, "capture"),
     (r"properties/(\d+)(?:/(?:publication|visits|result|participants))?", Property, "property"),
     (r"prospects/(\d+)(?:/followup)?", Prospect, "prospect"),
-    (r"conversations/([^/]+)(?:/pause)?", Conversation, "conversation"),
+    (r"conversations/([^/]+)(?:/(?:pause|reply|review-visit))?", Conversation, "conversation"),
     (r"appointments/([^/]+)/change", Appointment, "appointment"),
     (r"closings/([0-9a-fA-F-]{36})(?:/(?:preview|actions))?", Closing, "closing"),
     (r"closings/offers/(\d+)/proposal", Property, "property"),

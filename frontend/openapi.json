@@ -1116,6 +1116,98 @@
         ]
       }
     },
+    "/api/crm/conversations/{conversation_id}/reply": {
+      "post": {
+        "operationId": "api_prospects_advisor_reply",
+        "summary": "Advisor Reply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CRMConversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvisorReply"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/conversations/{conversation_id}/review-visit": {
+      "post": {
+        "operationId": "api_prospects_review_unconfirmed_visit",
+        "summary": "Review Unconfirmed Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
     "/api/crm/booking-policy": {
       "get": {
         "operationId": "api_appointments_policy",
@@ -4290,6 +4382,52 @@
           "automation_paused"
         ],
         "title": "PauseInput",
+        "type": "object"
+      },
+      "AdvisorReply": {
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "request_id"
+        ],
+        "title": "AdvisorReply",
+        "type": "object"
+      },
+      "VisitReview": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "property_id": {
+            "title": "Property Id",
+            "type": "integer"
+          },
+          "outcome": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "property_id",
+          "outcome"
+        ],
+        "title": "VisitReview",
         "type": "object"
       },
       "PolicyInput": {
