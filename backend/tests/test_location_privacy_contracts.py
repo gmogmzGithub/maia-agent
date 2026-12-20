@@ -3,6 +3,7 @@ from datetime import timedelta
 import httpx
 import pytest
 from django.core.exceptions import ValidationError
+from django.test import Client
 from django.utils import timezone
 
 from datalayer import google_locations as locations
@@ -16,6 +17,15 @@ from tests.test_capture import owner as owner
 from tests.test_google_locations import google as google  # noqa: F401
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def test_anonymous_visitor_cannot_read_a_private_map_point(owner):
+    location = GoogleLocation.objects.create(
+        owner=owner, expires_at=timezone.now() + timedelta(days=1), latitude=20, longitude=-103
+    )
+    result = Client().get(f"/api/location/points/{location.pk}")
+    assert result.status_code == 401
+    assert "location" not in result.json()
 
 
 def test_public_listing_keeps_the_pin_without_the_street_address():

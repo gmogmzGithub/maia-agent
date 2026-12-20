@@ -172,6 +172,8 @@ def test_title_includes_locality_and_price_only_disambiguates_public_amounts(hom
     ]
     assert [p["id"] for p in lookup_public_title(home.title, price=18500)["matches"]] == [home.pk]
     assert lookup_public_title(home.title, price=19900)["matches"] == []
+    assert [p["id"] for p in lookup_public_title(home.title, currency="MXN")["matches"]] == [home.pk]
+    assert lookup_public_title(home.title, currency="USD")["matches"] == []
 
 
 def test_retomar_visita_keeps_the_title_the_user_named_before_a_wrong_suggestion(home, monkeypatch):

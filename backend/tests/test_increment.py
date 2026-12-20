@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from asgiref.sync import sync_to_async
+from django.core.exceptions import ValidationError
 from django.db import connection, connections
 from django.test import Client
 from django.utils import timezone
@@ -22,6 +23,7 @@ from datalayer.models import (
     Property,
     User,
 )
+from datalayer.public_inventory import project_cards
 from datalayer.schemas import SearchCriteria
 from harness.memory.context import build_messages
 from harness.runtime import attend
@@ -187,6 +189,39 @@ def test_property_types_track_public_availability_and_filter_equivalents():
     assert types() == {"land", "commercial_land", "office"}
 
 
+@pytest.mark.parametrize(
+    ("filters", "detail"),
+    [
+        ({"offset": -1}, "Página inválida"),
+        ({"offset": 10001}, "Página inválida"),
+        ({"metropolis": "x" * 161}, "Zona metropolitana inválida."),
+    ],
+)
+def test_public_inventory_rejects_invalid_pagination_and_metropolis(filters, detail):
+    response = Client().get("/api/properties", filters)
+    assert response.status_code == 422
+    assert response.json()["detail"] == detail
+
+
+def test_public_property_exposes_revision_for_map_lookup(home):
+    home.public_location = {"lookup": True, "approximate": True}
+    home.save(update_fields=["public_location", "updated_at"])
+    result = Client().get(f"/api/properties/{home.pk}").json()
+    assert result["public_revision"] == home.updated_at.isoformat()
+    assert result["public_location"] == home.public_location
+
+
+def test_public_cards_skip_a_listing_withdrawn_during_projection(home, monkeypatch):
+    def withdrawn(*args):
+        raise ValidationError("La oferta dejó de estar disponible.")
+
+    monkeypatch.setattr("datalayer.public_inventory.public_property", withdrawn)
+    cards = [{"id": home.pk}]
+    assert project_cards(cards) == []
+    with pytest.raises(ValidationError, match="dejó de estar disponible"):
+        project_cards(cards, skip_stale=False)
+
+
 def test_filters_unknowns_pagination_and_private_data(home):
     unknown = Property.objects.create(
         title="PRUEBA · Mascotas sin confirmar",
@@ -322,6 +357,10 @@ def test_message_isolation_deduplication_and_atomic_queue():
     assert post(client, "/api/conversations", {}, {}).status_code == 403
     conversation_id = post(client, "/api/conversations", {}, headers).json()["id"]
     payload = {"text": "Busco casa", "client_message_id": str(uuid.uuid4())}
+    blank = post(client, f"/api/conversations/{conversation_id}/messages", {**payload, "text": "  "}, headers)
+    assert blank.status_code == 422
+    assert blank.json()["detail"] == "Escribe un mensaje"
+    assert Message.objects.count() == 0 and queue_count() == 0
     assert (
         post(client, f"/api/conversations/{conversation_id}/messages", payload, headers).status_code
         == 200

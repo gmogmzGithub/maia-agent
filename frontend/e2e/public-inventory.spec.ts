@@ -290,8 +290,8 @@ test("la ficha enlazada desde Zapopan se puede leer sin JavaScript", async ({ br
     await link.click();
     await expect(page).toHaveURL(new URL(detail, baseURL!).href);
     await expect(page.getByRole("heading", { name: zapopan.title, level: 1 })).toBeVisible();
-    await expect(page.getByText("Centro, Zapopan", { exact: true })).toBeVisible();
     const summary = page.getByRole("region", { name: "Resumen del inmueble" });
+    await expect(summary.getByText("Centro, Zapopan", { exact: true })).toBeVisible();
     await expect(summary.getByText("En venta", { exact: true })).toBeVisible();
     await expect(summary.getByText("$2,450,000", { exact: true })).toBeVisible();
     expect(await page.content()).not.toContain("Nota privada I1");
