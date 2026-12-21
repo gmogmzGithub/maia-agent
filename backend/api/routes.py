@@ -22,7 +22,6 @@ from datalayer.inventory import managed_property, save_property, set_publication
 from datalayer.models import Conversation, Property
 from datalayer.public_inventory import (
     PAGE_SIZE,
-    InventoryRegion,
     public_municipalities,
     public_property_types,
     read_public_offer,
@@ -30,6 +29,7 @@ from datalayer.public_inventory import (
 )
 from datalayer.schemas import (
     ConversationOutput,
+    InventoryRegion,
     ManagedProperty,
     MessageInput,
     PropertyInput,
@@ -186,7 +186,7 @@ def post_message(request, conversation_id: uuid.UUID, data: MessageInput):
     return conversation_output(
         receive_message(
             conversation_id, browser_id(request), data.text, data.client_message_id,
-            property_id=data.property_id,
+            property_id=data.property_id, location_region=data.location_region,
         )
     )
 

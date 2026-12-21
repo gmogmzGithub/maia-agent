@@ -301,45 +301,73 @@
 }
 
 .contact-card {
-  padding: 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 4vw, 20px);
   margin: 0 0 18px;
   border: 1px solid #c3d6ed;
   border-radius: 16px;
   background: #ffffffd9;
 }
 .contact-card > strong {
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.35;
   color: #31475c;
 }
 .contact-card p {
-  font-size: 12px;
-  margin: 6px 0 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
   color: #66798e;
 }
 .contact-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .contact-fields label {
-  font-size: 11px;
+  gap: 4px;
+  font-size: 13px;
 }
 .contact-fields label small {
-  font-size: 10px;
+  font-size: 12px;
 }
 .contact-fields input {
+  min-height: 44px;
   padding: 9px 12px;
   font-size: 14px;
 }
+.contact-card .contact-consent {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.contact-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ink);
+}
+.contact-card .phone-verification {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
 .contact-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
-  margin-top: 18px;
 }
 .contact-actions .link-button {
-  font-size: 11px;
+  min-height: 44px;
+  font-size: 13px;
 }
 .contact-invite {
   align-self: center;
@@ -428,7 +456,9 @@
     font-size: 16px;
   }
   .contact-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
   .contact-actions .button {
     width: 100%;

@@ -66,6 +66,31 @@ async def attend(conversation_id, client=None, *, group_messages=True, job_id=No
     owns_client = client is None
     tools = TurnTools(conversation_id, turn)
     try:
+        if property_id := turn.get("property_to_show_again"):
+            result = await tools.execute({
+                "name": "get_property",
+                "input": {"property_id": property_id, "show_again": True},
+            })
+            if tools.cards or result.get("error") == "property_not_available":
+                blocks = [{"kind": "text", "text": (
+                    "Aquí tienes la ficha." if tools.cards else "Esa propiedad ya no está disponible."
+                )}]
+                if tools.cards:
+                    blocks.append({"kind": "properties", "property_ids": [property_id]})
+                reply, text, cards = await sync_to_async(validate_reply)(
+                    conversation_id, turn["revision"], {
+                        "blocks": blocks, "continuity": {"purpose": "volver a ver la propiedad"},
+                    }, tools.cards,
+                )
+                events.append({
+                    "tool": "get_property", "outcome": result.get("error", "ok"),
+                    "source": "show_previous_property", "property_ids": [property_id] if cards else [],
+                })
+                await sync_to_async(finish_turn)(
+                    conversation_id, turn, text, cards, status, usage,
+                    round((time.monotonic() - started) * 1000), events, reply=reply,
+                )
+                return
         if client is None:
             if not settings.ANTHROPIC_API_KEY:
                 raise MissingCredentials

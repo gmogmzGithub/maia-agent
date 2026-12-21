@@ -3,14 +3,16 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, session } from "@/shared/lib/api";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import type { InventoryRegion } from "@/main-website/lib/inventory-regions";
 import { ConversationSession } from "./session";
 
 const storageKey = "maia-conversation";
 
 /** Browser adapter. Session policy is independent of React, storage and real timers. */
-export default function useConversation() {
+export default function useConversation(getLocationRegion: () => Promise<InventoryRegion | null>) {
   const [controller] = useState(() => new ConversationSession({
     request: api, session,
+    getLocationRegion,
     saved: {
       get: () => localStorage.getItem(storageKey),
       set: (id) => localStorage.setItem(storageKey, id),

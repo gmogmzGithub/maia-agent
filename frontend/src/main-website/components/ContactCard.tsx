@@ -121,7 +121,7 @@ export default function ContactCard({
           ? "Verifica tu celular"
           : "¿A qué celular te podemos contactar?"}
       </strong>
-      <p>Verifica tu número desde este formulario. Después puedes seguir conversando en el website.</p>
+      <p>Verifica tu número para continuar con la atención. Puedes seguir conversando aquí.</p>
       <div className="contact-fields">
         <label>
           Celular
@@ -138,7 +138,7 @@ export default function ContactCard({
           />
         </label>
         <label>
-          Nombre <small>(opcional)</small>
+          <span>Nombre <small>(opcional)</small></span>
           <input
             name="name"
             autoComplete="given-name"
@@ -148,14 +148,13 @@ export default function ContactCard({
           />
         </label>
       </div>
-      <label className="check">
+      <label className="contact-consent">
         <input
           type="checkbox"
           checked={followup}
           onChange={(event) => setFollowup(event.target.checked)}
         />
-        Quiero recibir seguimiento de mi búsqueda por WhatsApp. Puedo pedir la
-        baja cuando quiera.
+        <span>Quiero recibir seguimiento de mi búsqueda por WhatsApp. Puedo pedir la baja cuando quiera.</span>
       </label>
       {error && (
         <ErrorNotice>
@@ -166,6 +165,9 @@ export default function ContactCard({
         purpose="contact" conversationId={conversation.id} name={name} followup={followup}
         onVerified={(_, value) => { if (value) onChange(value); }} />}
       <div className="contact-actions">
+        {!ready && <button type="submit" className="button primary" disabled={busy}>
+          {busy ? "Guardando…" : "Revisar número"}
+        </button>}
         <button
           type="button"
           className="link-button"
@@ -173,13 +175,6 @@ export default function ContactCard({
         >
           Continuar sin compartirlo
         </button>
-        {!ready && <button className="button primary" disabled={busy}>
-          {busy
-            ? "Guardando…"
-            : ready
-              ? "Confirmar mi número"
-              : "Revisar número"}
-        </button>}
       </div>
     </form>
   );

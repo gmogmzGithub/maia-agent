@@ -5,7 +5,12 @@ from django.utils import timezone
 
 from datalayer.models import Conversation, Prospect
 from datalayer.prospects import prepare_contact, record_interest, record_name
-from datalayer.public_inventory import lookup_public_title, read_public_offer, search_inventory
+from datalayer.public_inventory import (
+    INVENTORY_REGIONS,
+    lookup_public_title,
+    read_public_offer,
+    search_inventory,
+)
 from datalayer.schemas import PropertyLookup, SearchCriteria, SearchRequest
 
 
@@ -37,7 +42,14 @@ def apply_tool(conversation_id, revision, name, arguments, *, execution_id=None)
             criteria = SearchCriteria.model_validate(
                 {**conversation.criteria, **query.criteria_patch.model_dump(exclude_unset=True)}
             )
-            result = search_inventory(criteria, query.offset)
+            region = conversation.location_region
+            within_region = (
+                region if region in INVENTORY_REGIONS and not (criteria.municipality or criteria.state)
+                else None
+            )
+            result = search_inventory(criteria, query.offset, within_region=within_region)
+            if within_region:
+                result["location_region"] = within_region
             conversation.criteria = criteria.model_dump(mode="json")
             conversation.save(update_fields=["criteria", "updated_at"])
             from datalayer.followups import mark_intent

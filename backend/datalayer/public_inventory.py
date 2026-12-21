@@ -1,7 +1,5 @@
 """Visibility and current public facts shared by catalog, history and discovery."""
 
-from typing import Literal
-
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Case, DecimalField, F, Func, IntegerField, Q, Value, When
@@ -11,10 +9,9 @@ from datalayer.capture_catalog import KINDS
 from datalayer.inventory_metropolises import municipality_metropolis
 from datalayer.models import Property, normalize_zone
 from datalayer.public_offer_visibility import public_inventory
-from datalayer.schemas import SearchCriteria
+from datalayer.schemas import InventoryRegion, SearchCriteria
 
 PAGE_SIZE = 3
-InventoryRegion = Literal["guadalajara", "monterrey"]
 
 # INEGI, CONAPO y SEDATU, Metrópolis de México 2020, tablas B.14.1.01 y B.19.1.01.
 INVENTORY_REGIONS = {
@@ -26,6 +23,10 @@ INVENTORY_REGIONS = {
         "Apodaca", "Cadereyta Jiménez", "El Carmen", "Ciénega de Flores", "García",
         "San Pedro Garza García", "General Escobedo", "General Zuazua", "Guadalupe", "Juárez",
         "Monterrey", "Pesquería", "Salinas Victoria", "San Nicolás de los Garza", "Santa Catarina", "Santiago",
+    )),
+    "merida": ("Yucatán", (
+        "Acanceh", "Conkal", "Chicxulub Pueblo", "Hunucmá", "Ixil", "Kanasín", "Mérida",
+        "Samahil", "Timucuy", "Tixkokob", "Tixpéhual", "Ucú", "Umán",
     )),
 }
 
@@ -202,7 +203,10 @@ def project_cards(cards, *, skip_stale=True):
     return result
 
 
-def search_inventory(criteria: SearchCriteria, offset=0, *, limit=PAGE_SIZE, priority_region: InventoryRegion | None = None, metropolis: str | None = None):
+def search_inventory(
+    criteria: SearchCriteria, offset=0, *, limit=PAGE_SIZE, priority_region: InventoryRegion | None = None,
+    metropolis: str | None = None, within_region: InventoryRegion | None = None,
+):
     query = public_inventory().annotate(
         public_price=Case(
             When(price_visible=True, then=F("price")),
@@ -214,6 +218,9 @@ def search_inventory(criteria: SearchCriteria, offset=0, *, limit=PAGE_SIZE, pri
         value = getattr(criteria, field)
         if value is not None:
             query = query.filter(**{field: value})
+    if within_region:
+        state, municipalities = INVENTORY_REGIONS[within_region]
+        query = query.filter(state=state, municipality__in=municipalities)
     if metropolis:
         members = Q(pk__in=[])
         for place in public_municipalities():

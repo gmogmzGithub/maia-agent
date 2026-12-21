@@ -1,6 +1,7 @@
 export const inventoryRegionLabels = {
   guadalajara: "Zona Metropolitana de Guadalajara",
   monterrey: "Monterrey",
+  merida: "Zona Metropolitana de Mérida",
 } as const;
 
 export type InventoryRegion = keyof typeof inventoryRegionLabels;
@@ -20,7 +21,7 @@ function inRing(longitude: number, latitude: number, ring: number[][]) {
 
 export async function regionForLocation({ latitude, longitude }: GeolocationCoordinates) {
   const { regions } = await import("./inventory-region-boundaries.json");
-  for (const region of ["guadalajara", "monterrey"] as const) {
+  for (const region of ["guadalajara", "monterrey", "merida"] as const) {
     if (regions[region].some(([exterior, ...holes]) =>
       inRing(longitude, latitude, exterior) &&
       holes.every((hole) => !inRing(longitude, latitude, hole)),

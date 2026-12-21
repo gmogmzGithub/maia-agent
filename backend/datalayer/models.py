@@ -216,6 +216,7 @@ class Conversation(models.Model):
     interest_expressed = models.BooleanField(default=False)
     automation_paused = models.BooleanField(default=False)
     criteria = models.JSONField(default=dict)
+    location_region = models.CharField(max_length=16, blank=True, default="")
     revision = models.PositiveIntegerField(default=0)
     answered_revision = models.PositiveIntegerField(default=0)
     pending_since = models.DateTimeField(null=True)

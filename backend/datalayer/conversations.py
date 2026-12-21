@@ -45,7 +45,9 @@ def _message_output(message, public, delivery_status):
 
 
 @transaction.atomic
-def receive_message(conversation_id, owner_browser_id, text, client_message_id, *, property_id=None):
+def receive_message(
+    conversation_id, owner_browser_id, text, client_message_id, *, property_id=None, location_region=None,
+):
     from worker.dispatch import enqueue_conversation
 
     conversation = Conversation.objects.select_for_update(no_key=True).get(
@@ -84,9 +86,11 @@ def receive_message(conversation_id, owner_browser_id, text, client_message_id, 
     if paused:
         conversation.answered_revision = conversation.revision
         conversation.pending_since = None
-    conversation.save(
-        update_fields=["revision", "answered_revision", "pending_since", "updated_at"]
-    )
+    fields = ["revision", "answered_revision", "pending_since", "updated_at"]
+    if location_region and not conversation.location_region:
+        conversation.location_region = location_region
+        fields.append("location_region")
+    conversation.save(update_fields=fields)
     if prop:
         result = record_interest(conversation, {"property_ids": [prop.pk]})
         if result.get("error"):

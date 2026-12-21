@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import Header from "@/shared/components/Header";
 import Chat from "@/main-website/components/Chat";
 import Inventory from "@/main-website/components/Inventory";
@@ -17,6 +17,21 @@ export default function Home() {
   const [priorityRegion, setPriorityRegion] = useState<InventoryRegion | null>(null);
   const [locationNotice, setLocationNotice] = useState("");
   const locationRequest = useRef<Promise<InventoryRegion | null> | null>(null);
+  const getLocationRegion = useCallback(async () => {
+    const request = locationRequest.current;
+    if (!request) return null;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        request,
+        new Promise<null>((resolve) => { timeout = setTimeout(() => resolve(null), 750); }),
+      ]);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }, []);
   const root = useRef<HTMLDivElement>(null);
   const inventoryView = viewHash === "#inventario";
   const homeView = viewHash === "#inicio";
@@ -118,6 +133,7 @@ export default function Home() {
       <main>
         <section hidden={hasConversation && inventoryView} className="conversation-landing" aria-label="Busca conversando con Maia">
           <Chat
+            getLocationRegion={getLocationRegion}
             homeView={homeView}
             onActivityChange={setHasConversation}
             onPropertiesClick={openInventory}

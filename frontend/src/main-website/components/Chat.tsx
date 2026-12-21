@@ -7,15 +7,17 @@ import VisitCard from "@/main-website/components/VisitCard";
 import Replies from "@/main-website/conversation/Replies";
 import useConversation from "@/main-website/conversation/useConversation";
 import useSearchSuggestion from "@/main-website/components/useSearchSuggestion";
+import type { InventoryRegion } from "@/main-website/lib/inventory-regions";
 
-export default function Chat({ homeView, onActivityChange, onPropertiesClick, onOpenConversation }: {
+export default function Chat({ homeView, onActivityChange, onPropertiesClick, onOpenConversation, getLocationRegion }: {
   homeView: boolean;
+  getLocationRegion: () => Promise<InventoryRegion | null>;
   onActivityChange: (active: boolean) => void;
   onPropertiesClick: MouseEventHandler<HTMLAnchorElement>;
   onOpenConversation: () => void;
 }) {
   const { conversation, text, setText, error, sending, waitingLong, available,
-    canRetry, canRefresh, sendMessage, updateConversation, newSearch, retry, refresh } = useConversation();
+    canRetry, canRefresh, sendMessage, updateConversation, newSearch, retry, refresh } = useConversation(getLocationRegion);
   const messages = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {

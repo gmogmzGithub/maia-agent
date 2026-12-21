@@ -474,6 +474,67 @@ def new_turn(text):
     return conversation
 
 
+def test_chat_search_stays_in_the_device_region_until_the_user_names_a_city():
+    nearby = Property.objects.create(
+        title="Departamento en Zapopan", operation="rent", kind="apartment",
+        state="Jalisco", municipality="Zapopan", neighborhood="Centro", price="16000", published=True,
+    )
+    merida = Property.objects.create(
+        title="Departamento en Mérida", operation="rent", kind="apartment",
+        state="Yucatán", municipality="Mérida", neighborhood="Centro", price="11000", published=True,
+    )
+    other_merida = Property.objects.create(
+        title="Departamento amplio en Mérida", operation="rent", kind="apartment",
+        state="Yucatán", municipality="Mérida", neighborhood="Centro", price="18500", published=True,
+    )
+    client, headers = browser()
+    cid = post(client, "/api/conversations", {}, headers).json()["id"]
+    path = f"/api/conversations/{cid}/messages"
+
+    def turn(text, criteria, region=None):
+        data = {"text": text, "client_message_id": str(uuid.uuid4())}
+        if region:
+            data["location_region"] = region
+        assert post(client, path, data, headers).status_code == 200
+        model = ScriptedClient([response(tool(criteria)), response({"type": "text", "text": "Revisé las opciones."})])
+        asyncio.run(attend(cid, model, group_messages=False))
+        result = json.loads(model.calls[1]["messages"][-2]["content"][0]["content"])
+        return [card["id"] for card in result["results"]]
+
+    assert turn("Rentar", {"operation": "rent"}, "guadalajara") == [nearby.pk]
+    assert turn("Departamento", {"kind": "apartment"}) == [nearby.pk]
+    assert turn("Hasta 15,000 al mes", {"max_price": 15000}) == []
+    assert turn("En Mérida, sin límite de precio", {"municipality": "Mérida", "max_price": None}) == [
+        merida.pk, other_merida.pk,
+    ]
+    assert turn("Hasta 15,000 al mes", {"max_price": 15000}) == [merida.pk]
+
+
+@pytest.mark.parametrize("withdrawn", [False, True])
+def test_a_ver_checks_the_single_property_found_in_the_previous_turn(home, withdrawn):
+    conversation = new_turn("Hasta 40,000 al mes")
+    model = ScriptedClient([
+        response(tool({"operation": "rent", "max_price": 40000})),
+        response({"type": "tool_use", "id": "final", "name": "propose_reply", "input": {
+            "blocks": [{"kind": "text", "text": "Encontré una opción dentro de tu presupuesto."}],
+            "continuity": {"purpose": "ver resultado", "pending": None},
+        }}),
+    ])
+    asyncio.run(attend(str(conversation.pk), model, group_messages=False))
+    assert not conversation.messages.last().properties
+    if withdrawn:
+        Property.objects.filter(pk=home.pk).update(published=False)
+    receive_message(conversation.pk, conversation.browser_id, "A ver", uuid.uuid4())
+    fallback = ScriptedClient([response({"type": "text", "text": "Encontré una opción dentro de tu presupuesto."})])
+    asyncio.run(attend(str(conversation.pk), fallback, group_messages=False))
+    reply = conversation.messages.last()
+    if withdrawn:
+        assert not reply.properties and "ya no está disponible" in reply.text
+    else:
+        assert [card["id"] for card in reply.properties] == [home.pk]
+    assert not fallback.calls
+
+
 def test_harness_queries_real_inventory_and_retains_full_history(home):
     conversation = new_turn("Casa en renta en Zapopan, hasta 40000, tres recámaras y mascotas")
     client = ScriptedClient(
