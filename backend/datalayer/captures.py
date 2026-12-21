@@ -406,7 +406,7 @@ def review(capture_id, actor, payload):
     elif action == "publish":
         from datalayer.inventory import set_publication
 
-        set_publication(capture.property_id, True)
+        set_publication(capture.property_id, True, actor=actor)
         capture.refresh_from_db(fields=["publication_authorization"])
         capture.status = "published"
     elif action == "assign":

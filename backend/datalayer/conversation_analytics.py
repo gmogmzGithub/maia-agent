@@ -185,7 +185,7 @@ def capture_fact(row):
 
 def property_fact(row):
     if (
-        row.action in {"publish", "publication_published", "automatic_publication"}
+        row.action in {"publication_published", "automatic_publication"}
         or row.action == "source_publication" and row.reason == "publicar"
     ):
         register_fact(
