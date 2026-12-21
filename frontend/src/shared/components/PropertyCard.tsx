@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "@/shared/components/SiteLink";
+import Link, { SiteAnchor } from "@/shared/components/SiteLink";
 import { useState } from "react";
 import { labels, money, type Criteria, type Property } from "@/shared/lib/api";
 
@@ -160,12 +160,12 @@ export default function PropertyCard({
             Me interesa
           </button>
         ) : (
-          <a
+          <SiteAnchor
             href={`/?propiedad=${property.id}#conversacion`}
             className="button secondary property-interest"
           >
             Me interesa
-          </a>
+          </SiteAnchor>
         )}
       </div>
     </article>

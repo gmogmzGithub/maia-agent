@@ -12,7 +12,13 @@ Valida los cambios en esta Mac antes de desplegarlos. La Mac mini sirve `sandbox
 docker compose up -d --build --wait backend worker web
 ```
 
-Si la instalación usa varios archivos Compose, conserva sus opciones `-f`. El backend aplica las migraciones al arrancar. Comprueba que el dominio sirva tanto `/` como `/iphone` y que crear un chat funcione antes de distribuir la compilación que abre `/iphone`.
+Si la instalación usa varios archivos Compose, conserva sus opciones `-f`. El backend aplica las migraciones al arrancar. Desde la raíz del repositorio, ejecuta este comando con el entorno de Python del backend activo antes de distribuir la compilación que abre `/iphone`:
+
+```sh
+WEBSITE_URL=https://sandbox.elmenlabs.com python backend/scripts/check_web_routes.py --iphone
+```
+
+La comprobación verifica las dos entradas en el dominio público y crea una conversación anónima para verificar la sesión y el proxy.
 
 ## Instalar desde esta Mac
 

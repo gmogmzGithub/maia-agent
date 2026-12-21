@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
 
+for (const prefix of ["", "/iphone"]) {
+  test(`la ficha ${prefix ? "de iPhone" : "web"} inicia el chat en su propia entrada`, async ({ page, request }) => {
+    const catalog = await request.get("/api/properties?limit=1");
+    expect(catalog.ok()).toBe(true);
+    const { results: [property] } = await catalog.json();
+
+    await page.goto(`${prefix}/propiedades/${property.id}`);
+    await expect(page.getByRole("heading", { name: property.title, exact: true })).toBeVisible();
+    const interest = page.getByRole("link", { name: /Me interesa esta propiedad/ });
+    const home = prefix || "/";
+    await expect(interest).toHaveAttribute("href", `${home}?propiedad=${property.id}#conversacion`);
+    const sent = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/messages"));
+    await interest.click();
+    const response = await sent;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toMatchObject({ property_id: property.id });
+    await expect(page).toHaveURL(new RegExp(`${home}#conversacion$`));
+    const chat = page.getByRole("region", { name: "Historial y gestiones de la conversación" });
+    await expect(chat.getByRole("link", { name: property.title, exact: true })).toHaveAttribute("href", `${prefix}/propiedades/${property.id}`);
+  });
+}
+
 test("la web y el iPhone comparten pantallas con enlaces y márgenes propios", async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 956 });
   await page.route("**/api/session", route =>

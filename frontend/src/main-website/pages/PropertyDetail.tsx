@@ -2,7 +2,7 @@
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 
-import Link from "@/shared/components/SiteLink";
+import Link, { SiteAnchor } from "@/shared/components/SiteLink";
 import { useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import PropertyGallery from "@/main-website/components/PropertyGallery";
@@ -83,12 +83,12 @@ export default function Detail({ initialProperty }: { initialProperty: Property 
                     </span>
                   )}
                 </p>
-                <a
+                <SiteAnchor
                   href={`/?propiedad=${property.id}#conversacion`}
                   className="button primary"
                 >
                   Me interesa esta propiedad ↗
-                </a>
+                </SiteAnchor>
               </section>
             </div>
             <dl className="property-facts" aria-label="Datos del inmueble">
