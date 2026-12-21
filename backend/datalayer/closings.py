@@ -95,6 +95,9 @@ def append(
     )
     closing.revision, closing.status = row.number, status
     closing.save(update_fields=["revision", "status", "updated_at"])
+    from datalayer.conversation_analytics import closing_fact
+
+    closing_fact(row)
     return row
 
 

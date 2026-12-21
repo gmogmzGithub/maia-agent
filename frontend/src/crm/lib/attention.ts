@@ -11,5 +11,6 @@ export const sections = [
   { id: "prospects", label: "Prospectos", icon: "♧", description: "Personas interesadas, conversaciones y próximos pasos.", reason: "Conversaciones que solicitaron atención humana." },
   { id: "appointments", label: "Citas", icon: "▦", description: "Las visitas del equipo, en una sola agenda.", reason: "Citas por revisar o cuyo horario terminó sin registrar el resultado." },
   { id: "advisors", label: "Asesores", icon: "◎", description: "Tu equipo y sus conexiones de calendario y notificaciones.", reason: "Autorizaciones de Google pendientes de confirmar en tu sesión." },
+  { id: "analytics", label: "Analítica", icon: "▥", description: "Consultas, tiempos y resultados de la atención.", reason: "" },
   { id: "easybroker", label: "EasyBroker", icon: "⇄", description: "Cuentas conectadas e inmuebles importados para revisión.", reason: "Fichas importadas que requieren revisión humana." },
 ] as const;

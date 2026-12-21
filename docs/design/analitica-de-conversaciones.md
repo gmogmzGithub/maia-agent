@@ -1,6 +1,6 @@
 # Archivo y análisis de conversaciones
 
-Guillermo aprobó el diseño y las [reglas de negocio](../adr/0006-archivo-de-conversaciones-y-metricas.md). La implementación queda pendiente de su autorización expresa.
+Guillermo aprobó el diseño y las [reglas de negocio](../adr/0006-archivo-de-conversaciones-y-metricas.md). Guillermo autorizó la implementación. La activación en cada entorno requiere configurar el bucket y validar la caducidad de las copias de respaldo.
 
 ## Del mensaje al tablero
 
@@ -23,3 +23,11 @@ Después del plazo, BI conserva conteos y distribuciones por periodo, canal, tem
 - Corregir un tema y repetir la clasificación automática. El tablero debe conservar la corrección y contar la consulta una vez.
 - Solicitar atención, asignar y reasignar antes de responder. La suma de los tramos sin asignar y asignados debe igualar la espera total. El asesor anterior debe perder el acceso al hilo.
 - Importar dos veces un hilo con mensajes a ambos lados del vencimiento. Comprobar los conteos y verificar que solo los vigentes puedan leerse, también tras una restauración.
+
+## Configuración y operación
+
+- Aplicar las migraciones y habilitar la cola `maintenance`. El worker importa el historial por lotes y conserva el punto de avance de cada fuente. Importa conversaciones, cambios de captación, publicación, cierres y operaciones de citas a partir de sus registros disponibles.
+- Crear un bucket privado para el archivo. En Garage indicar `CONVERSATION_ARCHIVE_ENDPOINT` y la región del servidor. En AWS dejar el endpoint vacío. Configurar `CONVERSATION_ARCHIVE_BUCKET` y las credenciales del backend y worker. El backend necesita leer el prefijo `conversations/`. El worker también necesita escribir y borrar objetos. Si el bucket admite versiones, activar `CONVERSATION_ARCHIVE_VERSIONED` y conceder los permisos de listado y borrado de versiones.
+- El CRM ofrece **Analítica** y muestra el registro pendiente más antiguo del tablero o del archivo. El catálogo inicial clasifica por reglas de texto y los administradores pueden corregir sus etiquetas. Los resultados comerciales provienen de los cambios registrados. Las citas llevan la conversación y la solicitud vinculadas por la operación de agenda.
+- Verificar en cada entorno el acceso privado, el objetivo de cinco minutos y la política de copias de respaldo antes de activar `CONVERSATION_RETENTION_ENABLED`. La política del bucket debe respetar el plazo contado desde el mensaje. Un TTL contado desde la carga no es suficiente para importaciones históricas.
+- Para restaurar, aislar el backend y el worker, restaurar la base y el bucket en recursos propios y ejecutar `python manage.py apply_conversation_retention` con la retención habilitada. Abrir el acceso cuando el comando termine y se verifique la caducidad de las copias de respaldo. El CRM y el archivo filtran cada lectura por su fecha de vencimiento.

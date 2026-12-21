@@ -165,3 +165,12 @@ def publish_authorized_capture(capture_id: str):
     except Exception:
         record_failure(capture_id)
         raise
+
+
+@app.periodic(cron="* * * * *")
+@app.task(name="maintain_conversation_analytics", queue="maintenance",
+          queueing_lock="conversation-analytics", lock="conversation-analytics")
+def maintain_conversation_analytics(timestamp: int):
+    from worker.conversation_analytics import maintain
+
+    maintain()

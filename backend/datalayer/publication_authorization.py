@@ -138,6 +138,10 @@ def set_publication(property_id, published, *, actor=None):
         capture.save(update_fields=["status", "updated_at"])
     if capture and capture.publication_authorization:
         _set_state(capture, "published" if published else "cancelled")
+    if not capture and published and not was_published:
+        from datalayer.property_records import record
+
+        record(prop, actor, "publication_published")
     if capture and was_published != published:
         from datalayer.capture_events import record_change as record_capture
         record_capture(capture, actor, "publication_published" if published else "publication_unpublished")

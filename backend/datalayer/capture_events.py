@@ -37,6 +37,9 @@ def record_change(capture, actor, action, reason=""):
         summary=reason[:1000],
         snapshot=safe,
     )
+    from datalayer.conversation_analytics import capture_fact
+
+    capture_fact(milestone)
     if capture.property_id:
         offer = Property.objects.get(pk=capture.property_id)
         record(offer, actor, action, reason)

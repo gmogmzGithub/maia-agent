@@ -5,6 +5,7 @@ from datalayer.prospects import is_paused
 
 
 def crm_conversation(conversation):
+    from datalayer.conversation_analytics import unexpired
     return {
         "id": conversation.pk,
         "prospect_id": conversation.prospect_id,
@@ -18,7 +19,7 @@ def crm_conversation(conversation):
         else conversation.advisor_id,
         "criteria": conversation.criteria,
         "property_ids": list(conversation.interests.values_list("pk", flat=True)),
-        "messages": messages_output(conversation.messages.all()),
+        "messages": messages_output(unexpired(conversation.messages)),
         "notifications": [
             notification_output(n) for n in conversation.notifications.order_by("-created_at")
         ],

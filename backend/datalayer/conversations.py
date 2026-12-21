@@ -13,10 +13,18 @@ def message_output(message):
 
 
 def messages_output(messages):
+    from datalayer.conversation_analytics import expires_at
     from datalayer.models import WhatsAppDelivery
     from datalayer.public_history import project_messages
 
+    now = timezone.now()
     messages = list(messages)
+    for message in messages:
+        if expires_at(message.created_at) <= now:
+            message.text = ""
+            message.properties = []
+            message.presentation = None
+            message.public_sources = {}
     projections = project_messages(messages)
     statuses = dict(
         WhatsAppDelivery.objects.filter(message_id__in=projections)
@@ -46,7 +54,7 @@ def _message_output(message, public, delivery_status):
 
 @transaction.atomic
 def receive_message(
-    conversation_id, owner_browser_id, text, client_message_id, *, property_id=None, location_region=None,
+    conversation_id, owner_browser_id, text, client_message_id, *, property_id=None, location_region=None, occurred_at=None,
 ):
     from worker.dispatch import enqueue_conversation
 
@@ -70,6 +78,7 @@ def receive_message(
         for card in previous.properties
     )
     message = Message.objects.create(
+        created_at=occurred_at or timezone.now(),
         conversation=conversation,
         role="user",
         text=text.strip(),

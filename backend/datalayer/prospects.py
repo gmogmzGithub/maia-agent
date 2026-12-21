@@ -130,6 +130,10 @@ def record_interest(conversation, arguments):
     conversation.save(
         update_fields=["advisor", "human_requested", "human_requested_at", "human_request_acknowledged", "interest_expressed", "updated_at"]
     )
+    if data.human_requested:
+        from datalayer.conversation_analytics import human_request
+
+        human_request(conversation)
     prepare_declared_phone(conversation, data.name or conversation.contact_name)
     from datalayer.followups import mark_intent
 
@@ -294,7 +298,7 @@ def save_advisor(data, advisor=None):
 
 @transaction.atomic
 def update_prospect(prospect_id, data, actor):
-    list(Conversation.objects.select_for_update().filter(prospect_id=prospect_id).order_by("pk"))
+    conversations = list(Conversation.objects.select_for_update().filter(prospect_id=prospect_id).order_by("pk"))
     prospect = Prospect.objects.select_for_update().get(pk=prospect_id)
     if actor is not None:
         from datalayer.access import Access
@@ -352,9 +356,16 @@ def update_prospect(prospect_id, data, actor):
             "automation_paused": "pausa de Maia",
             "criteria": "requisitos",
         }
-        ProspectEvent.objects.create(
+        event = ProspectEvent.objects.create(
             prospect=prospect,
             actor=actor,
             description="Actualización desde CRM: " + ", ".join(labels[c] for c in changes),
         )
+        from datalayer.conversation_analytics import record_assignment
+
+        taken = "status" in changes and data.status == "attending"
+        if "advisor_id" in changes or taken:
+            for conversation in conversations:
+                conversation.prospect = prospect
+                record_assignment(event, conversation, prospect.advisor_id, taken=taken)
     return prospect

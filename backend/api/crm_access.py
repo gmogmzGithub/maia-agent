@@ -33,6 +33,7 @@ READ_CAPABILITIES = {
     "whatsapp/templates",
     "whatsapp/review",
     "closings",
+    "analytics/metrics",
 }
 RESOURCE_ROUTES = [
     (r"captures/([^/]+)", Capture, "capture"),

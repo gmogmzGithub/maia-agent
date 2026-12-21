@@ -268,6 +268,9 @@ def pending_request(conversation, summary, *, execution_id=None):
         conversation.human_requested_at = conversation.human_requested_at or timezone.now()
         conversation.human_request_acknowledged = False
         conversation.save(update_fields=["human_requested", "human_requested_at", "human_request_acknowledged", "updated_at"])
+        from datalayer.conversation_analytics import human_request
+
+        human_request(conversation)
         notice(
             conversation,
             "human_request",
@@ -514,8 +517,11 @@ def _submit_locked(
         google_id=appointment.google_id,
         actor=actor,
     )
+    from datalayer.conversation_analytics import appointment_fact
     from datalayer.models import FollowupCycle
 
+    if action == "create":
+        appointment_fact(operation, "visita_solicitada")
     FollowupCycle.objects.filter(
         prospect_id=conversation.prospect_id, closed_at__isnull=True
     ).update(suspended=True, reason="appointment")

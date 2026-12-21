@@ -79,6 +79,10 @@ def finish(op, observation=None, *, cancelled=False):
     a.save()
     op.status, op.error_code = "completed", ""
     op.save(update_fields=["status", "error_code", "updated_at"])
+    from datalayer.conversation_analytics import appointment_fact
+
+    if cancelled or op.action != "move":
+        appointment_fact(op, "visita_cancelada" if cancelled else "visita_confirmada")
     a.operations.filter(status="review").exclude(pk=op.pk).update(status="resolved")
     reconcile_prospect(a.prospect_id, op.actor)
     headline = (

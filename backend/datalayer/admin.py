@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from datalayer.access import Access
+from datalayer.conversation_analytics import unexpired
 from datalayer.models import (
     Advisor,
     Conversation,
@@ -75,7 +77,28 @@ class ExecutionAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Conversation)
-admin.site.register(Message)
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    readonly_fields = tuple(field.name for field in Message._meta.fields)
+
+    def get_queryset(self, request):
+        rows = super().get_queryset(request)
+        return unexpired(rows) if Access(request.user).administrator() else rows.none()
+
+    def has_view_permission(self, request, obj=None):
+        return Access(request.user).administrator() and super().has_view_permission(request, obj)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 admin.site.register(Advisor)
 admin.site.register(Prospect)
 admin.site.register(Notification)

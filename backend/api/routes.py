@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from ninja import NinjaAPI, Query, Router
+from ninja import NinjaAPI, Query, Router, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuthIsStaff
 
@@ -12,6 +12,7 @@ from api.appointments import chat as appointments_chat
 from api.appointments import crm as appointments_crm
 from api.auth import BrowserAuth, browser_id
 from api.calendar_auth import router as calendar_auth
+from api.conversation_analytics import router as analytics_crm
 from api.followups import chat as followup_chat
 from api.followups import crm as followup_crm
 from api.prospects import chat as prospect_chat
@@ -176,6 +177,26 @@ def get_conversation(request, conversation_id: uuid.UUID):
     return conversation_output(conversation)
 
 
+class PropertyViewInput(Schema):
+    event_id: uuid.UUID
+
+
+@chat.post("/{conversation_id}/property-views/{property_id}")
+def conversation_property_view(request, conversation_id: uuid.UUID, property_id: int, data: PropertyViewInput):
+    from django.utils import timezone
+
+    from datalayer.conversation_analytics import register_fact
+
+    conversation = get_object_or_404(Conversation, id=conversation_id, browser_id=browser_id(request))
+    if not read_public_offer(property_id):
+        raise Http404
+    register_fact(
+        f"ficha:{conversation_id}:{data.event_id}", "ficha_abierta",
+        timezone.now(), conversation=conversation,
+    )
+    return {"ok": True}
+
+
 @chat.post(
     "/{conversation_id}/messages", response=ConversationOutput, operation_id="core_api_post_message"
 )
@@ -200,3 +221,5 @@ api.add_router("/conversations", appointments_chat)
 api.add_router("", calendar_auth)
 api.add_router("/conversations", followup_chat)
 api.add_router("/crm", followup_crm)
+
+api.add_router("/crm", analytics_crm)

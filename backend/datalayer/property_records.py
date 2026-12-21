@@ -88,8 +88,11 @@ def facts(offer):
     )
 
 
+@transaction.atomic
 def record(offer, actor, action, reason=""):
-    return PropertyEvent.objects.create(
+    from datalayer.conversation_analytics import property_fact
+
+    row = PropertyEvent.objects.create(
         property=offer,
         actor=actor,
         actor_email=actor.email if actor else "",
@@ -97,6 +100,8 @@ def record(offer, actor, action, reason=""):
         reason=reason[:1000],
         snapshot=snapshot(offer),
     )
+    property_fact(row)
+    return row
 
 
 

@@ -30,6 +30,7 @@ import PropertyInventory from "@/crm/components/PropertyInventory";
 import EasyBroker from "@/crm/components/EasyBroker";
 import "@/crm/styles/prospects.css";
 import "@/crm/styles/workspace.css";
+import ConversationAnalytics from "@/crm/components/ConversationAnalytics";
 import { type Attention, sections } from "@/crm/lib/attention";
 
 function Editor({
@@ -532,6 +533,7 @@ export default function Crm() {
     | "appointments"
     | "captures"
     | "easybroker"
+    | "analytics"
   >("pending");
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -724,7 +726,7 @@ export default function Crm() {
                   <button aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); setAttentionOnly(false); }}>
                     <span className="crm-nav-icon" aria-hidden="true">{icon}</span><span>{label}</span>
                   </button>
-                  {attentionError ? <span className="crm-badge-warning" title="Conteo no disponible" aria-label={`${label}: conteo no disponible`}>!</span>
+                  {id === "analytics" ? null : attentionError ? <span className="crm-badge-warning" title="Conteo no disponible" aria-label={`${label}: conteo no disponible`}>!</span>
                     : attention && (attention[id] || []).length > 0 ? <button className="crm-attention-badge" aria-label={`${label}: ${(attention[id] || []).length} pendientes`} onClick={() => { setTab(id); setAttentionOnly(true); }}>{(attention[id] || []).length}</button> : null}
                   {id === "easybroker" && !!attention?.connection_warnings && <span title="Hay conexiones que requieren revisión" className="crm-badge-warning">⚠</span>}
                 </div>
@@ -740,6 +742,7 @@ export default function Crm() {
               </div>
             )}
             {error && <ErrorNotice>{error}</ErrorNotice>}
+            {tab === "analytics" && <ConversationAnalytics administrator={user.role === "admin"} />}
             {tab === "pending" && <PendingWork items={attention?.pending || []} available={!!attention && !attentionError} />}
             {visited.includes("easybroker") && <div hidden={tab !== "easybroker"}><EasyBroker active={tab === "easybroker"} pendingIds={attentionOnly && tab === "easybroker" ? attention?.easybroker : undefined} onChanged={() => void loadProperties()} /></div>}
             {visited.includes("captures") && <div hidden={tab !== "captures"}><Captures administrator={user.role !== "advisor"} ownAdvisorId={user.advisor_id} active={tab === "captures"} attentionOnly={attentionOnly && tab === "captures"} /></div>}
