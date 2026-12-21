@@ -86,23 +86,27 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         } else {
             webView.scrollView.contentInset = insets
         }
-        positionPublicHeader()
+        updatePublicPageLayout()
     }
 
-    private func positionPublicHeader() {
+    private func updatePublicPageLayout() {
         guard #available(iOS 26.0, *), let url = webView.url, isSandbox(url) else { return }
         let topInset = view.safeAreaInsets.top
         // Keep the page full bleed while moving interactive header content below the status bar.
-        let style = topInset > 0
-            ? "html .site-header.site-header-public { padding-top: \(topInset + 8)px !important; }"
-            : ""
         webView.evaluateJavaScript("""
             (() => {
-                const id = 'maia-app-header-inset';
+                const id = 'maia-app-layout';
                 const existing = document.getElementById(id);
                 const style = existing || document.createElement('style');
                 style.id = id;
-                style.textContent = '\(style)';
+                style.textContent = \(topInset) > 0 ? `
+                    html .site-header.site-header-public { padding-top: \(topInset + 8)px !important; }
+                    @media (max-width: 740px) {
+                        .home-page:not(.conversation-active) .conversation-landing {
+                            min-height: calc(100svh - 76px - \(topInset + 8)px);
+                        }
+                    }
+                ` : '';
                 if (!existing) document.head.append(style);
             })();
             """, completionHandler: nil)
@@ -213,7 +217,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        positionPublicHeader()
+        updatePublicPageLayout()
         loading.stopAnimating()
     }
 
