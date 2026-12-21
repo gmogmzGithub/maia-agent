@@ -51,9 +51,6 @@
   min-height: 44px;
   padding-bottom: 8px;
 }
-.conversation-active .chat-heading button {
-  min-height: 44px;
-}
 .conversation-active .landing-chat .chat-messages {
   flex: 1;
   min-height: 0;

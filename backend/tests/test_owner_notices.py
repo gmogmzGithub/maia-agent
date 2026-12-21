@@ -153,6 +153,37 @@ def test_receipt_before_response_is_preserved_and_cannot_regress(owner, settings
     assert row.status == "delivered"
 
 
+def test_late_response_cannot_finish_a_new_whatsapp_attempt(owner, settings):
+    from datalayer.deliveries import DeliveryAttempt, retry_capture_delivery
+    from datalayer.models import CaptureDelivery
+
+    configure(settings)
+    capture, _ = approved(owner)
+    row = whatsapp_row(capture)
+    with transaction.atomic():
+        row = CaptureDelivery.objects.select_for_update().get(pk=row.pk)
+        row.provider = "meta"
+        row.attachment = {**row.attachment, "send_token": "first"}
+        first = DeliveryAttempt(row)
+        first.start()
+        apply_whatsapp_status({
+            "id": "wamid.first", "status": "failed", "recipient_id": row.recipient.lstrip("+"),
+            "biz_opaque_callback_data": f"capture:{row.pk}:first",
+        })
+        row.refresh_from_db()
+        retry_capture_delivery(row)
+        row.provider_id = ""
+        row.attachment = {**row.attachment, "send_token": "second"}
+        DeliveryAttempt(row).start()
+        assert first.finish("sent", provider_id="wamid.first") == 0
+        apply_whatsapp_status({
+            "id": "wamid.second", "status": "delivered", "recipient_id": row.recipient.lstrip("+"),
+            "biz_opaque_callback_data": f"capture:{row.pk}:second",
+        })
+        row.refresh_from_db()
+        assert (row.attempts, row.status, row.provider_id) == (2, "delivered", "wamid.second")
+
+
 def test_acceptance_supersedes_pending_invitation(owner, settings):
     settings.DEBUG, settings.PHONE_VERIFICATION_SIMULATED = True, True
     capture, _ = approved(owner)

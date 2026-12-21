@@ -295,22 +295,35 @@ def test_intake_requires_review_and_explicit_acceptance(owner):
     )
 
 
-def test_expiration_hides_property_before_maintenance(owner):
+@pytest.mark.parametrize("unavailable", ["expired", "withdrawn"])
+def test_public_reads_agree_when_capture_offer_becomes_unavailable(owner, unavailable):
     capture, _ = approved(owner)
     capture = accept(capture.pk, owner, capture.revision, CONTRACT_VERSION)
     set_publication(capture.property_id, True)
-    CaptureAgreement.objects.filter(capture=capture).update(
-        expires_at=timezone.now() - timedelta(seconds=1)
-    )
+    property_id = capture.property_id
+    asset_id = capture.assets.first().pk
+    client = Client()
+    for path in (f"/api/properties/{property_id}", f"/api/location/properties/{property_id}",
+                 f"/api/capture/assets/{asset_id}"):
+        response = client.get(path)
+        assert response.status_code == 200
+        response.close()
+    if unavailable == "expired":
+        CaptureAgreement.objects.filter(capture=capture).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+    else:
+        Property.objects.filter(pk=property_id).update(withdrawn_at=timezone.now())
     assert not public_inventory().filter(pk=capture.property_id).exists()
-    assert Client().get(f"/api/properties/{capture.property_id}").status_code == 404
+    assert client.get(f"/api/properties/{property_id}").status_code == 404
+    assert client.get(f"/api/location/properties/{property_id}").status_code == 404
+    assert client.get(f"/api/capture/assets/{asset_id}").status_code == 404
     with pytest.raises(ValidationError):
         set_publication(capture.property_id, True)
-    expire(capture.pk)
-    capture.refresh_from_db()
-    assert (
-        capture.status == "expired" and not Property.objects.get(pk=capture.property_id).published
-    )
+    if unavailable == "expired":
+        expire(capture.pk)
+        capture.refresh_from_db()
+        assert capture.status == "expired" and not Property.objects.get(pk=property_id).published
 
 
 def test_private_address_coordinates_and_contact_do_not_leak(owner):
@@ -380,6 +393,25 @@ def test_foreign_account_and_guest_cannot_access_capture_or_assets(owner):
     )
     capture.refresh_from_db()
     assert capture.owner == owner and capture.status == "draft"
+
+
+def test_crm_lists_only_drafts_linked_to_inventory(owner):
+    linked = draft(owner, photos=0)
+    private = draft(owner, photos=0)
+    linked.property = Property.objects.create(
+        title="Casa en inventario", operation="sale", kind="house",
+        municipality="Zapopan", neighborhood="Centro", price=1000000,
+    )
+    linked.save(update_fields=["property"])
+    staff = User.objects.create_superuser("draft-admin@example.com", "test-password")
+    client = Client()
+    client.force_login(staff)
+
+    response = client.get("/api/crm/captures")
+    assert response.status_code == 200
+    ids = {row["id"] for row in response.json()["captures"]}
+    assert str(linked.pk) in ids
+    assert str(private.pk) not in ids
 
 
 def test_write_requires_csrf_and_current_revision(owner):

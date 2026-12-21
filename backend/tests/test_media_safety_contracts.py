@@ -105,7 +105,7 @@ def test_video_retries_are_idempotent_and_parallel_upload_requires_cancellation(
         capture_video.apply_link_change(
             capture, ["https://example.test/one", "https://example.test/two"]
         )
-    capture_video.cancel(owner, capture.pk)
+    capture_video.cancel(owner, capture.pk, request)
     assert capture_video.projection(capture)["attempt_id"] is None
 
 

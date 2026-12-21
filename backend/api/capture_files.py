@@ -5,7 +5,7 @@ from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirec
 from datalayer.access import can_read_capture
 from datalayer.capture_video_storage import VideoStorage
 from datalayer.models import CaptureAsset, CaptureVideo
-from datalayer.public_inventory import capture_media_is_public
+from datalayer.public_offer_visibility import capture_is_public
 
 
 def _require_read(user, capture, *, requires_published_capture=False):
@@ -13,7 +13,7 @@ def _require_read(user, capture, *, requires_published_capture=False):
         can_read_capture(user, capture) or (user.pk == capture.owner_id and user.email_verified_at)
     ):
         return
-    if capture_media_is_public(capture, video=requires_published_capture):
+    if capture_is_public(capture, requires_published_capture=requires_published_capture):
         return
     raise Http404
 

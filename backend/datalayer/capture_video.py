@@ -86,9 +86,11 @@ def set_link(owner, capture_id, revision, links):
 
 
 @transaction.atomic
-def cancel(owner, capture_id):
+def cancel(owner, capture_id, attempt_id):
     capture = Capture.objects.select_for_update().get(pk=capture_id, owner=owner, status="draft")
-    _retire(capture, pending_only=True)
+    capture.videos.filter(pk=attempt_id, status__in=(*IN_PROGRESS, "failed")).update(
+        status="removed", cleanup_pending=True, updated_at=timezone.now(),
+    )
     return capture
 
 

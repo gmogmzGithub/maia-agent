@@ -96,7 +96,8 @@ def deliver(delivery_id, client=None):
             row.provider_id = ""
         if row.channel == "telegram":
             row.provider, row.provider_id = "telegram", ""
-        DeliveryAttempt(row).start()
+        attempt = DeliveryAttempt(row)
+        attempt.start()
     status, error = "uncertain", "send_result_unknown"
     provider_id = ""
     try:
@@ -108,9 +109,7 @@ def deliver(delivery_id, client=None):
                 try:
                     pdf = contract_pdf(row.attachment)
                 except Exception:
-                    CaptureDelivery.objects.filter(pk=row.pk, status="sending").update(
-                        status="failed", error_code="attachment_generation_failed"
-                    )
+                    attempt.finish("failed", "attachment_generation_failed")
                     return
             if settings.CAPTURE_EMAIL_PROVIDER == "resend":
                 result = send_resend(row, pdf, client=client)
@@ -153,7 +152,7 @@ def deliver(delivery_id, client=None):
     except Exception as exc:
         # Provider exceptions may contain credential-bearing URLs. Log only the type.
         error = type(exc).__name__[:80]
-    DeliveryAttempt(row).finish(status, error, provider_id)
+    attempt.finish(status, error, provider_id)
     if row.provider == "resend":
         apply_events(row.pk)
     logger.info("capture_delivery id=%s status=%s error=%s", row.pk, status, error)

@@ -8,8 +8,8 @@ from django.conf import settings
 from django.db import transaction
 
 from datalayer.capture_approval import active_agreement, approval_matches
+from datalayer.deliveries import apply_whatsapp_status as apply_whatsapp_status
 from datalayer.deliveries import delivery
-from datalayer.models import CaptureDelivery
 from datalayer.phone_verification import owner_verified, simulated
 
 
@@ -134,37 +134,6 @@ def projection(capture):
         seen.add(key)
         result.append({"channel": row.channel, "notice": notice, "status": row.status})
     return result
-
-
-def apply_whatsapp_status(item):
-    from datalayer.whatsapp import canonical_number
-
-    token = str(item.get("biz_opaque_callback_data", ""))
-    rows = CaptureDelivery.objects.select_for_update().filter(channel="whatsapp", provider="meta")
-    row = rows.filter(provider_id=item["id"]).first()
-    if not row and token.startswith("capture:"):
-        parts = token.split(":")
-        if len(parts) == 3 and parts[1].isdigit():
-            row = rows.filter(pk=int(parts[1]), attachment__send_token=parts[2]).first()
-    if not row or row.status not in {"sending", "sent", "uncertain", "delivered", "read"}:
-        return
-    if token and token != f"capture:{row.pk}:{row.attachment.get('send_token')}":
-        return
-    if row.provider_id and row.provider_id != item["id"]:
-        return
-    if canonical_number(str(item.get("recipient_id", ""))) != canonical_number(
-        row.recipient.lstrip("+")
-    ):
-        return
-    status, rank = item.get("status"), {"sent": 1, "delivered": 2, "read": 3}
-    if (
-        rank.get(status, 0) > rank.get(row.status, 0)
-        or status == "failed"
-        and row.status not in {"delivered", "read"}
-    ):
-        row.status, row.provider_id = status, item["id"]
-        row.error_code = "whatsapp_delivery_failed" if status == "failed" else ""
-        row.save(update_fields=["status", "provider_id", "error_code", "updated_at"])
 
 
 OWNER_CHANGES = {

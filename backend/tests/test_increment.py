@@ -5,12 +5,25 @@ from types import SimpleNamespace
 
 import pytest
 from asgiref.sync import sync_to_async
+from django.core.exceptions import ValidationError
 from django.db import connection, connections
 from django.test import Client
+from django.utils import timezone
 
 from datalayer.conversations import receive_message
 from datalayer.inventory import search_inventory
-from datalayer.models import Conversation, Execution, Message, Property, User
+from datalayer.inventory_metropolises import municipality_metropolis
+from datalayer.models import (
+    Closing,
+    Conversation,
+    Execution,
+    Message,
+    OfferClosure,
+    PhysicalProperty,
+    Property,
+    User,
+)
+from datalayer.public_inventory import project_cards
 from datalayer.schemas import SearchCriteria
 from harness.memory.context import build_messages
 from harness.runtime import attend
@@ -58,6 +71,155 @@ def browser():
 
 def post(client, path, payload, headers):
     return client.post(path, data=json.dumps(payload), content_type="application/json", **headers)
+
+
+def test_public_inventory_prioritizes_the_region_before_pagination():
+    def offer(state, city, price):
+        return Property.objects.create(
+            title=city, operation="sale", kind="house", state=state,
+            municipality=city, neighborhood="Centro", price=price, published=True,
+        ).pk
+
+    merida = offer("Yucatán", "Mérida", 100)
+    chihuahua = offer("Chihuahua", "Juárez", 200)
+    san_pedro = offer("Nuevo León", "San Pedro Garza García", 300)
+    tonala = offer("Jalisco", "Tonalá", 400)
+    zapopan = offer("Jalisco", "Zapopan", 500)
+    apodaca = offer("Nuevo León", "Apodaca", 600)
+    client = Client()
+
+    def listing(**filters):
+        response = client.get("/api/properties", filters)
+        assert response.status_code == 200
+        body = response.json()
+        return [row["id"] for row in body["results"]], body["total"], body["next_offset"]
+
+    assert listing() == ([merida, chihuahua, san_pedro], 6, 3)
+    assert listing(priority_region="guadalajara") == ([tonala, zapopan, merida], 6, 3)
+    assert listing(priority_region="monterrey") == ([san_pedro, apodaca, merida], 6, 3)
+    assert listing(priority_region="monterrey", offset=3) == ([chihuahua, tonala, zapopan], 6, None)
+    assert listing(priority_region="monterrey", municipality="Mérida") == ([merida], 1, None)
+    assert listing(metropolis="Zona metropolitana de Guadalajara") == ([tonala, zapopan], 2, None)
+    assert listing(metropolis="Zona metropolitana de Guadalajara", municipality="Zapopan") == ([zapopan], 1, None)
+    assert listing(metropolis="Zona metropolitana inexistente") == ([], 0, None)
+    assert client.get("/api/properties", {"priority_region": "torreon"}).status_code == 422
+
+
+def test_municipalities_track_public_availability_and_distinguish_states():
+    def offer(state, municipality, published=True, operation="sale"):
+        return Property.objects.create(
+            title=municipality, operation=operation, kind="house", state=state,
+            municipality=municipality, neighborhood="Centro", price=100, published=published,
+        )
+
+    primary = offer("Quintana Roo", "Benito Juárez")
+    old = offer("Quintana Roo", "Benito Juárez", operation="rent")
+    other = offer("Ciudad de México", "Benito Juárez")
+    torreon = offer("Coahuila", "Torreón", published=False)
+    withdrawn = offer("Aguascalientes", "Aguascalientes")
+    Property.objects.filter(pk=withdrawn.pk).update(withdrawn_at=timezone.now())
+    client = Client()
+
+    def locations():
+        response = client.get("/api/properties/municipalities")
+        assert response.status_code == 200
+        return [(row["municipality"], row["state"]) for row in response.json()]
+
+    assert locations() == [("Benito Juárez", "Ciudad de México"), ("Benito Juárez", "Quintana Roo")]
+    selected = client.get("/api/properties", {"municipality": "Benito Juárez", "state": "Ciudad de México"})
+    assert [row["id"] for row in selected.json()["results"]] == [other.pk]
+
+    Property.objects.filter(pk=primary.pk).update(published=False)
+    Property.objects.filter(pk=torreon.pk).update(published=True)
+    assert locations() == [
+        ("Benito Juárez", "Ciudad de México"), ("Benito Juárez", "Quintana Roo"), ("Torreón", "Coahuila"),
+    ]
+
+    closing = Closing.objects.create(
+        physical_property=PhysicalProperty.objects.create(),
+        offer=old, origin="current", author=User.objects.create_user("closing@example.invalid"),
+        status="confirmed",
+    )
+    OfferClosure.objects.create(
+        offer=old, period=old.commercialization_round, closing=closing, closed_at=timezone.now(),
+    )
+    assert locations() == [("Benito Juárez", "Ciudad de México"), ("Torreón", "Coahuila")]
+
+
+@pytest.mark.parametrize(
+    ("state", "municipality", "expected"),
+    [
+        ("Jalisco", "Zapopan", "Zona metropolitana de Guadalajara"),
+        ("Nuevo León", "San Pedro Garza Garcia", "Zona metropolitana de Monterrey"),
+        ("Nuevo León", "Apodaca", "Zona metropolitana de Monterrey"),
+        ("Coahuila", "Torreón", "Zona metropolitana de La Laguna"),
+        ("Durango", "Gómez Palacio", "Zona metropolitana de La Laguna"),
+        ("Ciudad de México", "Benito Juárez", "Zona metropolitana de la Ciudad de México"),
+        ("Quintana Roo", "Benito Juárez", "Zona metropolitana de Cancún"),
+        ("Jalisco", "Tapalpa", None),
+    ],
+)
+def test_municipality_metropolises_use_municipality_and_state(state, municipality, expected):
+    assert municipality_metropolis(state, municipality) == expected
+
+
+def test_property_types_track_public_availability_and_filter_equivalents():
+    def offer(kind, *, subtype="", published=True):
+        return Property.objects.create(
+            title=kind, operation="sale", kind=kind, subtype=subtype, municipality="Zapopan",
+            neighborhood="Centro", price=100, published=published,
+        )
+
+    condominium = offer("condominium")
+    lot = offer("land", subtype="Terreno comercial")
+    office = offer("office", published=False)
+    client = Client()
+
+    def types():
+        response = client.get("/api/properties/types")
+        assert response.status_code == 200
+        return {row["kind"] for row in response.json()}
+
+    assert types() == {"house", "condominium", "land", "commercial_land"}
+    assert client.get("/api/properties", {"kind": "house"}).json()["results"][0]["id"] == condominium.pk
+    assert client.get("/api/properties", {"kind": "commercial_land"}).json()["results"][0]["id"] == lot.pk
+
+    Property.objects.filter(pk=condominium.pk).update(withdrawn_at=timezone.now())
+    Property.objects.filter(pk=office.pk).update(published=True)
+    assert types() == {"land", "commercial_land", "office"}
+
+
+@pytest.mark.parametrize(
+    ("filters", "detail"),
+    [
+        ({"offset": -1}, "Página inválida"),
+        ({"offset": 10001}, "Página inválida"),
+        ({"metropolis": "x" * 161}, "Zona metropolitana inválida."),
+    ],
+)
+def test_public_inventory_rejects_invalid_pagination_and_metropolis(filters, detail):
+    response = Client().get("/api/properties", filters)
+    assert response.status_code == 422
+    assert response.json()["detail"] == detail
+
+
+def test_public_property_exposes_revision_for_map_lookup(home):
+    home.public_location = {"lookup": True, "approximate": True}
+    home.save(update_fields=["public_location", "updated_at"])
+    result = Client().get(f"/api/properties/{home.pk}").json()
+    assert result["public_revision"] == home.updated_at.isoformat()
+    assert result["public_location"] == home.public_location
+
+
+def test_public_cards_skip_a_listing_withdrawn_during_projection(home, monkeypatch):
+    def withdrawn(*args):
+        raise ValidationError("La oferta dejó de estar disponible.")
+
+    monkeypatch.setattr("datalayer.public_inventory.public_property", withdrawn)
+    cards = [{"id": home.pk}]
+    assert project_cards(cards) == []
+    with pytest.raises(ValidationError, match="dejó de estar disponible"):
+        project_cards(cards, skip_stale=False)
 
 
 def test_filters_unknowns_pagination_and_private_data(home):
@@ -126,6 +288,34 @@ def test_filters_unknowns_pagination_and_private_data(home):
     assert len(search_inventory(SearchCriteria(operation="sale"), 3)["results"]) == 1
 
 
+def test_catalog_can_request_six_properties_per_page():
+    offers = [
+        Property.objects.create(
+            title=f"PRUEBA · Página de catálogo {index}",
+            operation="sale",
+            kind="house",
+            municipality="Zapopan",
+            neighborhood="Centro",
+            price=1000000 + index,
+            published=True,
+        )
+        for index in range(7)
+    ]
+    client = Client()
+    path = "/api/properties?municipality=Zapopan"
+    default_page = client.get(path).json()
+    first_page = client.get(f"{path}&limit=6").json()
+    last_page = client.get(f"{path}&limit=6&offset=6").json()
+
+    assert len(default_page["results"]) == 3
+    assert default_page["next_offset"] == 3
+    assert [row["id"] for row in first_page["results"]] == [offer.pk for offer in offers[:6]]
+    assert first_page["next_offset"] == 6
+    assert [row["id"] for row in last_page["results"]] == [offers[6].pk]
+    assert last_page["next_offset"] is None
+    assert client.get(f"{path}&limit=7").status_code == 422
+
+
 def test_crm_public_projection_auth_and_publish(home):
     client, headers = browser()
     assert client.get("/api/crm/properties").status_code == 401
@@ -167,6 +357,10 @@ def test_message_isolation_deduplication_and_atomic_queue():
     assert post(client, "/api/conversations", {}, {}).status_code == 403
     conversation_id = post(client, "/api/conversations", {}, headers).json()["id"]
     payload = {"text": "Busco casa", "client_message_id": str(uuid.uuid4())}
+    blank = post(client, f"/api/conversations/{conversation_id}/messages", {**payload, "text": "  "}, headers)
+    assert blank.status_code == 422
+    assert blank.json()["detail"] == "Escribe un mensaje"
+    assert Message.objects.count() == 0 and queue_count() == 0
     assert (
         post(client, f"/api/conversations/{conversation_id}/messages", payload, headers).status_code
         == 200

@@ -34,8 +34,9 @@ async function open() {
   page.setDefaultTimeout(12_000);
   await page.goto("/#inventario");
   const inventory = page.locator("#inventario");
-  const municipality = inventory.getByLabel("Municipio");
-  await municipality.fill("Zapopan");
+  const location = inventory.getByRole("combobox", { name: "Ubicación" });
+  await location.fill("Zapopan");
+  await inventory.getByRole("option", { name: /^Zapopan/ }).click();
   return { page, inventory, cards: inventory.locator(".property-grid").getByRole("article"),
     operation: inventory.getByLabel("Operación"),
     search: inventory.getByRole("button", { name: /^Buscar/ }),
@@ -70,14 +71,14 @@ async function journey(id) {
       let first;
       const search_ms = await action(page, search, "sale", 0, async result => {
         expect(result.total).toBe(1000);
-        expect(result.next_offset).toBe(3);
+        expect(result.next_offset).toBe(6);
         first = result.results.map(item => item.title);
         await expect(cards.getByRole("heading")).toHaveText(first);
       });
-      const pagination_ms = await action(page, more, "sale", 3, async result => {
-        expect(result.next_offset).toBe(6);
+      const pagination_ms = await action(page, more, "sale", 6, async result => {
+        expect(result.next_offset).toBe(12);
         const titles = [...first, ...result.results.map(item => item.title)];
-        expect(new Set(titles).size).toBe(6);
+        expect(new Set(titles).size).toBe(12);
         await expect(cards.getByRole("heading")).toHaveText(titles);
       });
       await operation.selectOption("rent");

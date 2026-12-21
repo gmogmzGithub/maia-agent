@@ -1,35 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { api } from "@/shared/lib/api";
 import type { Property } from "@/shared/lib/api";
-import LocationMap from "@/shared/components/LocationMap";
 import PropertyVideo from "@/shared/components/PropertyVideo";
 import "@/shared/styles/capture.css";
 
 export default function PropertyExtras({ property }: { property: Property }) {
   const details = property.details || {};
-  const [resolved, setResolved] = useState<{
-    latitude?: number;
-    longitude?: number;
-    approximate?: boolean;
-  } | null>(null);
-  const published = property.public_location || {};
-  useEffect(() => {
-    let cancelled = false;
-    setResolved(null);
-    if (published.lookup)
-      void api<{ location: typeof resolved }>(
-        `/location/properties/${property.id}`,
-      )
-        .then((value) => {
-          if (!cancelled) setResolved(value.location);
-        })
-        .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [property.id, published.lookup]);
-  const location = published.lookup ? resolved || {} : published;
   const list = (key: string) =>
     Array.isArray(details[key])
       ? (details[key] as unknown[]).filter(
@@ -75,19 +50,6 @@ export default function PropertyExtras({ property }: { property: Property }) {
           </div>
         </>
       )}
-      {typeof location.latitude === "number" &&
-        typeof location.longitude === "number" && (
-          <>
-            <h2>
-              {location.approximate ? "Ubicación aproximada" : "Ubicación"}
-            </h2>
-            <LocationMap
-              latitude={location.latitude}
-              longitude={location.longitude}
-              approximate={!!location.approximate}
-            />
-          </>
-        )}
       {[
         ["plans", "Planos"],
         ["tours", "Recorridos 360°"],

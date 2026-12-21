@@ -62,6 +62,24 @@ def test_external_calendar_inspection_preserves_or_reviews_without_cancelling(se
     assert cal.deletes == 0
 
 
+def test_old_calendar_observation_cannot_mark_a_new_event_checked(setup):
+    visit, calendar = reserve(setup)
+    original_event = calendar.events[visit.google_id]
+
+    class ReplacedEvent(Calendar):
+        def event(self, key):
+            assert key == visit.google_id
+            type(visit).objects.filter(pk=visit.pk).update(
+                google_id="replacement", etag="replacement-version", checked_at=None,
+            )
+            return original_event
+
+    inspect_appointment(visit.pk, ReplacedEvent())
+    visit.refresh_from_db()
+    assert (visit.google_id, visit.status, visit.checked_at) == ("replacement", "confirmed", None)
+    assert not visit.operations.filter(action="external").exists()
+
+
 @pytest.mark.parametrize(
     "failure", ["invalid_rules", "malformed_result", "uncertain_result", "exhausted"]
 )

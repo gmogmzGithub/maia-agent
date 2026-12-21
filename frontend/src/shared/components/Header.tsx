@@ -5,10 +5,12 @@ import { useId, useRef, useState, type MouseEventHandler } from "react";
 
 export default function Header({
   crm = false,
+  onHomeClick,
   onPropertiesClick,
   className = "",
 }: {
   crm?: boolean;
+  onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
   onPropertiesClick?: MouseEventHandler<HTMLAnchorElement>;
   className?: string;
 }) {
@@ -17,6 +19,7 @@ export default function Header({
   const toggle = useRef<HTMLButtonElement>(null);
   return (
     <header
+      id="inicio"
       className={`site-header ${crm ? "" : "site-header-public"} ${className}`.trim()}
       onKeyDown={(event) => {
         if (event.key === "Escape" && menuOpen) {
@@ -25,7 +28,7 @@ export default function Header({
         }
       }}
     >
-      <Link href="/" className="brand" aria-label="Maia, inicio">
+      <Link href="/#inicio" onClick={onHomeClick} className="brand" aria-label="Maia, inicio">
         <svg
           width="28"
           height="30"
@@ -39,6 +42,7 @@ export default function Header({
             strokeWidth="2"
             strokeLinejoin="round"
           />
+          <path d="M10 16l4.5 2v10L10 26z" fill="currentColor" />
         </svg>
         <span>
           maia<span className="brand-dot">.</span>

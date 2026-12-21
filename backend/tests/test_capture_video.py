@@ -177,17 +177,18 @@ def test_private_s3_endpoint_streams_a_requested_range(owner, settings, s3):
 def test_cancel_during_transcode_keeps_previous_video_and_retires_objects(owner, s3):
     previous = "https://example.com/first"
     capture = captures.save_draft(owner, {"videos": [previous]}, uuid.uuid4(), 0)
+    attempt = uuid.uuid4()
     capture_video.upload(
         owner,
         capture.pk,
         capture.revision,
-        uuid.uuid4(),
+        attempt,
         SimpleUploadedFile("demo.mov", b"input"),
     )
 
     def transcode(source, output):
         assert source.read_bytes() == b"input"
-        capture_video.cancel(owner, capture.pk)
+        capture_video.cancel(owner, capture.pk, attempt)
         output.write_bytes(b"mp4")
 
     capture_video.maintain(transcode)
@@ -195,6 +196,18 @@ def test_cancel_during_transcode_keeps_previous_video_and_retires_objects(owner,
     assert capture.data["videos"] == [previous]
     assert capture_video.projection(capture)["url"] is None
     assert s3.objects == {}
+
+
+def test_repeated_cancellation_keeps_a_newer_upload_and_the_ready_video(owner, s3):
+    capture = Capture.objects.create(owner=owner)
+    previous = capture.videos.create(status="ready")
+    first, second = uuid.uuid4(), uuid.uuid4()
+    for attempt in (first, second):
+        capture_video.upload(owner, capture.pk, capture.revision, attempt, SimpleUploadedFile("demo.mp4", b"input"))
+        capture_video.cancel(owner, capture.pk, first)
+    assert capture.videos.get(pk=first).status == "removed"
+    assert capture.videos.get(pk=second).status == "pending"
+    assert capture_video.projection(capture)["url"] == capture_video.video_url(previous.pk)
 
 
 def test_transient_storage_error_leaves_the_attempt_pending_for_retry(owner, s3, monkeypatch):

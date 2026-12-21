@@ -1,5 +1,7 @@
 """Transactional attempts and durable outcomes of appointment operations."""
 
+import hashlib
+import uuid
 from datetime import timedelta
 
 from django.db import transaction
@@ -13,7 +15,7 @@ from datalayer.appointments import (
     validate_slot,
     visit_time,
 )
-from datalayer.models import AppointmentOperation, ProspectEvent
+from datalayer.models import Appointment, AppointmentOperation, ProspectEvent
 
 IN_PROGRESS = ("queued", "running", "verifying")
 BLOCKS_APPOINTMENT_CHANGES = (*IN_PROGRESS, "review")
@@ -168,6 +170,48 @@ def mark_sent(op):
     locked.save(update_fields=["sent_at", "google_id", "updated_at"])
     op.sent_at = locked.sent_at
     return True
+
+
+@transaction.atomic
+def apply_inspection(inspected, observation, *, observed_times=None):
+    booking_policy(lock=True)
+    appointment = (
+        Appointment.objects.select_for_update(of=("self",))
+        .select_related("connection")
+        .get(pk=inspected.pk)
+    )
+    if (
+        appointment.status != "confirmed"
+        or appointment.etag != inspected.etag
+        or appointment.google_id != inspected.google_id
+        or appointment.connection_id != inspected.connection_id
+        or appointment.connection_generation != inspected.connection_generation
+        or appointment.connection.generation != inspected.connection.generation
+        or appointment.operations.filter(status__in=BLOCKS_APPOINTMENT_CHANGES).exists()
+    ):
+        return
+    appointment.checked_at = timezone.now()
+    if observation.get("etag") == appointment.etag and observation.get("status") != "cancelled":
+        appointment.save(update_fields=["checked_at"])
+        return
+
+    appointment.status, appointment.observed = "review", observation
+    appointment.save(update_fields=["status", "observed", "checked_at", "updated_at"])
+    start, end = observed_times or (appointment.start, appointment.end)
+    AppointmentOperation.objects.create(
+        appointment=appointment,
+        request_id=uuid.uuid4(),
+        action="external",
+        status="review",
+        start=start,
+        end=end,
+        google_id=appointment.google_id,
+        error_code="external_change",
+    )
+    version = hashlib.sha256(str(observation.get("etag", "missing")).encode()).hexdigest()[:16]
+    notify_appointment(
+        appointment, f"external:{appointment.pk}:{version}", "Cambio externo detectado. Revisa la cita en el CRM."
+    )
 
 
 def recover_interrupted(operation_id, *, retire_job):

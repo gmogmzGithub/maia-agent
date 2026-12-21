@@ -148,6 +148,17 @@ class SearchResult(Schema):
     criteria: SearchCriteria
 
 
+class PublicMunicipality(Schema):
+    municipality: str
+    state: str
+    metropolis: str | None = None
+
+
+class PublicPropertyType(Schema):
+    kind: Kind
+    label: str
+
+
 class MessageInput(Schema):
     text: str = Field(min_length=1, max_length=10000)
     client_message_id: uuid.UUID

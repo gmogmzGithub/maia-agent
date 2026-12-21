@@ -353,6 +353,52 @@
               "type": "integer"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 3,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "priority_region",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "guadalajara",
+                    "monterrey"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority Region"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "metropolis",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metropolis"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -362,6 +408,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/properties/municipalities": {
+      "get": {
+        "operationId": "core_api_public_municipalities",
+        "summary": "Property Municipalities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicMunicipality"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/properties/types": {
+      "get": {
+        "operationId": "core_api_public_property_types",
+        "summary": "Property Types",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicPropertyType"
+                  },
+                  "title": "Response",
+                  "type": "array"
                 }
               }
             }
@@ -2744,6 +2836,74 @@
           "criteria"
         ],
         "title": "SearchResult",
+        "type": "object"
+      },
+      "PublicMunicipality": {
+        "properties": {
+          "municipality": {
+            "title": "Municipality",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "metropolis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metropolis"
+          }
+        },
+        "required": [
+          "municipality",
+          "state"
+        ],
+        "title": "PublicMunicipality",
+        "type": "object"
+      },
+      "PublicPropertyType": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "apartment",
+              "warehouse",
+              "house",
+              "condominium",
+              "mixed_house",
+              "duplex",
+              "building",
+              "orchard",
+              "urban_income",
+              "retail",
+              "mall_retail",
+              "industrial",
+              "office",
+              "country_house",
+              "ranch",
+              "land",
+              "commercial_land",
+              "industrial_land",
+              "villa"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PublicPropertyType",
         "type": "object"
       },
       "Characteristics": {

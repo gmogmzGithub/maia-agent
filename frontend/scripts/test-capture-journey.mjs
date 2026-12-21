@@ -66,6 +66,27 @@ const context = (
   data = { title: "latest" },
   draftId = "a",
 ) => ({ owner: account, capture, data, draftId });
+
+test("submit uses the saved revision and ignores a response for a previous draft", async () => {
+  const account = { ...owner, phone: "3312345678", phone_verified: true };
+  const sent = deferred();
+  const requests = [];
+  const h = journeyHarness(async (path, init) => {
+    requests.push([path, init?.body && JSON.parse(init.body)]);
+    if (path === "/capture/account") return { account };
+    if (path === "/capture/requests") return row("a", 2);
+    return sent.promise;
+  });
+  h.journey.update(context(account, row("a", 1)));
+  const result = h.journey.run(() => h.journey.submit(() => {}, () => assert.fail()));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests[2], ["/capture/requests/a", { action: "submit", revision: 2 }]);
+  h.journey.update(context(account, row("b", 1), {}, "b"));
+  sent.resolve(row("a", 3, "submitted"));
+  await result;
+  assert.deepEqual(h.changes.map((value) => value.id), ["a"]);
+  assert.equal(h.feedback.some(({ notice }) => notice?.includes("Recibimos")), false);
+});
 test("registration and verification resume the current draft once with fresh data and revision", async () => {
   const writes = [];
   const h = journeyHarness(async (_path, init) => {

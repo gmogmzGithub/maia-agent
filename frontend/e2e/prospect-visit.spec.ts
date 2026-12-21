@@ -124,7 +124,8 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
       const website = await prospect.newPage();
       website.setDefaultTimeout(10_000);
       await website.goto("/#inventario");
-      await website.getByLabel("Municipio").fill(municipality);
+      await website.getByRole("combobox", { name: "Ubicación" }).fill(municipality);
+      await website.getByRole("option", { name: `${municipality} Estado sin indicar`, exact: true }).click();
       await website.getByRole("button", { name: /^Buscar/ }).click();
       await website.getByRole("link", { name: title, exact: true }).click();
       await expect(website).toHaveURL(/\/propiedades\/\d+$/);
@@ -230,7 +231,16 @@ for (const { name, title, person, phone, account, municipality, connected, lostR
           const back = website.getByRole("button", { name: /Volver a la conversación/ });
           await expect(back).toBeVisible();
           await expect(website.getByText(/^Confirmada ·/)).toBeHidden();
+          await website.goBack();
+          await expect(website.getByText(/^Confirmada ·/)).toBeVisible();
+          await website.goForward();
+          await expect(back).toBeVisible();
           await back.click();
+          await expect(website.getByText(/^Confirmada ·/)).toBeVisible();
+          await website.getByRole("link", { name: "Maia, inicio" }).click();
+          await expect(website.getByRole("heading", { name: "¿Dónde te gustaría vivir?" })).toBeVisible();
+          await expect(website.getByText(/^Confirmada ·/)).toBeHidden();
+          await website.getByRole("button", { name: "Continuar conversación" }).click();
           await expect(website.getByText(/^Confirmada ·/)).toBeVisible();
           expect((await read(await prospect.request.get(channel))).appointments).toMatchObject([
             { id: appointment.id, status: "confirmed" },

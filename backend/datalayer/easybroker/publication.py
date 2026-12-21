@@ -32,7 +32,7 @@ def eligible_imports():
 
 
 def public_projection(prop, result):
-    from datalayer.public_inventory import public_inventory
+    from datalayer.public_offer_visibility import public_inventory
 
     if not public_inventory().filter(pk=prop.pk).exists():
         raise ValidationError("La oferta importada no está disponible para el público.")

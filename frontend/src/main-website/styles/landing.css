@@ -17,7 +17,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 64px 24px 110px;
+  padding: 64px 24px 152px;
   background:
     radial-gradient(
       ellipse 43% 46% at 52% 48%,
@@ -59,6 +59,17 @@
   font-size: 15px;
   color: #66798e;
   margin-bottom: 0;
+}
+
+.landing-chat[data-show-home-actions] > :not(.landing-intro, .chat-home-actions) {
+  display: none;
+}
+
+.chat-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 .landing-chat .chat-form {
@@ -161,6 +172,7 @@
 .explore-inventory {
   position: absolute;
   bottom: 28px;
+  max-width: calc(100% - 32px);
   display: flex;
   align-items: center;
   gap: 20px;
@@ -197,6 +209,25 @@
   background: #e8f1fc;
   font-size: 25px;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .explore-arrow > span {
+    animation: explore-arrow-down 1.8s ease-in-out 0.3s infinite;
+  }
+}
+
+@keyframes explore-arrow-down {
+  0%, 65%, 100% {
+    transform: translateY(0);
+  }
+  16% {
+    transform: translateY(-4px);
+  }
+  36% {
+    transform: translateY(5px);
+  }
+}
+
 .home-page .inventory-section {
   background: var(--paper);
   max-width: none;
@@ -220,6 +251,9 @@
   font-size: 13px;
 }
 .landing-chat .chat-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
   padding: 0 8px 12px;
   border-bottom: 1px solid #c5d7eb99;
 }
@@ -227,8 +261,16 @@
   font-size: 12px;
   color: #586e85;
 }
-.landing-chat .new-chat {
-  color: #47698f;
+.chat-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.chat-heading-actions .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #385e85;
 }
 .landing-chat .chat-messages {
   min-height: 160px;
@@ -321,7 +363,7 @@
   }
   .conversation-landing {
     min-height: calc(100svh - 76px);
-    padding: 48px 20px 100px;
+    padding: 48px 20px 148px;
     background-size: 180% 100%;
     background-position: center;
   }

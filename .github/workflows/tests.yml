@@ -84,6 +84,13 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Check generated HTTP contract
+        run: |
+          python -m pip install uv==0.9.5
+          bash scripts/check-openapi-contract.sh
       - name: Check frontend
         working-directory: frontend
         run: |

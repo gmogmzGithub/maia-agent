@@ -147,7 +147,7 @@ def reply(conversation, text, key):
 
 
 def apply_status(item):
-    from datalayer.owner_notices import apply_whatsapp_status
+    from datalayer.deliveries import apply_whatsapp_status
     apply_whatsapp_status(item)
     status = item.get("status")
     rank = {"sent": 1, "delivered": 2, "read": 3}
@@ -182,11 +182,9 @@ def apply_status(item):
         if status in {"delivered", "read"} and delivery.message_id and delivery.message.kind == "advisor_reply":
             Conversation.objects.filter(pk=delivery.conversation_id, revision=delivery.revision,
                                         human_requested=True).update(human_requested=False, human_requested_at=None, human_request_acknowledged=False)
-        from datalayer.models import FollowupAttempt
+        from datalayer.followups import sync_delivery_outcome
 
-        FollowupAttempt.objects.filter(delivery=delivery).update(
-            status=delivery.status, reason=delivery.error_code, updated_at=timezone.now()
-        )
+        sync_delivery_outcome(delivery)
 
 
 def process_event(event_id):

@@ -1,24 +1,52 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Header from "@/shared/components/Header";
 import Chat from "@/main-website/components/Chat";
 import Inventory from "@/main-website/components/Inventory";
+import { regionForLocation, type InventoryRegion } from "@/main-website/lib/inventory-regions";
 import "@/main-website/styles/landing.css";
 import "@/main-website/styles/chat-properties.css";
 import "@/main-website/styles/conversation-view.css";
 
+type ViewHash = "#inicio" | "#inventario" | "#conversacion";
+
 export default function Home() {
   const [hasConversation, setHasConversation] = useState(false);
-  const [inventoryView, setInventoryView] = useState(false);
+  const [viewHash, setViewHash] = useState("");
+  const [priorityRegion, setPriorityRegion] = useState<InventoryRegion | null>(null);
+  const [locationNotice, setLocationNotice] = useState("");
+  const locationRequest = useRef<Promise<InventoryRegion | null> | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const expanded = hasConversation && !inventoryView;
+  const inventoryView = viewHash === "#inventario";
+  const homeView = viewHash === "#inicio";
+  const expanded = hasConversation && !inventoryView && !homeView;
 
   useEffect(() => {
-    const readView = () => setInventoryView(window.location.hash === "#inventario");
+    if (!navigator.geolocation) return;
+    let active = true;
+    locationRequest.current ??= new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 7000 });
+    }).then(({ coords }) => regionForLocation(coords));
+    void locationRequest.current.then((region) => {
+      if (!active) return;
+      setPriorityRegion(region);
+      if (!region) setLocationNotice("Tu ciudad aún no tiene una zona prioritaria. Mostramos el inventario general.");
+    }).catch(() => {
+      // The general inventory is available while permission is pending or unavailable.
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const readView = () => setViewHash(window.location.hash);
     readView();
     window.addEventListener("hashchange", readView);
-    return () => window.removeEventListener("hashchange", readView);
+    window.addEventListener("popstate", readView);
+    return () => {
+      window.removeEventListener("hashchange", readView);
+      window.removeEventListener("popstate", readView);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,37 +93,53 @@ export default function Home() {
 
   useEffect(() => {
     if (inventoryView) document.getElementById("inventario")?.scrollIntoView();
-  }, [inventoryView]);
+    if (homeView) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [inventoryView, homeView]);
+
+  function navigateTo(hash: ViewHash) {
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    setViewHash(hash);
+  }
+
+  function navigateLink(event: MouseEvent<HTMLAnchorElement>, hash: ViewHash) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigateTo(hash);
+    if (hash === viewHash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }
+
+  function openInventory(event: MouseEvent<HTMLAnchorElement>) {
+    navigateLink(event, "#inventario");
+  }
 
   return (
     <div id="conversacion" ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
-      <Header onPropertiesClick={(event) => {
-        if (!hasConversation || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        setInventoryView(true);
-        window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#inventario`);
-      }} />
+      <Header onHomeClick={(event) => navigateLink(event, "#inicio")} onPropertiesClick={openInventory} />
       <main>
         <section hidden={hasConversation && inventoryView} className="conversation-landing" aria-label="Busca conversando con Maia">
-          <Chat onActivityChange={setHasConversation} />
-          <a hidden={hasConversation} href="#inventario" className="explore-inventory">
-            <span className="explore-label">
-              Explora todas las propiedades
-              <small>Desliza hacia abajo</small>
-            </span>
-            <span className="explore-arrow" aria-hidden="true">↓</span>
-          </a>
+          <Chat
+            homeView={homeView}
+            onActivityChange={setHasConversation}
+            onPropertiesClick={openInventory}
+            onOpenConversation={() => navigateTo("#conversacion")}
+          />
+          {!expanded && (
+            <a href="#inventario" onClick={openInventory} className="explore-inventory">
+              <span className="explore-label">
+                Explora todas las propiedades
+                <small>Desliza hacia abajo</small>
+              </span>
+              <span className="explore-arrow" aria-hidden="true"><span>↓</span></span>
+            </a>
+          )}
         </section>
         <div hidden={expanded}>
           {hasConversation && inventoryView && <div className="inventory-return">
-            <button className="button secondary" onClick={() => {
-              setInventoryView(false);
-              window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#conversacion`);
-            }}>
+            <button className="button secondary" onClick={() => navigateTo("#conversacion")}>
               ← Volver a la conversación
             </button>
           </div>}
-          <Inventory />
+          <Inventory priorityRegion={priorityRegion} locationNotice={locationNotice} />
         </div>
       </main>
       <footer hidden={expanded}>

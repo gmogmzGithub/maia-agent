@@ -63,6 +63,15 @@ Cada casilla corresponde a un resultado observable. Una casilla marcada enlaza l
 
 ## Intervención humana y pruebas con servicios reales
 
+Para verificar una copia restaurada, usa la bitácora independiente del ensayo y el directorio de archivos restaurado. Ejecuta el control con la configuración de PostgreSQL, Garage y Calendar de la instancia aislada.
+
+```sh
+PYTHON_DOTENV_DISABLED=1 uv run --directory backend python manage.py verify_restoration \
+  /ruta/bitacora.json --media-root /ruta/media-restaurada
+```
+
+El control comprueba revisiones, huellas y estados de conciliación sin reanudar trabajos ni enviar avisos. La aceptación F6 mantiene su verificación de infraestructura, cercado de la instancia anterior y efectos externos reales.
+
 Yo preparo los datos, ejecuto las verificaciones técnicas y registro los resultados. Estas casillas indican quién tiene que intervenir y en qué momento. Un proveedor pendiente deja libres los demás bloques.
 
 - [ ] **Captación por Telegram y correo · En pausa por decisión de Guillermo.** Antes de enviar la solicitud nueva, Guillermo autoriza los destinos. Tras «Solo aprobar», el propietario abre y acepta en su sesión. Antes de publicar, el asesor confirma exactamente un Telegram de «Exclusividad aceptada» y abre el enlace con su sesión. El propietario comprueba el correo, PDF y enlace. Yo verifico versión, permisos, catálogo e historial. Usar una propiedad nueva y conservar «Casa con patio». [Guion](../design/pendientes-antes-rc.md#recorrido-real-de-captación-en-pausa)
