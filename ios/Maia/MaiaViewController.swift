@@ -28,7 +28,13 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        webView.backgroundColor = background
+        if #available(iOS 26.0, *) {
+            webView.isOpaque = false
+            webView.backgroundColor = .clear
+            webView.underPageBackgroundColor = .clear
+        } else {
+            webView.backgroundColor = background
+        }
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         historyObservation = webView.observe(\.canGoBack, options: [.initial, .new]) {
@@ -100,9 +106,9 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
                 const style = existing || document.createElement('style');
                 style.id = id;
                 style.textContent = `
-                    html:has(.conversation-active), body:has(.conversation-active) {
-                        background-color: #fafbfe;
-                        overscroll-behavior-y: none;
+                    html:has(.conversation-active), html body:has(.conversation-active) {
+                        background-color: transparent;
+                        overscroll-behavior-y: auto;
                     }
                 ` + (\(topInset) > 0 ? `
                     html:not(:has(.conversation-active)) .site-header.site-header-public {
