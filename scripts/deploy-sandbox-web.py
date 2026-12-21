@@ -41,7 +41,10 @@ def installed():
 
 
 def get(base, path):
-    request = Request(f"{base}{path}", headers={"Cache-Control": "no-cache"})
+    request = Request(
+        f"{base}{path}",
+        headers={"Cache-Control": "no-cache", "User-Agent": "MaiaSandboxSmoke/1.0"},
+    )
     with urlopen(request, timeout=4) as response:
         return response.read()
 
