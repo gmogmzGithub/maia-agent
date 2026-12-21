@@ -90,7 +90,8 @@ def correct(request, message_id: int, data: TopicCorrection):
     fact.topics = sorted(set(data.topics))
     if "reply_topics" in fact.detail:
         fact.detail["responses"] = response_types(
-            fact.topics, fact.detail["reply_topics"], fact.detail["reply_question"]
+            fact.topics, fact.detail["reply_topics"], fact.detail["reply_question"],
+            fact.detail.get("reply_handoff", False),
         )
     fact.corrected = True
     fact.save(update_fields=["topics", "corrected", "detail"])

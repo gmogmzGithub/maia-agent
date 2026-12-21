@@ -246,9 +246,12 @@ def relevant_threads(conversation):
 
 
 
-def response_types(topics, reply_topics, question):
+def response_types(topics, reply_topics, question, handoff=False):
     return {
-        topic: ("aclaracion" if question else "directa")
-        if topic in reply_topics or topic == "otro" else "pendiente"
+        topic: (
+            ("aclaracion" if question else "directa")
+            if topic in reply_topics or topic == "otro"
+            else "derivacion" if handoff else "pendiente"
+        )
         for topic in topics
     }

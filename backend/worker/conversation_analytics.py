@@ -198,11 +198,16 @@ def resolve_waits(reply, message, end):
         for question in pending:
             if question.classified_at is None:
                 continue
+            clarification = message.text.rstrip().endswith("?")
+            handoff = earlier.filter(
+                kind="solicitud_humana", occurred_at__gte=question.occurred_at
+            ).exists()
             question.detail["responses"] = response_types(
-                question.topics, reply.topics, message.text.rstrip().endswith("?")
+                question.topics, reply.topics, clarification, handoff
             )
             question.detail["reply_topics"] = reply.topics
-            question.detail["reply_question"] = message.text.rstrip().endswith("?")
+            question.detail["reply_question"] = clarification
+            question.detail["reply_handoff"] = handoff
             question.save(update_fields=["detail"])
     if reply.detail["author"] != "asesor":
         return
