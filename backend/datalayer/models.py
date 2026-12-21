@@ -233,6 +233,10 @@ class Conversation(models.Model):
         ]
 
 
+def message_timestamp():
+    return timezone.now()
+
+
 class Message(models.Model):
     conversation = models.ForeignKey(
         Conversation, on_delete=models.CASCADE, related_name="messages"
@@ -248,7 +252,7 @@ class Message(models.Model):
     presentation = models.JSONField(null=True, blank=True)
     continuity = models.JSONField(null=True, blank=True)
     is_error = models.BooleanField(default=False)
-    created_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(default=message_timestamp)
 
     @transaction.atomic
     def save(self, *args, **kwargs):
