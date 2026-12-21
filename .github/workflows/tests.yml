@@ -69,7 +69,7 @@ jobs:
 
   browser:
     name: Frontend and browser journeys
-    # Playwright 1.58.2 ships Chromium dependencies for Ubuntu 24.04.
+    # Playwright 1.58.2 ships Chromium and WebKit dependencies for Ubuntu 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -97,19 +97,25 @@ jobs:
           pnpm test
           pnpm typecheck
           pnpm build
-      - name: Install Chromium for browser tests
+      - name: Install Chromium and WebKit for browser tests
         working-directory: frontend
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium webkit
       - name: Run isolated browser journeys
         id: journeys
         timeout-minutes: 20
         env:
           MAIA_E2E_VIDEO: "1"
         run: bash scripts/test-capture-browser.sh --reporter=list
+      - name: Run iPhone journeys in mobile WebKit
+        id: iphone_journeys
+        timeout-minutes: 5
+        env:
+          MAIA_E2E_DEVICE: iphone
+        run: bash scripts/test-capture-browser.sh --browser=webkit --reporter=list --output=test-results/iphone e2e/iphone-shell.spec.ts e2e/chat-location-and-contact.spec.ts
       - name: Check capture delivery after worker termination
         run: bash scripts/test-worker-recovery.sh
       - name: Save browser failure traces
-        if: ${{ !cancelled() && steps.journeys.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.journeys.outcome == 'failure' || steps.iphone_journeys.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: browser-journey-traces
