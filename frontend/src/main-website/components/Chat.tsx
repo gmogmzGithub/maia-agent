@@ -39,13 +39,15 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
   }, [conversation?.messages.length]);
   function send(e: React.FormEvent) {
     e.preventDefault();
-    if (homeView && text.trim() && !sending && available === true) onOpenConversation();
+    if (!text.trim() || sending || available !== true) return;
+    onOpenConversation();
     void sendMessage(text);
   }
 
   const hasMessages = !!conversation && (!!conversation.messages.length || conversation.processing || conversation.has_interest);
+  const active = hasMessages || sending || canRetry;
   const showHomeActions = homeView && hasMessages;
-  useEffect(() => onActivityChange(hasMessages), [hasMessages, onActivityChange]);
+  useEffect(() => onActivityChange(active), [active, onActivityChange]);
   const searchSuggestion = useSearchSuggestion(!hasMessages && text.length === 0);
   return (
     <div
@@ -189,7 +191,7 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
           ↑
         </button>
       </form>
-      {!hasMessages && (
+      {!active && (
         <div className="suggestions landing-suggestions">
           {[
             ["⌂", "Una casa en renta en Zapopan"],

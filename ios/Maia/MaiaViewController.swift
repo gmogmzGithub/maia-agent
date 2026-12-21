@@ -99,15 +99,38 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
                 const existing = document.getElementById(id);
                 const style = existing || document.createElement('style');
                 style.id = id;
-                style.textContent = \(topInset) > 0 ? `
-                    html .site-header.site-header-public { padding-top: \(topInset + 8)px !important; }
+                style.textContent = `
+                    html:has(.conversation-active), body:has(.conversation-active) {
+                        background-color: #fafbfe;
+                        overscroll-behavior-y: none;
+                    }
+                ` + (\(topInset) > 0 ? `
+                    html:not(:has(.conversation-active)) .site-header.site-header-public {
+                        padding-top: \(topInset + 8)px !important;
+                    }
                     @media (max-width: 740px) {
                         .home-page:not(.conversation-active) .conversation-landing {
                             min-height: calc(100svh - 76px - \(topInset + 8)px);
                         }
                     }
-                ` : '';
-                if (!existing) document.head.append(style);
+                ` : '');
+                if (existing) return;
+                document.head.append(style);
+
+                // Keep first-message navigation working while the sandbox still serves an older website.
+                document.addEventListener('submit', event => {
+                    const form = event.target;
+                    if (location.hash !== '#inventario' || !form.matches('.landing-chat .chat-form') ||
+                        !form.querySelector('button[type=submit]:enabled') ||
+                        !form.querySelector('textarea')?.value.trim()) return;
+
+                    setTimeout(() => {
+                        if (location.hash !== '#inventario') return;
+                        history.pushState(null, '', '#conversacion');
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                    }, 0);
+                }, true);
             })();
             """, completionHandler: nil)
     }

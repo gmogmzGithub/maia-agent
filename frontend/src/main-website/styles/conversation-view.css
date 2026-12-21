@@ -1,6 +1,11 @@
 .home-page [hidden] {
   display: none !important;
 }
+html:has(.conversation-active),
+body:has(.conversation-active) {
+  background-color: #fafbfe;
+  overscroll-behavior-y: none;
+}
 .conversation-active {
   position: fixed;
   top: var(--conversation-top, 0px);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import Header from "@/shared/components/Header";
 import Chat from "@/main-website/components/Chat";
 import Inventory from "@/main-website/components/Inventory";
@@ -64,9 +64,10 @@ export default function Home() {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const page = root.current;
     if (!expanded || !page) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
     const viewport = window.visualViewport;
     const keepFieldVisible = () => {
       if (!page.hasAttribute("data-keyboard-open")) return;
@@ -137,7 +138,9 @@ export default function Home() {
             homeView={homeView}
             onActivityChange={setHasConversation}
             onPropertiesClick={openInventory}
-            onOpenConversation={() => navigateTo("#conversacion")}
+            onOpenConversation={() => {
+              if (!expanded) navigateTo("#conversacion");
+            }}
           />
           {!expanded && (
             <a href="#inventario" onClick={openInventory} className="explore-inventory">
