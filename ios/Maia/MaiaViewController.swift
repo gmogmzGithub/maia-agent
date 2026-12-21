@@ -8,6 +8,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         let preferences = UserDefaults.standard
         let value = ProcessInfo.processInfo.environment[developmentOriginKey]
             ?? preferences.string(forKey: developmentOriginKey)
+            ?? Bundle.main.object(forInfoDictionaryKey: "MaiaDevelopmentOrigin") as? String
         if let value,
            let origin = URL(string: value), origin.scheme == "https", origin.host != nil {
             preferences.set(value, forKey: developmentOriginKey)

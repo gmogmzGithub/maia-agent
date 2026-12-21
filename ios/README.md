@@ -21,7 +21,7 @@ Si la instalación usa varios archivos Compose, conserva sus opciones `-f`. El b
 3. Conecta y desbloquea el iPhone. Acepta **Confiar** y activa **Modo de desarrollador** si el dispositivo lo solicita.
 4. Elige el iPhone como destino del esquema **Maia** y presiona **⌘R**.
 
-Una compilación Debug puede usar un sandbox HTTPS de preproducción mediante `MAIA_DEVELOPMENT_ORIGIN` en el entorno de lanzamiento. Las compilaciones de distribución usan el dominio público.
+Una compilación Debug puede usar un entorno HTTPS de preproducción mediante `MAIA_DEVELOPMENT_ORIGIN` en la configuración de Xcode o en el entorno de lanzamiento. Las compilaciones de distribución usan el dominio público.
 
 Requiere iOS 17 o posterior. Si Xcode muestra **PLA Update available**, el titular debe revisar el acuerdo en su cuenta de Apple Developer antes de generar el perfil de firma. [Ayuda de Apple](https://developer.apple.com/help/account/access/resolving-access-issues)
 
