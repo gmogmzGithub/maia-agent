@@ -45,7 +45,7 @@ test("restore before recording property interest; preserve draft and suppress si
   session.setText("Un borrador que quiero conservar");
   const starting = session.start("3", () => { consumed++; });
   await tick();
-  await session.send("Otro clic", false, 4);
+  await session.expressInterest(4, "Otro inmueble");
   assert.equal(calls.length, 2);
   assert.equal(calls[0].path, "/conversations/one");
   assert.equal(calls[1].path, "/conversations/one/messages");
@@ -74,6 +74,31 @@ test("retry reuses message identity and does not create a second conversation", 
   assert.equal(posts[0].init?.body, posts[1].init?.body);
   assert.equal(calls.filter((call) => call.path === "/conversations").length, 1);
   assert.equal(session.snapshot().text, "");
+  assert.equal(session.snapshot().canRetry, false);
+  session.stop();
+});
+
+test("interest from a reply keeps the title, draft and retry identity", async () => {
+  let attempts = 0;
+  const { session, calls } = setup(async (path) => {
+    if (path.endsWith("/messages") && ++attempts === 1) throw new Error("Connection lost");
+    return conversation();
+  }, "one");
+  await session.start(null, () => {});
+  const draft = "Me interesa Casa con patio. ¿Me puedes dar más información?";
+  session.setText(draft);
+  await session.expressInterest(7, "Casa con patio");
+  assert.equal(session.snapshot().canRetry, true);
+  session.retry();
+  await tick();
+
+  const posts = calls.filter((call) => call.path.endsWith("/messages"));
+  assert.equal(posts.length, 2);
+  assert.deepEqual(JSON.parse(String(posts[0].init?.body)), {
+    text: draft, client_message_id: "message-1", property_id: 7,
+  });
+  assert.equal(posts[1].init?.body, posts[0].init?.body);
+  assert.equal(session.snapshot().text, draft);
   assert.equal(session.snapshot().canRetry, false);
   session.stop();
 });

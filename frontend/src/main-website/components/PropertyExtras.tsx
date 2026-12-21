@@ -1,7 +1,7 @@
 "use client";
 import type { Property } from "@/shared/lib/api";
 import PropertyVideo from "@/shared/components/PropertyVideo";
-import "@/shared/styles/capture.css";
+import "@/shared/styles/property-amenities.css";
 
 export default function PropertyExtras({ property }: { property: Property }) {
   const details = property.details || {};
@@ -43,7 +43,7 @@ export default function PropertyExtras({ property }: { property: Property }) {
       {!!list("amenities").length && (
         <>
           <h2>Comodidades</h2>
-          <div className="capture-amenities">
+          <div className="property-amenities">
             {list("amenities").map((x) => (
               <span key={x}>✓ {x}</span>
             ))}

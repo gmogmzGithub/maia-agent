@@ -3,6 +3,8 @@ import Header from "@/shared/components/Header";
 import PropertyCard from "@/shared/components/PropertyCard";
 import { searchPublicInventory } from "@/main-website/lib/public-inventory";
 
+export const metadata = { title: "Casas en Zapopan" };
+
 export default async function ZapopanHouses({
   searchParams,
 }: {

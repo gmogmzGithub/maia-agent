@@ -1,20 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { labels, money, type Criteria, type Property } from "@/shared/lib/api";
+import { publicOfferFacts, publicOfferOperation, publicOfferPrice } from "@/shared/lib/public-offer";
+import { propertyPath } from "@/shared/lib/site-routes";
+import { propertyInterestHref } from "@/shared/lib/website-navigation";
+import Link, { SiteAnchor } from "@/shared/components/SiteLink";
+import type { MouseEvent } from "react";
+import PublicPhoto from "@/shared/components/PublicPhoto";
+import { labels, type Criteria, type Property } from "@/shared/lib/api";
+import "@/shared/styles/property-card.css";
 
 export function PropertyPhoto({ property }: { property: Property }) {
-  const [failed, setFailed] = useState(false);
   return (
     <div className={`property-photo photo-${property.kind}`}>
-      {property.photos[0] && !failed ? (
-        <img
-          src={property.photos[0]}
-          alt={property.title}
-          onError={() => setFailed(true)}
-        />
-      ) : (
+      <PublicPhoto src={property.photos[0]} alt={property.title} fallback={
         <div className="photo-placeholder">
           <svg
             width="90"
@@ -32,9 +30,9 @@ export function PropertyPhoto({ property }: { property: Property }) {
           </svg>
           <span>Fotografía por agregar</span>
         </div>
-      )}
+      } />
       <span className="photo-badge">
-        {property.is_presale ? "Preventa" : labels[property.operation]}
+        {publicOfferOperation(property).badge}
       </span>
     </div>
   );
@@ -42,17 +40,21 @@ export function PropertyPhoto({ property }: { property: Property }) {
 
 export default function PropertyCard({
   property,
-  compact = false,
+  variant = "standard",
   criteria = { verified_only: false },
   onInterest,
+  onInterestLink,
   interestDisabled = false,
 }: {
   property: Property;
-  compact?: boolean;
+  variant?: "standard" | "editorial" | "compact";
   criteria?: Criteria;
   onInterest?: (property: Property) => void;
+  onInterestLink?: (event: MouseEvent<HTMLAnchorElement>, propertyId: number) => void;
   interestDisabled?: boolean;
 }) {
+  const compact = variant === "compact";
+  const price = publicOfferPrice(property, "card");
   const names = {
     bedrooms: "recámaras",
     bathrooms: "baños",
@@ -90,10 +92,10 @@ export default function PropertyCard({
     .slice(0, 3);
   return (
     <article
-      className={`property-card${compact ? " property-card-compact" : ""}`}
+      className={`property-card${variant === "standard" ? "" : ` property-card-${variant}`}`}
     >
       <Link
-        href={`/propiedades/${property.id}`}
+        href={propertyPath(property.id)}
         className="photo-link"
         aria-label={`Ver ${property.title}`}
       >
@@ -104,14 +106,14 @@ export default function PropertyCard({
           {labels[property.kind]} · {property.municipality}
         </p>
         <h3>
-          <Link href={`/propiedades/${property.id}`}>{property.title}</Link>
+          <Link href={propertyPath(property.id)}>{property.title}</Link>
         </h3>
         <p className="property-zone">{property.neighborhood}</p>
         <div className="property-price">
-          {money(property.price, property.currency || "MXN")}{" "}
+          {price.amount}{" "}
           <span>
-            {property.price !== null ? property.currency : ""}
-            {property.price !== null && property.operation === "rent" ? " / mes" : ""}
+            {price.currency}
+            {price.monthly ? " / mes" : ""}
           </span>
         </div>
         {compact ? (
@@ -122,17 +124,8 @@ export default function PropertyCard({
           </div>
         ) : (
           <div className="property-specs">
-            {property.bedrooms !== null && (
-              <span>{property.bedrooms} rec.</span>
-            )}
-            {property.bathrooms !== null && (
-              <span>{property.bathrooms} baños</span>
-            )}
-            {property.parking !== null && (
-              <span>{property.parking} estac.</span>
-            )}
-            {property.area_m2 !== null && (
-              <span>{Number(property.area_m2)} m²</span>
+            {publicOfferFacts(property).map(({ key, short, value }) =>
+              value === null ? null : <span key={key}>{Number(value)} {short}</span>
             )}
           </div>
         )}
@@ -147,7 +140,7 @@ export default function PropertyCard({
             {property.unconfirmed.map((k) => labels[k] ?? k).join(", ")}
           </p>
         )}
-        <Link href={`/propiedades/${property.id}`} className="text-link">
+        <Link href={propertyPath(property.id)} className="text-link">
           Ver propiedad <span aria-hidden="true">↗</span>
         </Link>
         {onInterest ? (
@@ -160,12 +153,13 @@ export default function PropertyCard({
             Me interesa
           </button>
         ) : (
-          <a
-            href={`/?propiedad=${property.id}#conversacion`}
+          <SiteAnchor
+            href={propertyInterestHref(property.id)}
+            onClick={onInterestLink && ((event) => onInterestLink(event, property.id))}
             className="button secondary property-interest"
           >
             Me interesa
-          </a>
+          </SiteAnchor>
         )}
       </div>
     </article>

@@ -266,3 +266,19 @@ _Avoid_: Publicación como nombre de todo el trámite, aceptación implícita de
 **Recorrido del prospecto**:
 Atención de una persona desde su búsqueda de inmueble hasta el contacto, la coordinación de citas y la intervención del equipo cuando corresponda. Explorar inmuebles no implica registrar su identidad ni autorizar seguimiento.
 _Avoid_: Registro obligatorio para explorar, permiso de seguimiento inferido de una consulta
+
+**Archivo de conversaciones**:
+Historial de todas las conversaciones atendidas por Maia o por el equipo a través de la aplicación. Solo los administradores pueden consultar el texto completo en el archivo para analizar qué se preguntó, quién respondió y cómo continuó la atención.
+_Avoid_: Historial exclusivo de respuestas de Maia
+
+**Espera de respuesta**:
+Tiempo desde el primer mensaje pendiente de la persona hasta la respuesta visible en la web o enviada por WhatsApp. Los mensajes adicionales previos a la respuesta conservan el inicio de la espera.
+_Avoid_: Tiempo desde el último mensaje
+
+**Espera de atención humana**:
+Tiempo desde la solicitud de atención humana hasta la primera respuesta de un asesor. Si cambia el responsable, cada asesor acumula el tramo durante el que tuvo el caso.
+_Avoid_: Tiempo hasta la asignación del caso
+
+**Espera sin asignar**:
+Parte de la espera de atención humana durante la cual ningún asesor tiene asignado el caso. Cuenta en la espera total de la persona.
+_Avoid_: Tiempo de respuesta de un asesor

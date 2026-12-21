@@ -69,6 +69,30 @@ def latest_reply(conversation):
     return visible_messages(conversation).filter(role="assistant").last()
 
 
+def property_to_show_again(conversation, latest, previous):
+    if (
+        conversation.channel != "website" or not latest or not previous or previous.is_error
+        or latest.kind != "text" or not re.fullmatch(r"a\s+ver", latest.text.strip(" .,!¿?¡").casefold())
+        or conversation.revision != conversation.answered_revision + 1
+        or (previous.continuity or {}).get("pending")
+    ):
+        return None
+    shown = displayed_property_order(previous)
+    if shown:
+        return shown[0] if len(shown) == 1 else None
+    revision = (previous.continuity or {}).get("revision")
+    if revision != conversation.answered_revision:
+        return None
+    events = conversation.executions.filter(
+        revision=revision, purpose="conversation", status="completed",
+    ).order_by("-pk").values_list("tool_events", flat=True).first() or []
+    ids = next((
+        event.get("property_ids", []) for event in reversed(events)
+        if event.get("tool") == "search_properties" and event.get("outcome") == "ok"
+    ), [])
+    return ids[0] if len(ids) == 1 else None
+
+
 def read_memory(conversation):
     """Read under the caller's turn lock; preserve channel and session scope."""
     from datalayer.public_history import conversation_sources, project_messages, versions
@@ -134,9 +158,11 @@ def read_memory(conversation):
         "shown_property_ids": shown_property_ids,
         "interest_action": interest_cards[0] if interest_cards else None,
         "referenced_properties": references,
+        "property_to_show_again": property_to_show_again(conversation, latest, previous),
         "property_selection_needed": selection_needed,
         "name_requested": conversation.name_requested,
         "criteria": conversation.criteria,
+        "location_region": conversation.location_region or None,
         "contact_registered": contact_verified(conversation),
         "interest_expressed": conversation.interest_expressed,
         "contact_name": conversation.contact_name

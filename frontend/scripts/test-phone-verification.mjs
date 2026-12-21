@@ -176,7 +176,9 @@ test("Revisión invites verification, allows saving a draft and waits for explic
   const ownerDraft = load("src/main-website/lib/owner-draft.ts");
   const ownerPhone = load("src/main-website/components/OwnerPhone.tsx", { "./PhoneVerification": { default: PhoneVerification } });
   const inactive = { default: () => null };
+  const routes = load("src/shared/lib/site-routes.ts", { "../../../website-routes.json": { default: require("../website-routes.json") } });
   const OwnerCapture = load("src/main-website/pages/OwnerCapture.tsx", {
+    "@/shared/lib/site-routes": routes,
     "@/shared/hooks/useLiveRefresh": load("src/shared/hooks/useLiveRefresh.ts"),
     "@/shared/components/LiveStatus": load("src/shared/components/LiveStatus.tsx"),
     "@/main-website/components/OwnerPhone": ownerPhone,
@@ -191,7 +193,9 @@ test("Revisión invites verification, allows saving a draft and waits for explic
       useCaptureUploads: () => ({ running: false, unfinished: false, items: [], queue: {}, confirmDiscard: () => true }),
     },
     "@/shared/styles/capture.css": {},
+    "@/shared/styles/property-amenities.css": {},
     "@/shared/components/Header": inactive,
+    "@/shared/components/SiteLink": load("src/shared/components/SiteLink.tsx", { "@/shared/lib/site-routes": routes }),
     "@/shared/components/MoneyInput": inactive,
     "@/shared/components/DescriptionSuggestion": inactive,
     "@/shared/components/LocationFields": inactive,

@@ -15,6 +15,7 @@ import type { ApiIssue } from "@/shared/lib/api-errors";
 import {
   FormFeedback,
   type FeedbackSnapshot,
+  type RecoveryAction,
 } from "@/shared/lib/form-feedback";
 
 const Feedback = createContext<FormFeedback | null>(null);
@@ -30,6 +31,22 @@ function textOf(node: ReactNode): string {
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function RecoveryButton({
+  action,
+  className,
+  onAction = action.run,
+}: {
+  action: RecoveryAction;
+  className?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <button type="button" className={className} disabled={action.disabled} onClick={onAction}>
+      {action.label}
+    </button>
+  );
 }
 
 export function ErrorFeedbackProvider({ children }: { children: ReactNode }) {
@@ -48,9 +65,9 @@ export function ErrorFeedbackProvider({ children }: { children: ReactNode }) {
       if (!dialog.current?.open) dialog.current?.showModal();
     } else dialog.current?.close();
   }, [snapshot]);
-  const close = (target?: HTMLElement, retry?: () => void) => {
+  const close = (target?: HTMLElement, recovery?: RecoveryAction) => {
     dialog.current?.close();
-    feedback?.dismiss(target, retry);
+    feedback?.dismiss(target, recovery);
   };
   const target = snapshot.issues.find(
     (issue) => issue.target?.isConnected,
@@ -104,14 +121,12 @@ export function ErrorFeedbackProvider({ children }: { children: ReactNode }) {
           >
             {target ? "Ir al campo" : "Entendido"}
           </button>
-          {snapshot.retry && (
-            <button
-              type="button"
+          {snapshot.recovery && (
+            <RecoveryButton
+              action={snapshot.recovery}
               className="button secondary"
-              onClick={() => close(undefined, snapshot.retry)}
-            >
-              Reintentar
-            </button>
+              onAction={() => close(undefined, snapshot.recovery)}
+            />
           )}
         </div>
       </dialog>
@@ -124,19 +139,24 @@ export default function ErrorNotice({
   issues,
   fields = {},
   target,
-  retry,
+  recovery = [],
+  showRecovery = true,
 }: {
   children: ReactNode;
   issues?: ApiIssue[];
   fields?: Record<string, string>;
   target?: string;
-  retry?: () => void;
+  recovery?: readonly RecoveryAction[];
+  showRecovery?: boolean;
 }) {
   const feedback = useContext(Feedback);
   const source = useId();
   const root = useRef<HTMLDivElement>(null);
-  const retryRef = useRef(retry);
-  retryRef.current = retry;
+  const primaryRecovery = recovery[0];
+  const recoveryLabel = primaryRecovery?.label;
+  const recoveryDisabled = primaryRecovery?.disabled;
+  const recoveryRef = useRef(primaryRecovery);
+  recoveryRef.current = primaryRecovery;
   const message = textOf(children);
   const issueKey = JSON.stringify(
     issues?.length
@@ -162,13 +182,25 @@ export default function ErrorNotice({
       failures,
       scope,
       JSON.parse(fieldKey),
-      retryRef.current ? () => retryRef.current?.() : undefined,
     );
     return () => feedback.clear(source);
   }, [feedback, source, issueKey, fieldKey]);
+  useEffect(() => {
+    feedback?.updateRecovery(source, recoveryLabel ? {
+      label: recoveryLabel,
+      disabled: recoveryDisabled,
+      run: () => {
+        const current = recoveryRef.current;
+        if (current?.label === recoveryLabel && !current.disabled) current.run();
+      },
+    } : undefined);
+  }, [feedback, source, issueKey, fieldKey, recoveryLabel, recoveryDisabled]);
   return (
     <div ref={root} className="notice error">
       {children}
+      {showRecovery && recovery.map((action) => (
+        <span key={action.label}>{" "}<RecoveryButton action={action} className="link-button" /></span>
+      ))}
     </div>
   );
 }

@@ -7,8 +7,24 @@ import {JSDOM} from 'jsdom';
 const require=createRequire(import.meta.url),dom=new JSDOM('<main></main>',{url:'https://example.test'});
 globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const React=require('react'),{act}=React,{createRoot}=await import('react-dom/client');
-const requests=[];let rejection=null;const module=new Module('pending.cjs');module.require=id=>id==='@/shared/lib/api'?{api:async(path,options)=>{requests.push({path,options});if(rejection)throw rejection;}}:require(id);module._compile(ts.transpileModule(readFileSync('src/crm/components/PendingWork.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,'pending.cjs');
-const Pending=module.exports.default;
+const requests = [];
+let rejection = null;
+function load(path, imports = {}) {
+  const runtime = new Module(path);
+  runtime.require = id => id in imports ? imports[id] : require(id);
+  const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX };
+  runtime._compile(ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions }).outputText, path);
+  return runtime.exports;
+}
+const Pending = load('src/crm/components/PendingWork.tsx', {
+  '@/shared/components/SiteLink': load('src/shared/components/SiteLink.tsx', {
+    '@/shared/lib/site-routes': load('src/shared/lib/site-routes.ts', { "../../../website-routes.json": { default: require("../website-routes.json") } }),
+  }),
+  '@/shared/lib/api': { api: async (path, options) => {
+    requests.push({ path, options });
+    if (rejection) throw rejection;
+  } },
+}).default;
 after(()=>dom.window.close());
 test('pending work shows responsibility, waiting time and direct record action; disappears only when server predicate resolves',async()=>{
  const root=createRoot(document.querySelector('main'));

@@ -1,10 +1,13 @@
 import type { Conversation } from "../../shared/lib/api";
+import type { components } from "../../shared/lib/api-schema";
 
-type Submission = { text: string; id: string; clearDraft: boolean; propertyId?: number };
+type InventoryRegion = NonNullable<components["schemas"]["MessageInput"]["location_region"]>;
+type Submission = { text: string; id: string; clearDraft: boolean; propertyId?: number; locationRegion?: InventoryRegion | null };
 type Restoration = { propertyId: string | null; consumeProperty: () => void };
 export type ConversationIO = {
   request: <T>(path: string, init?: RequestInit) => Promise<T>;
   session: () => Promise<{ ai_configured: boolean }>;
+  getLocationRegion?: () => Promise<InventoryRegion | null>;
   saved: { get: () => string | null; set: (id: string) => void; clear: () => void };
   id: () => string;
   schedule: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>;
@@ -96,7 +99,7 @@ export class ConversationSession {
           return;
         }
         consumeProperty();
-        await this.send("Me interesa esta propiedad. ¿Me puedes dar más información?", false, Number(propertyId));
+        await this.expressInterest(Number(propertyId));
       }
     } catch {
       if (this.current(generation)) this.patch({ error: "No pudimos conectar. Intenta actualizar la conversación.", canRefresh: true });
@@ -122,13 +125,18 @@ export class ConversationSession {
     this.patch({ ...initialState, available: this.state.available });
   };
 
-  send = async (message: string, clearDraft = true, propertyId?: number) => {
+  expressInterest = (propertyId: number, title = "esta propiedad") =>
+    this.submit(`Me interesa ${title}. ¿Me puedes dar más información?`, false, propertyId);
+
+  send = (message: string) => this.submit(message, true);
+
+  private async submit(message: string, clearDraft: boolean, propertyId?: number) {
     const text = message.trim();
     if (!text || this.state.sending || this.closed || this.restoration) return;
     const generation = this.generation;
     this.cancelPoll();
     this.refreshRevision++;
-    const pending = this.submission?.text === text && this.submission.propertyId === propertyId
+    const pending: Submission = this.submission?.text === text && this.submission.propertyId === propertyId
       ? this.submission : { text, id: this.io.id(), clearDraft, propertyId };
     this.submission = pending;
     this.patch({ sending: true, error: "", canRetry: true });
@@ -142,9 +150,16 @@ export class ConversationSession {
         this.io.saved.set(id);
         this.patch({ canRefresh: true });
       }
+      if (pending.locationRegion === undefined && this.io.getLocationRegion) {
+        pending.locationRegion = await this.io.getLocationRegion();
+        if (!this.current(generation, id)) return;
+      }
       const current = await this.io.request<Conversation>(`/conversations/${id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ text, client_message_id: pending.id, property_id: pending.propertyId }),
+        body: JSON.stringify({
+          text, client_message_id: pending.id, property_id: pending.propertyId,
+          location_region: pending.locationRegion ?? undefined,
+        }),
       });
       if (!this.current(generation, id)) return;
       this.submission = null;
@@ -157,10 +172,10 @@ export class ConversationSession {
     } finally {
       if (this.current(generation)) this.patch({ sending: false });
     }
-  };
+  }
   retry = () => {
     const pending = this.submission;
-    if (pending) void this.send(pending.text, pending.clearDraft, pending.propertyId);
+    if (pending) void this.submit(pending.text, pending.clearDraft, pending.propertyId);
   };
   update = (value: Conversation) => {
     if (this.closed || value.id !== this.activeId) return;

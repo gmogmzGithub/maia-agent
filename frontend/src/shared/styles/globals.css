@@ -1,5 +1,9 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Libre+Caslon+Display&display=swap");
 :root {
+  --site-safe-top: env(safe-area-inset-top, 0px);
+  --site-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --site-safe-left: env(safe-area-inset-left, 0px);
+  --site-safe-right: env(safe-area-inset-right, 0px);
   --paper: #f8f7f3;
   --ink: #183b32;
   --muted: #737971;
@@ -14,12 +18,13 @@
   box-sizing: border-box;
 }
 html {
+  background-color: var(--site-document-background, transparent);
   scroll-behavior: smooth;
   scroll-padding-top: 25px;
 }
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--site-document-background, var(--paper));
   color: var(--ink);
   font-family: var(--sans);
   font-size: 15px;
@@ -57,7 +62,7 @@ textarea:focus-visible {
   outline: 2px solid #6e8b45;
   outline-offset: 4px;
 }
-input,
+input:where(:not([type="checkbox"], [type="radio"])),
 select,
 textarea {
   width: 100%;
@@ -66,6 +71,12 @@ textarea {
   border-radius: 7px;
   color: var(--ink);
   padding: 11px 12px;
+}
+input:where([type="checkbox"], [type="radio"]) {
+  inline-size: 18px;
+  block-size: 18px;
+  flex-shrink: 0;
+  accent-color: var(--ink);
 }
 textarea {
   resize: vertical;
@@ -95,10 +106,14 @@ h2 {
 p {
   color: var(--muted);
 }
+.iphone-shell .site-header {
+  --site-header-top: calc(var(--site-safe-top) + 8px);
+}
 .site-header {
   max-width: 1320px;
   margin: auto;
-  padding: 24px 48px;
+  padding: var(--site-header-top, 24px) 48px 24px;
+  scroll-margin-top: var(--site-safe-top, 0px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -366,27 +381,6 @@ p {
   font-size: 8px;
   letter-spacing: 3px;
 }
-.chat-properties {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 15px;
-  margin: 15px 0;
-}
-.chat-properties .property-photo {
-  height: 150px;
-}
-.chat-properties .property-body {
-  padding: 15px;
-}
-.chat-properties .property-price {
-  font-size: 20px;
-}
-.chat-properties h3 {
-  font-size: 16px;
-}
-.chat-properties .property-specs {
-  font-size: 10px;
-}
 .chat-shell .notice {
   margin: 10px 18px 0;
   font-size: 11px;
@@ -454,98 +448,6 @@ p {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-}
-.property-card {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.property-photo {
-  height: 208px;
-  position: relative;
-  background: #e8eadf;
-}
-.photo-apartment {
-  background: #e6e9e4;
-}
-.photo-land {
-  background: #ece8d9;
-}
-.property-photo img {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
-  display: block;
-}
-.photo-placeholder {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: #919d84;
-}
-.photo-placeholder span {
-  font-size: 9px;
-  letter-spacing: 1px;
-}
-.photo-badge {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  border-radius: 4px;
-  font-size: 10px;
-  background: #fffef4;
-  padding: 4px 10px;
-}
-.property-body {
-  padding: 22px;
-}
-.property-body .eyebrow {
-  font-size: 8px;
-  margin-bottom: 8px;
-  letter-spacing: 1.4px;
-}
-.property-body h3 {
-  font-size: 17px;
-  line-height: 1.4;
-  font-weight: 500;
-  margin-bottom: 5px;
-}
-.property-zone {
-  font-size: 11px;
-  margin-bottom: 15px;
-}
-.property-price {
-  font-family: var(--serif);
-  font-size: 27px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.property-price > span {
-  font-family: var(--sans);
-  font-size: 10px;
-  color: var(--muted);
-}
-.property-specs {
-  display: flex;
-  gap: 12px;
-  font-size: 10px;
-  color: #697561;
-  margin: 17px 0;
-  border-bottom: 1px solid #edf0e7;
-  padding-bottom: 16px;
-}
-.property-card .text-link {
-  font-size: 10px;
-  display: flex;
-}
-.unconfirmed {
-  font-size: 10px;
-  color: #957849;
-  margin: 9px 0;
 }
 .load-more {
   text-align: center;
@@ -781,10 +683,6 @@ td small {
   flex-direction: row;
   align-items: center;
 }
-.check input {
-  width: auto;
-  accent-color: var(--ink);
-}
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -805,7 +703,7 @@ td small {
 }
 @media (max-width: 1000px) {
   .site-header {
-    padding: 22px 28px;
+    padding: var(--site-header-top, 22px) 28px 22px;
   }
   .hero {
     padding: 45px 28px;
@@ -819,12 +717,6 @@ td small {
   }
   .property-grid {
     gap: 16px;
-  }
-  .property-body {
-    padding: 17px;
-  }
-  .property-photo {
-    height: 175px;
   }
   .detail-main,
   .crm-main {
@@ -845,7 +737,7 @@ td small {
 }
 @media (max-width: 740px) {
   .site-header {
-    padding: 20px;
+    padding: var(--site-header-top, 20px) 20px 20px;
   }
   .site-header nav {
     gap: 20px;
@@ -902,22 +794,6 @@ td small {
   .property-grid {
     grid-template-columns: 1fr;
   }
-  .property-photo {
-    height: 230px;
-  }
-  .property-body {
-    padding: 23px;
-  }
-  .property-body h3 {
-    font-size: 19px;
-  }
-  .property-specs {
-    font-size: 11px;
-    gap: 16px;
-  }
-  .property-card .text-link {
-    font-size: 12px;
-  }
   footer {
     margin: 15px 20px 0;
     flex-wrap: wrap;
@@ -962,11 +838,6 @@ td small {
     scroll-behavior: auto !important;
   }
 }
-.property-interest {
-  margin-top: 14px;
-  width: 100%;
-}
-
 /* Keep public account links accessible as navigation wraps on smaller screens. */
 .site-header {
   gap: 24px;
@@ -997,7 +868,7 @@ td small {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0 12px;
-    padding: 8px 16px;
+    padding: var(--site-header-top, 8px) 16px 8px;
   }
   .site-header-public .site-menu-toggle {
     display: inline-flex;

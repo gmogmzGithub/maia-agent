@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import PublicPhoto, { usePublicPhoto } from "@/shared/components/PublicPhoto";
 import { PropertyPhoto } from "@/shared/components/PropertyCard";
 import { type Property } from "@/shared/lib/api";
 import "@/main-website/styles/property-gallery.css";
@@ -12,8 +13,6 @@ export default function PropertyGallery({ property }: { property: Property }) {
   const photos = property.photos;
   const [index, setIndex] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [failedCover, setFailedCover] = useState<string | null>(null);
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -27,6 +26,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
   const titleId = useId();
   const source = index === null ? undefined : photos[index];
   const isOpen = source !== undefined;
+  const viewerPhoto = usePublicPhoto(source);
 
   useEffect(() => {
     const element = dialog.current;
@@ -52,7 +52,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
     zoomLevel.current = 1;
     scrollTarget.current = { x: 0, y: 0 };
     setZoom(1);
-    setFailedPhoto(null);
+    viewerPhoto.retry();
     setIndex(position);
   }
 
@@ -97,12 +97,11 @@ export default function PropertyGallery({ property }: { property: Property }) {
         aria-label={photos.length === 1 ? "Ampliar foto" : `Ver las ${photos.length} fotos`}
         onClick={(event) => { opener.current = event.currentTarget; showPhoto(0); }}
       >
-        {failedCover === photos[0] ? (
-          <span className="detail-gallery-unavailable">La foto principal no se pudo cargar.</span>
-        ) : (
-          <img src={photos[0]} alt={`Foto principal de ${property.title}`}
-            onError={() => setFailedCover(photos[0])} />
-        )}
+        <PublicPhoto
+          src={photos[0]}
+          alt={`Foto principal de ${property.title}`}
+          fallback={<span className="detail-gallery-unavailable">La foto principal no se pudo cargar.</span>}
+        />
         <span>{photos.length === 1 ? "Ampliar foto" : `Ver las ${photos.length} fotos`} <span aria-hidden>↗</span></span>
       </button>
       {photos.length > 1 && (
@@ -114,7 +113,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
               aria-label={`Ampliar foto ${position + 2}`}
               onClick={(event) => { opener.current = event.currentTarget; showPhoto(position + 1); }}
             >
-              <img src={photo} alt="" loading="lazy" />
+              <PublicPhoto src={photo} alt="" loading="lazy" fallback={<span aria-hidden="true">Sin foto</span>} />
             </button>
           ))}
         </div>
@@ -165,7 +164,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
                 className="property-viewer-stage"
                 data-zoomed={zoom > 1}
                 onPointerDown={(event) => {
-                  if (event.button !== 0 || failedPhoto === source) return;
+                  if (event.button !== 0 || viewerPhoto.unavailable) return;
                   const point = { x: event.clientX, y: event.clientY };
                   if (!pointers.current.size) {
                     swipeStart.current = point;
@@ -215,12 +214,12 @@ export default function PropertyGallery({ property }: { property: Property }) {
                   moved.current = true;
                 }}
                 onClick={(event) => {
-                  if (!moved.current && failedPhoto !== source) changeZoom(
+                  if (!moved.current && !viewerPhoto.unavailable) changeZoom(
                     zoomLevel.current === 1 ? 2 : 1, { x: event.clientX, y: event.clientY },
                   );
                 }}
               >
-                {failedPhoto === source ? (
+                {viewerPhoto.unavailable ? (
                   <p className="property-viewer-error" role="status">Esta foto no se pudo cargar.</p>
                 ) : (
                   <img
@@ -229,7 +228,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
                     alt={`${property.title}, foto ${index + 1}`}
                     draggable={false}
                     style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
-                    onError={() => setFailedPhoto(source)}
+                    onError={viewerPhoto.markFailed}
                   />
                 )}
               </div>
@@ -252,7 +251,7 @@ export default function PropertyGallery({ property }: { property: Property }) {
                     aria-current={position === index ? "true" : undefined}
                     onClick={() => showPhoto(position)}
                   >
-                    <img src={photo} alt="" loading="lazy" />
+                    <PublicPhoto src={photo} alt="" loading="lazy" fallback={<span aria-hidden="true">Sin foto</span>} />
                   </button>
                 ))}
               </nav>

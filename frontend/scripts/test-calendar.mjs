@@ -11,9 +11,18 @@ const load = (path, imports = {}) => {
   compiled._compile(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,path);
   return compiled.exports;
 };
-const calendar = load('src/crm/lib/calendar.ts');
+const booking = load('src/shared/lib/booking.ts');
+const calendar = load('src/crm/lib/calendar.ts', { '../../shared/lib/booking': booking });
 const visit = (id,start,end) => ({id,property_title:'Casa '+id,advisor:'Asesor '+id,start,end,status:'confirmed',operation_status:'',operation_error:''});
 const at = time => '2026-12-13T'+time+':00-06:00';
+test('operaciones pendientes y horarios comparten las reglas de citas', () => {
+  for (const state of ['queued', 'running', 'verifying']) assert.equal(booking.isVisitOperationPending(state), true);
+  for (const state of ['failed', 'completed', 'review', 'confirmed', '']) assert.equal(booking.isVisitOperationPending(state), false);
+  assert.equal(calendar.dayKey('2026-12-14T05:59:00Z'), '2026-12-13');
+  assert.equal(booking.visitClock('2026-12-14T05:59:00Z'), '23:59');
+  assert.equal(calendar.dayKey('2026-12-14T06:00:00Z'), '2026-12-14');
+  assert.equal(booking.visitClock('2026-12-14T06:00:00Z'), '00:00');
+});
 test('Guadalajara dates and Monday weeks ignore the machine timezone',()=>{
   assert.equal(calendar.dayKey('2026-12-14T03:00:00Z'),'2026-12-13');
   assert.equal(calendar.weekStart('2026-12-13'),'2026-12-07');
@@ -45,7 +54,6 @@ globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.
 window.matchMedia=()=>({matches:false});
 const React=require('react'),{act}=React;
 const {createRoot}=await import('react-dom/client');
-const booking=load('src/shared/lib/booking.ts');
 const Calendar=load('src/crm/components/VisitCalendar.tsx',{'@/shared/lib/booking':booking,'@/crm/lib/calendar':calendar}).default;
 after(()=>dom.window.close());
 test('real calendar opens a day from month and selects a visit',async()=>{
@@ -64,3 +72,41 @@ test('real calendar opens a day from month and selects a visit',async()=>{
     assert.deepEqual(selected,['a']);
   } finally {await act(async()=>root.unmount());}
 });
+
+const { BrowserHandoff } = load('src/shared/components/BrowserHandoff.ts');
+const siteRoutes = load('src/shared/lib/site-routes.ts', { "../../../website-routes.json": { default: require("../website-routes.json") } });
+for (const embedded of [true, false]) {
+  test(`Calendar inicia la conexión en ${embedded ? 'el navegador del iPhone' : 'la web'}`, async () => {
+    const calls = [];
+    const handoffs = [];
+    const connect = load('src/crm/components/CalendarConnect.tsx', {
+      '@/shared/hooks/useLiveRefresh': { useLiveRefresh: () => {} },
+      '@/shared/components/BrowserHandoff': { useBrowserHandoff: () => React.useContext(BrowserHandoff) },
+      '@/shared/lib/site-routes': siteRoutes,
+      '@/shared/components/ErrorFeedback': { default: () => null, __esModule: true },
+      '@/shared/lib/api': { api: async (path, options) => {
+        calls.push({path, method: options?.method});
+        return { configured: true, connected: false };
+      } },
+    }).default;
+    const page = document.querySelector('main');
+    const root = createRoot(page);
+    try {
+      await act(async () => root.render(React.createElement(BrowserHandoff.Provider, {
+        value: path => {
+          if (embedded) handoffs.push(path);
+          return embedded;
+        },
+      }, React.createElement(connect, { advisorId: 12 }))));
+      const button = [...page.querySelectorAll('button')].find(el => el.textContent === 'Conectar Google Calendar');
+      assert.equal(button.disabled, false);
+      await act(async () => button.click());
+      assert.deepEqual(handoffs, embedded ? ['/crm?section=advisors'] : []);
+      assert.deepEqual(calls.filter(({ method }) => method === 'POST'), embedded ? [] : [
+        { path: '/crm/advisors/12/calendar/connect', method: 'POST' },
+      ]);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+}

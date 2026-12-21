@@ -11,6 +11,7 @@ from datalayer.property_records import PrivatePropertyData
 Operation = Literal["rent", "sale"]
 Kind = Literal[tuple(KINDS)]
 Municipality = Annotated[str, Field(min_length=1, max_length=100)]
+InventoryRegion = Literal["guadalajara", "monterrey", "merida"]
 
 
 class SearchCriteria(Schema):
@@ -163,6 +164,7 @@ class MessageInput(Schema):
     text: str = Field(min_length=1, max_length=10000)
     client_message_id: uuid.UUID
     property_id: int | None = Field(default=None, gt=0, strict=True)
+    location_region: InventoryRegion | None = None
 
 
 class ReplyPart(BaseModel):

@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useEffect, useRef, useState } from "react";
 import { api, type ManagedProperty, type Prospect } from "@/shared/lib/api";
 import type { Closing, ClosingData, ClosingPreview } from "@/crm/lib/closings";
@@ -416,14 +417,14 @@ export default function PropertyOutcome({
                       <p className="notice">
                         Posibles operaciones repetidas:{" "}
                         {preview.duplicates.map((id) => (
-                          <a
+                          <SiteAnchor
                             key={id}
                             href={`/crm?closing=${id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
                             Revisar operación {id.slice(0, 8)}{" "}
-                          </a>
+                          </SiteAnchor>
                         ))}
                       </p>
                     )}

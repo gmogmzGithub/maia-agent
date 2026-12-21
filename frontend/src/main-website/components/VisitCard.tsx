@@ -6,6 +6,7 @@ import {
   type Visit,
   type VisitProposal,
   visitLabels,
+  isVisitOperationPending,
   visitTime,
 } from "@/shared/lib/booking";
 
@@ -35,7 +36,7 @@ export default function VisitCard({
           <p>
             {visitLabels[a.status] ?? a.status} · {a.advisor}
           </p>
-          {["queued", "running", "verifying"].includes(a.operation_status) && (
+          {isVisitOperationPending(a.operation_status) && (
             <p role="status">
               Estamos verificando la operación con Google. Todavía no
               confirmamos el cambio.

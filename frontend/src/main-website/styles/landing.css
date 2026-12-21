@@ -4,10 +4,11 @@
 
 .home-page .site-header {
   max-width: none;
-  padding: 26px 48px;
+  padding: var(--site-header-top, 26px) 48px 26px;
   border-bottom: 0;
   background: #fafbfe;
 }
+
 
 .conversation-landing {
   position: relative;
@@ -118,8 +119,9 @@
 }
 
 .landing-chat .send-button {
-  width: 38px;
-  height: 38px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   border-radius: 50%;
   background: #315e91;
@@ -301,45 +303,70 @@
 }
 
 .contact-card {
-  padding: 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 4vw, 20px);
   margin: 0 0 18px;
   border: 1px solid #c3d6ed;
   border-radius: 16px;
   background: #ffffffd9;
 }
 .contact-card > strong {
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.35;
   color: #31475c;
 }
 .contact-card p {
-  font-size: 12px;
-  margin: 6px 0 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
   color: #66798e;
 }
 .contact-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .contact-fields label {
-  font-size: 11px;
+  gap: 4px;
+  font-size: 13px;
 }
 .contact-fields label small {
-  font-size: 10px;
+  font-size: 12px;
 }
 .contact-fields input {
+  min-height: 44px;
   padding: 9px 12px;
   font-size: 14px;
 }
+.contact-card .contact-consent {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.contact-consent input {
+  margin: 1px 0 0;
+}
+.contact-card .phone-verification {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
 .contact-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
-  margin-top: 18px;
 }
 .contact-actions .link-button {
-  font-size: 11px;
+  min-height: 44px;
+  font-size: 13px;
 }
 .contact-invite {
   align-self: center;
@@ -359,7 +386,7 @@
 
 @media (max-width: 740px) {
   .home-page .site-header {
-    padding: 12px 16px;
+    padding: var(--site-header-top, 12px) 16px 12px;
   }
   .conversation-landing {
     min-height: calc(100svh - 76px);
@@ -395,10 +422,6 @@
     gap: 14px;
     padding: 12px 16px;
   }
-  .landing-chat .send-button {
-    width: 34px;
-    height: 34px;
-  }
   .landing-suggestions.suggestions {
     margin: 20px 0 0;
   }
@@ -428,7 +451,9 @@
     font-size: 16px;
   }
   .contact-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
   .contact-actions .button {
     width: 100%;
@@ -438,5 +463,91 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+
+.iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+  min-height: calc(100svh - var(--site-safe-top) - 64px);
+  gap: 16px;
+  padding-block: clamp(12px, 4svh, 48px) var(--site-action-clearance);
+}
+
+.iphone-shell .home-page:not(.conversation-active) .landing-chat {
+  margin-block: auto;
+}
+
+.iphone-shell .explore-inventory {
+  position: static;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-height: 650px) and (orientation: portrait) {
+  .iphone-shell .landing-intro {
+    margin-bottom: 16px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions {
+    margin-top: 8px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions button {
+    padding-block: 6px;
+  }
+
+  .iphone-shell .explore-inventory {
+    padding-block: 8px;
+  }
+}
+
+@media (max-height: 600px) and (orientation: portrait) {
+  .iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+    gap: 10px;
+    padding-top: 12px;
+  }
+
+  .iphone-shell .landing-intro {
+    margin-bottom: 12px;
+  }
+
+  .iphone-shell .landing-intro h1 {
+    font-size: 26px;
+    margin-bottom: 8px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions button {
+    padding-block: 4px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34%);
+    align-items: start;
+    padding-top: 12px;
+  }
+
+  .iphone-shell .home-page:not(.conversation-active) .landing-chat {
+    margin-block: 0;
+  }
+
+  .iphone-shell .landing-intro {
+    margin-bottom: 12px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions {
+    margin: 8px 0 0;
+  }
+
+  .iphone-shell .explore-inventory {
+    padding: 10px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .iphone-shell .explore-arrow {
+    flex-shrink: 0;
   }
 }

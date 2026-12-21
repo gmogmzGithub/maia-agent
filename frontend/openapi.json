@@ -372,7 +372,8 @@
                 {
                   "enum": [
                     "guadalajara",
-                    "monterrey"
+                    "monterrey",
+                    "merida"
                   ],
                   "type": "string"
                 },
@@ -4012,6 +4013,22 @@
               }
             ],
             "title": "Property Id"
+          },
+          "location_region": {
+            "anyOf": [
+              {
+                "enum": [
+                  "guadalajara",
+                  "monterrey",
+                  "merida"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Region"
           }
         },
         "required": [

@@ -1,14 +1,19 @@
 "use client";
+import { sitePath } from "@/shared/lib/site-routes";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 
-import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "@/shared/components/SiteLink";
+import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "react";
 import InventoryLocation from "@/main-website/components/InventoryLocation";
-import { exactLocation, inventoryLocations, locationOrder, municipalityKey, type LocationOption, type Municipality } from "@/main-website/lib/inventory-locations";
-import { readInventoryFilterSession, writeInventoryFilterSession } from "@/main-website/lib/inventory-filter-session";
+import { inventoryLocations, locationOrder, type LocationOption, type Municipality } from "@/main-website/lib/inventory-locations";
+import {
+  applyInventoryFilters, initialInventoryFilters, readInventoryFilterSession,
+  reconcileInventoryLocations, reconcileInventoryTypes, selectInventoryLocation,
+  writeInventoryFilterSession, type InventoryFilterSession,
+} from "@/main-website/lib/inventory-filters";
 import { InventoryReading } from "@/main-website/lib/inventory-reading";
 import type { InventoryRegion } from "@/main-website/lib/inventory-regions";
 import { api, type SearchResult } from "@/shared/lib/api";
@@ -58,35 +63,23 @@ function fetchPage(filters: string, offset: number) {
   return api<SearchResult>(`/properties?${params}`);
 }
 
-export default function Inventory({ priorityRegion, locationNotice }: {
+export default function Inventory({ priorityRegion, locationNotice, onInterestLink }: {
   priorityRegion: InventoryRegion | null;
   locationNotice: string;
+  onInterestLink: ComponentProps<typeof PropertyCard>["onInterestLink"];
 }) {
   const [reading] = useState(() => new InventoryReading(fetchPage));
   const { result, appliedRegion, error, loading } = useSyncExternalStore(reading.subscribe, reading.snapshot, reading.snapshot);
-  const [query, setQuery] = useState("");
-  const [operation, setOperation] = useState("");
-  const [kind, setKind] = useState("");
+  const [filters, setFilters] = useState(initialInventoryFilters);
+  const { query, operation, kind, currency, maxPrice, location, showRefinement } = filters;
   const [propertyTypes, setPropertyTypes] = useState<PropertyType[]>([]);
-  const [location, setLocation] = useState({ key: "", text: "", refinement: "" });
-  const [showRefinement, setShowRefinement] = useState(false);
-  const [invalidLocation, setInvalidLocation] = useState(false);
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
-  const [currency, setCurrency] = useState("MXN");
-  const [maxPrice, setMaxPrice] = useState("");
+  const [invalidLocation, setInvalidLocation] = useState(false);
   const [restored, setRestored] = useState(false);
 
   useEffect(() => {
     const saved = readInventoryFilterSession();
-    if (saved) {
-      setQuery(saved.query);
-      setOperation(saved.operation);
-      setKind(saved.kind);
-      setCurrency(saved.currency);
-      setMaxPrice(saved.maxPrice);
-      setLocation(saved.location);
-      setShowRefinement(saved.showRefinement);
-    }
+    if (saved) setFilters(saved);
     setRestored(true);
   }, []);
 
@@ -94,54 +87,26 @@ export default function Inventory({ priorityRegion, locationNotice }: {
     if (restored) void reading.search(query, priorityRegion);
   }, [reading, query, priorityRegion, restored]);
   useEffect(() => {
-    if (restored) writeInventoryFilterSession({ query, operation, kind, currency, maxPrice, location, showRefinement });
-  }, [restored, query, operation, kind, currency, maxPrice, location, showRefinement]);
+    if (restored) writeInventoryFilterSession(filters);
+  }, [restored, filters]);
 
   const liveState = useLiveRefresh(reading.refresh, !loading && !error);
   useLiveRefresh(async () => {
     const types = await api<PropertyType[]>("/properties/types");
     const kinds = new Set<string>(types.map(({ kind }) => kind));
     setPropertyTypes(types);
-    setKind((selected) => selected && !kinds.has(selected) ? "" : selected);
-    setQuery((current) => {
-      const params = new URLSearchParams(current);
-      const selected = params.get("kind");
-      if (!selected || kinds.has(selected)) return current;
-      params.delete("kind");
-      return params.toString();
-    });
+    setFilters((current) => reconcileInventoryTypes(current, kinds));
   }, restored);
   useLiveRefresh(async () => {
     const places = await api<Municipality[]>("/properties/municipalities");
     const options = inventoryLocations(places);
-    const keys = new Set(options.map(({ key }) => key));
     setMunicipalities(places);
-    setLocation((current) => {
-      if (current.key && !keys.has(current.key)) return { key: "", text: "", refinement: "" };
-      if (current.refinement && !keys.has(current.refinement)) return { ...current, refinement: "" };
-      return current;
-    });
-    setQuery((current) => {
-      const params = new URLSearchParams(current);
-      const city = params.get("municipality");
-      const state = params.get("state");
-      const metropolis = params.get("metropolis");
-      if (city && !keys.has(municipalityKey({ municipality: city, state: state ?? "" }))) {
-        params.delete("municipality");
-        if (state !== "Ciudad de México" || metropolis) params.delete("state");
-      }
-      if (metropolis && !keys.has(new URLSearchParams({ metropolis }).toString())) {
-        params.delete("metropolis");
-        params.delete("municipality");
-        params.delete("state");
-      }
-      if (!params.has("municipality") && state === "Ciudad de México"
-        && !keys.has(new URLSearchParams({ state }).toString())) {
-        params.delete("state");
-      }
-      return params.toString();
-    });
+    setFilters((current) => reconcileInventoryLocations(current, options));
   }, restored);
+
+  function editFilters(patch: Partial<Omit<InventoryFilterSession, "query">>) {
+    setFilters((current) => ({ ...current, ...patch }));
+  }
 
   const locations = inventoryLocations(municipalities);
   const selectedLocation = locations.find(({ key }) => key === location.key);
@@ -151,9 +116,8 @@ export default function Inventory({ priorityRegion, locationNotice }: {
     .map(({ kind, label }) => [kind, label] as const);
 
   function selectLocation(option: LocationOption) {
-    setLocation({ key: option.key, text: option.label, refinement: "" });
+    setFilters((current) => selectInventoryLocation(current, option));
     setInvalidLocation(false);
-    setShowRefinement(false);
   }
   return (
     <section id="inventario" className="inventory-section inventory-editorial">
@@ -161,43 +125,29 @@ export default function Inventory({ priorityRegion, locationNotice }: {
         <div>
           <h2>Explora el inventario</h2><LiveStatus state={liveState} />
         </div>
-        <p><Link href="/propiedades/casas-en-zapopan">Casas en Zapopan</Link></p>
+        <p><Link href={sitePath.catalog}>Casas en Zapopan</Link></p>
       </div>
       <form
         className="filter-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          const values = new FormData(e.currentTarget);
-          const params = new URLSearchParams();
-          values.forEach((v, k) => {
-            if (String(v).trim()) params.set(k, String(v));
-          });
-          const place = selectedLocation ?? exactLocation(locations, location.text);
-          if (location.text.trim() && !place) {
+          const applied = applyInventoryFilters(filters, locations);
+          if (!applied) {
             setInvalidLocation(true);
             return;
           }
-          if (place) {
-            if (!selectedLocation) selectLocation(place);
-            for (const [key, value] of new URLSearchParams(place.key)) params.set(key, value);
-            for (const [key, value] of new URLSearchParams(location.refinement)) params.set(key, value);
-          }
-          if (params.get("operation") === "presale") {
-            params.set("operation", "sale");
-            params.set("is_presale", "true");
-          }
-          const q = params.toString();
-          if (q === query) void reading.search(query, priorityRegion, true);
-          else setQuery(q);
+          setInvalidLocation(false);
+          setFilters(applied);
+          if (applied.query === query) void reading.search(query, priorityRegion, true);
         }}
       >
-        <FilterSelect label="Operación" name="operation" options={operations} value={operation} onChange={setOperation} />
+        <FilterSelect label="Operación" name="operation" options={operations} value={operation} onChange={(operation) => editFilters({ operation })} />
         <FilterSelect
           label="Tipo"
           name="kind"
           options={[["", "Todos los tipos"], ...typeOptions]}
           value={kind}
-          onChange={setKind}
+          onChange={(kind) => editFilters({ kind })}
         />
         <div className="inventory-location-filter">
           <InventoryLocation
@@ -206,16 +156,15 @@ export default function Inventory({ priorityRegion, locationNotice }: {
             selected={location.key}
             invalid={invalidLocation}
             onChange={(text) => {
-              setLocation({ key: "", text, refinement: "" });
+              editFilters({ location: { key: "", text, refinement: "" }, showRefinement: false });
               setInvalidLocation(false);
-              setShowRefinement(false);
             }}
             onSelect={selectLocation}
           />
           {selectedLocation?.areas && (
             <div className="inventory-location-refinement">
               {!showRefinement ? (
-                <button className="link-button" type="button" onClick={() => setShowRefinement(true)}>
+                <button className="link-button" type="button" onClick={() => editFilters({ showRefinement: true })}>
                   Afinar por {areaName}
                 </button>
               ) : (
@@ -226,20 +175,20 @@ export default function Inventory({ priorityRegion, locationNotice }: {
                     ...selectedLocation.areas.map(({ key, label }) => [key, label] as const),
                   ]}
                   value={location.refinement}
-                  onChange={(refinement) => setLocation((current) => ({ ...current, refinement }))}
+                  onChange={(refinement) => editFilters({ location: { ...location, refinement } })}
                 />
               )}
             </div>
           )}
         </div>
-        <FilterSelect label="Moneda" name="currency" options={currencies} value={currency} onChange={setCurrency} />
+        <FilterSelect label="Moneda" name="currency" options={currencies} value={currency} onChange={(currency) => editFilters({ currency })} />
         <label>
           Presupuesto máximo
           <MoneyInput
             name="max_price"
             currency={currency}
             value={maxPrice}
-            onValueChange={setMaxPrice}
+            onValueChange={(maxPrice) => editFilters({ maxPrice })}
             min="0"
             placeholder="Sin límite"
           />
@@ -254,14 +203,8 @@ export default function Inventory({ priorityRegion, locationNotice }: {
         </div>
       )}
       {error && (
-        <ErrorNotice retry={() => void reading.retry()}>
-          {error}{" "}
-          <button
-            className="link-button"
-            onClick={() => void reading.retry()}
-          >
-            Reintentar
-          </button>
+        <ErrorNotice recovery={[{ label: "Reintentar", run: reading.retry, disabled: loading }]}>
+          {error}
         </ErrorNotice>
       )}
       {result && (
@@ -283,7 +226,7 @@ export default function Inventory({ priorityRegion, locationNotice }: {
       )}
       <div className="property-grid">
         {result?.results.map((p) => (
-          <PropertyCard key={p.id} property={p} />
+          <PropertyCard key={p.id} property={p} variant="editorial" onInterestLink={onInterestLink} />
         ))}
       </div>
       {result?.next_offset != null && !error && (

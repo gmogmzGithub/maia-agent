@@ -264,17 +264,25 @@ body:has(.property-viewer[open]) {
     border-radius: 0;
   }
 
+  .iphone-shell .property-viewer {
+    padding-bottom: var(--site-action-clearance);
+  }
+
   .property-viewer-header {
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-      8px max(8px, env(safe-area-inset-left));
+    padding: max(8px, var(--site-safe-top)) max(8px, var(--site-safe-right))
+      8px max(8px, var(--site-safe-left));
   }
 
   .property-viewer-thumbnails {
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-bottom: max(8px, var(--site-safe-bottom));
   }
 
-  .property-viewer-previous { left: max(6px, env(safe-area-inset-left)); }
-  .property-viewer-next { right: max(6px, env(safe-area-inset-right)); }
+  .iphone-shell .property-viewer-thumbnails {
+    padding-bottom: 8px;
+  }
+
+  .property-viewer-previous { left: max(6px, var(--site-safe-left)); }
+  .property-viewer-next { right: max(6px, var(--site-safe-right)); }
 }
 
 @media (max-width: 800px) {

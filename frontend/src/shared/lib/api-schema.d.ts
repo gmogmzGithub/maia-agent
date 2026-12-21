@@ -1329,6 +1329,8 @@ export interface components {
             client_message_id: string;
             /** Property Id */
             property_id?: number | null;
+            /** Location Region */
+            location_region?: ("guadalajara" | "monterrey" | "merida") | null;
         };
         /** ContactInput */
         ContactInput: {
@@ -1719,7 +1721,7 @@ export interface operations {
                 verified_only?: boolean;
                 offset?: number;
                 limit?: number;
-                priority_region?: ("guadalajara" | "monterrey") | null;
+                priority_region?: ("guadalajara" | "monterrey" | "merida") | null;
                 metropolis?: string | null;
             };
             header?: never;

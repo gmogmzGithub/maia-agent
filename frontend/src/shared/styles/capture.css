@@ -134,10 +134,10 @@
   font-weight: 500;
   margin-bottom: 18px;
 }
-.capture-page input,
+.capture-page input:where(:not([type="checkbox"], [type="radio"])),
 .capture-page select,
 .capture-page textarea,
-.capture-review input,
+.capture-review input:where(:not([type="checkbox"], [type="radio"])),
 .capture-review select,
 .capture-review textarea {
   box-sizing: border-box;
@@ -168,17 +168,7 @@
   line-height: 1.5;
 }
 .capture-check input {
-  width: 18px !important;
-  min-height: 18px !important;
-  height: 18px;
-  flex-shrink: 0;
   accent-color: #24523b;
-}
-.capture-amenities {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 20px;
-  margin: 20px 0 28px;
 }
 .capture-fields section h3 {
   border-bottom: 1px solid #e8eee8;
@@ -445,9 +435,6 @@
   .capture-grid {
     grid-template-columns: 1fr;
   }
-  .capture-amenities {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .capture-photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -660,13 +647,6 @@ a.capture-media-placeholder {
   gap: 0.5rem;
 }
 
-.capture-video-player {
-  display: block;
-  width: 100%;
-  max-width: 48rem;
-  max-height: 65vh;
-  background: #111;
-}
 /* A pending agreement takes priority over an already verified phone. */
 .owner-pending-actions {display:flex;align-items:flex-start;gap:22px;padding:28px 30px;border:1px solid #e2c888;border-radius:18px;background:#fff7e4;margin:28px 0 22px;box-shadow:0 4px 18px #58480c05;}
 .owner-pending-icon {flex-shrink:0;width:38px;height:38px;display:grid;place-items:center;background:#f1dba0;color:#73511a;border-radius:50%;font-weight:700;font-size:22px;}
@@ -678,7 +658,7 @@ a.capture-media-placeholder {
 
 @media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
   .capture-page {
-    padding: 20px 14px max(40px, env(safe-area-inset-bottom));
+    padding: 20px 14px max(40px, var(--site-safe-bottom));
     overflow-wrap: anywhere;
   }
   .capture-heading {

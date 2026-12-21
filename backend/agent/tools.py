@@ -83,12 +83,12 @@ TOOLS = [
     },
     {
         "name": "search_properties",
-        "description": "Busca inventario publicado con filtros determinísticos. Actualiza solo requisitos expresados por el prospecto. Devuelve tres propiedades, campos sin confirmar y next_offset.",
+        "description": "Busca inventario publicado con filtros determinísticos. Actualiza solo requisitos expresados por el prospecto. En el website, la región aproximada se aplica si no hay municipio ni estado explícitos. Devuelve hasta tres propiedades, campos sin confirmar y next_offset.",
         "input_schema": SearchRequest.model_json_schema(),
     },
     {
         "name": "get_property",
-        "description": "Obtiene datos públicos vigentes. Usa show_card=false para contestar detalles o comparar sin ficha. Una ficha ya mostrada no se repite. Solo cuando la persona pida explícitamente verla nuevamente, usa show_card=true y show_again=true. Consultar datos no requiere volver a presentar la propiedad.",
+        "description": "Obtiene datos públicos vigentes. Usa show_card=false para contestar detalles o comparar sin ficha. Si pide ver la ficha de nuevo, incluso con un «a ver» que se refiere a una sola propiedad, usa show_card=true y show_again=true.",
         "input_schema": {
             "type": "object",
             "properties": {

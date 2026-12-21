@@ -1,49 +1,34 @@
 "use client";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
-import { useEffect, useRef, type MouseEventHandler } from "react";
+import { useRef, type MouseEventHandler, type RefObject } from "react";
 import ContactCard from "@/main-website/components/ContactCard";
 import VisitCard from "@/main-website/components/VisitCard";
 import Replies from "@/main-website/conversation/Replies";
-import useConversation from "@/main-website/conversation/useConversation";
+import type useConversation from "@/main-website/conversation/useConversation";
 import useSearchSuggestion from "@/main-website/components/useSearchSuggestion";
+import { websiteView } from "@/shared/lib/website-navigation";
 
-export default function Chat({ homeView, onActivityChange, onPropertiesClick, onOpenConversation }: {
+export default function Chat({ chat, messages, hasMessages, active, homeView, onPropertiesClick, onOpenConversation }: {
+  chat: ReturnType<typeof useConversation>;
+  messages: RefObject<HTMLDivElement | null>;
+  hasMessages: boolean;
+  active: boolean;
   homeView: boolean;
-  onActivityChange: (active: boolean) => void;
   onPropertiesClick: MouseEventHandler<HTMLAnchorElement>;
   onOpenConversation: () => void;
 }) {
   const { conversation, text, setText, error, sending, waitingLong, available,
-    canRetry, canRefresh, sendMessage, updateConversation, newSearch, retry, refresh } = useConversation();
-  const messages = useRef<HTMLDivElement>(null);
+    canRetry, canRefresh, sendMessage, expressInterest, updateConversation, newSearch, retry, refresh } = chat;
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const pane = messages.current;
-    if (!pane) return;
-    const history = pane.querySelectorAll(".chat-message");
-    const cards = history[history.length - 1]?.querySelector(".chat-properties");
-    const bottom = pane.scrollHeight - pane.clientHeight;
-    // In a short viewport, start at the photos instead of the foot of the cards.
-    const top = cards
-      ? pane.scrollTop + cards.getBoundingClientRect().top - pane.getBoundingClientRect().top
-      : bottom;
-    pane.scrollTo({
-      top: Math.min(bottom, top),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
-  }, [conversation?.messages.length]);
   function send(e: React.FormEvent) {
     e.preventDefault();
-    if (homeView && text.trim() && !sending && available === true) onOpenConversation();
+    if (!text.trim() || sending || available !== true) return;
+    onOpenConversation();
     void sendMessage(text);
   }
 
-  const hasMessages = !!conversation && (!!conversation.messages.length || conversation.processing || conversation.has_interest);
   const showHomeActions = homeView && hasMessages;
-  useEffect(() => onActivityChange(hasMessages), [hasMessages, onActivityChange]);
   const searchSuggestion = useSearchSuggestion(!hasMessages && text.length === 0);
   return (
     <div
@@ -71,7 +56,7 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
         <div className="chat-heading">
           <span className="conversation-label">Tu búsqueda con Maia</span>
           <div className="chat-heading-actions">
-            <a href="#inventario" onClick={onPropertiesClick} className="link-button">Ver propiedades</a>
+            <a href={websiteView.inventory} onClick={onPropertiesClick} className="link-button">Ver propiedades</a>
             <button
               className="link-button"
               disabled={sending}
@@ -96,7 +81,7 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
         >
           {conversation && <Replies conversation={conversation} sending={sending} available={available}
             updateConversation={updateConversation}
-            onInterest={(property) => void sendMessage(`Me interesa ${property.title}. ¿Me puedes dar más información?`, false, property.id)} />}
+            onInterest={(property) => void expressInterest(property.id, property.title)} />}
           {conversation?.processing && (
             <div className="typing" role="status">
               <span>● ● ●</span>
@@ -138,11 +123,11 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
         </details>
       )}
       {error && (
-        <ErrorNotice retry={canRetry ? retry : canRefresh ? refresh : undefined}>
-          {error}{" "}
-          {canRetry && <button type="button" className="link-button" disabled={sending}
-            onClick={retry}>Reintentar envío</button>}{" "}
-          {canRefresh && <button type="button" className="link-button" onClick={refresh}>Actualizar</button>}
+        <ErrorNotice recovery={[
+          ...(canRetry ? [{ label: "Reintentar envío", run: retry, disabled: sending }] : []),
+          ...(canRefresh ? [{ label: "Actualizar", run: refresh }] : []),
+        ]}>
+          {error}
         </ErrorNotice>
       )}
         </div>
@@ -187,7 +172,7 @@ export default function Chat({ homeView, onActivityChange, onPropertiesClick, on
           ↑
         </button>
       </form>
-      {!hasMessages && (
+      {!active && (
         <div className="suggestions landing-suggestions">
           {[
             ["⌂", "Una casa en renta en Zapopan"],

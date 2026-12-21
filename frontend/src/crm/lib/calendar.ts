@@ -1,8 +1,7 @@
-import type { Visit } from "../../shared/lib/booking";
-export const zone = "America/Mexico_City";
+import { visitTimeZone, type Visit } from "../../shared/lib/booking";
 export type CalendarView = "month" | "week" | "day";
 const parts = (value: string | Date) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-  timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  timeZone: visitTimeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
 export function dayKey(value: string | Date) { const p = parts(value); return `${p.year}-${p.month}-${p.day}`; }
 export function addDays(day: string, count: number) { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + count); return d.toISOString().slice(0, 10); }

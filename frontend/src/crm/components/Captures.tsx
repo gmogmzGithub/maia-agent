@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import DescriptionSuggestion from "@/shared/components/DescriptionSuggestion";
@@ -352,12 +353,12 @@ export default function Captures({ attentionOnly = false, active = true, adminis
                 {captureTitle(selected)}
               </h2>
               <CaptureStatus status={selected.status} work={selected.work} />
-              {selected.property_id && <a className="button secondary" href={`/crm?closing_offer=${selected.property_id}`}>{selected.status === "closed" ? "Ver resultado e historial" : `Marcar ${selected.data.operation === "rent" ? "rentada" : "vendida"}`}</a>}
+              {selected.property_id && <SiteAnchor className="button secondary" href={`/crm?closing_offer=${selected.property_id}`}>{selected.status === "closed" ? "Ver resultado e historial" : `Marcar ${selected.data.operation === "rent" ? "rentada" : "vendida"}`}</SiteAnchor>}
               <p className="capture-detail-next">
                 {captureState(selected.status, selected.work).next}
               </p>
             </div>
-            {selected.property_id && <a className="button secondary" href={`/crm?inventory=${selected.property_id}`}>Ver ficha de inventario ↗</a>}
+            {selected.property_id && <SiteAnchor className="button secondary" href={`/crm?inventory=${selected.property_id}`}>Ver ficha de inventario ↗</SiteAnchor>}
             <nav className="capture-detail-sections" aria-label="Secciones del expediente">
               <a href="#capture-data">Datos y fotos</a><a href="#capture-review">Revisión</a><a href="#capture-agreement">Exclusividad</a><a href="#capture-history">Historial</a>
             </nav>
@@ -375,13 +376,13 @@ export default function Captures({ attentionOnly = false, active = true, adminis
                 <ol>
                   <li>
                     El propietario debe entrar a su cuenta en{" "}
-                    <a
+                    <SiteAnchor
                       href="/propietarios"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       el portal de propietarios
-                    </a>
+                    </SiteAnchor>
                     , seleccionar la solicitud en «Mis propiedades», leer el
                     acuerdo de seis meses y pulsar «Aceptar exclusividad».
                   </li>

@@ -1,0 +1,16 @@
+:root:has(.iphone-shell) {
+  --site-document-background: transparent;
+  overscroll-behavior-y: none;
+}
+
+:root body:has(.iphone-shell) {
+  overscroll-behavior-y: none;
+}
+
+.iphone-shell {
+  --site-controls-bottom: 60px;
+  --site-reserved-bottom: calc(var(--site-safe-bottom) + var(--site-controls-bottom));
+  --site-action-clearance: calc(var(--site-reserved-bottom) + 8px);
+  min-height: 100dvh;
+  padding: 0 var(--site-safe-right) var(--site-reserved-bottom) var(--site-safe-left);
+}

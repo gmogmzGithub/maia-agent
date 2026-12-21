@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
 import { useEffect, useRef, useState } from "react";
@@ -246,7 +247,7 @@ export default function PropertyInventory({
                             ? "Despublicar"
                             : "Publicar"}
                       </button>
-                      {p.capture_id && <a className="link-button" href={`/crm?capture=${p.capture_id}`}>Ver solicitud ↗</a>}
+                      {p.capture_id && <SiteAnchor className="link-button" href={`/crm?capture=${p.capture_id}`}>Ver solicitud ↗</SiteAnchor>}
                       <button
                         className="link-button"
                         disabled={pending === p.id}
