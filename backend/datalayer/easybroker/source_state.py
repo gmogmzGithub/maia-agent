@@ -26,7 +26,7 @@ def record_event(offer, action, *, actor=None, run=None, listing=None, reason=""
     )
     if run:
         source.update(run_id=str(run.pk), initiator_email=run.initiator_email)
-    PropertyEvent.objects.create(
+    return PropertyEvent.objects.create(
         property=offer,
         actor=actor,
         actor_email=actor.email if actor else "",

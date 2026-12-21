@@ -269,7 +269,7 @@ def process_event(event_id):
                     "no quiero mas mensajes",
                 }
                 if opted_out:
-                    Message.objects.create(conversation=conversation, role="user", text=text)
+                    Message.objects.create(conversation=conversation, role="user", text=text, created_at=stamp)
                     set_permission(conversation, False)
                     reply(
                         conversation,
@@ -280,6 +280,7 @@ def process_event(event_id):
                     Message.objects.create(
                         conversation=conversation,
                         role="user",
+                        created_at=stamp,
                         text="Confirmo la propuesta de visita con el botón de WhatsApp.",
                     )
                     try:
@@ -306,12 +307,9 @@ def process_event(event_id):
                         )
                 elif text.strip():
                     receive_message(
-                        conversation.pk, None, text, uuid.uuid5(uuid.NAMESPACE_URL, event.key)
+                        conversation.pk, None, text, uuid.uuid5(uuid.NAMESPACE_URL, event.key),
+                        occurred_at=stamp,
                     )
-                    Message.objects.filter(
-                        conversation=conversation,
-                        client_message_id=uuid.uuid5(uuid.NAMESPACE_URL, event.key),
-                    ).update(created_at=stamp)
                     conversation.refresh_from_db()
                     if item.get("referral") and not conversation.intent_started_at:
                         conversation.intent_started_at = stamp
@@ -321,6 +319,7 @@ def process_event(event_id):
                     Message.objects.create(
                         conversation=conversation,
                         role="user",
+                        created_at=stamp,
                         text="[Audio recibido; sin transcripción]"
                         if kind == "audio"
                         else "[Mensaje no textual recibido]",

@@ -698,6 +698,53 @@
         ]
       }
     },
+    "/api/conversations/{conversation_id}/property-views/{property_id}": {
+      "post": {
+        "operationId": "api_routes_conversation_property_view",
+        "summary": "Conversation Property View",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "property_id",
+            "schema": {
+              "title": "Property Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropertyViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BrowserAuth": []
+          }
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/messages": {
       "post": {
         "operationId": "core_api_post_message",
@@ -2331,6 +2378,138 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/analytics/metrics": {
+      "get": {
+        "operationId": "api_conversation_analytics_metrics",
+        "summary": "Metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/analytics/archive": {
+      "get": {
+        "operationId": "api_conversation_analytics_archive",
+        "summary": "Archive",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "conversation_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conversation Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/analytics/archive/{message_id}": {
+      "get": {
+        "operationId": "api_conversation_analytics_message",
+        "summary": "Message",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "schema": {
+              "title": "Message Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuthIsStaff": []
+          }
+        ]
+      }
+    },
+    "/api/crm/analytics/archive/{message_id}/topics": {
+      "put": {
+        "operationId": "api_conversation_analytics_correct",
+        "summary": "Correct",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "schema": {
+              "title": "Message Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicCorrection"
+              }
+            }
+          },
+          "required": true
         },
         "security": [
           {
@@ -3989,6 +4168,20 @@
         "title": "ReplyPart",
         "type": "object"
       },
+      "PropertyViewInput": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "PropertyViewInput",
+        "type": "object"
+      },
       "MessageInput": {
         "properties": {
           "text": {
@@ -4819,6 +5012,22 @@
           "fields"
         ],
         "title": "TemplateInput",
+        "type": "object"
+      },
+      "TopicCorrection": {
+        "properties": {
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "TopicCorrection",
         "type": "object"
       }
     },

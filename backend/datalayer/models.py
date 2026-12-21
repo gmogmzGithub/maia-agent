@@ -233,6 +233,10 @@ class Conversation(models.Model):
         ]
 
 
+def message_timestamp():
+    return timezone.now()
+
+
 class Message(models.Model):
     conversation = models.ForeignKey(
         Conversation, on_delete=models.CASCADE, related_name="messages"
@@ -248,15 +252,21 @@ class Message(models.Model):
     presentation = models.JSONField(null=True, blank=True)
     continuity = models.JSONField(null=True, blank=True)
     is_error = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=message_timestamp)
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
-        if self._state.adding and self.conversation_id and not self.public_sources:
+        creating = self._state.adding
+        if creating and self.conversation_id and not self.public_sources:
             from datalayer.public_history import message_fields
 
             for name, value in message_fields(self.conversation, self.properties).items():
                 setattr(self, name, value)
         super().save(*args, **kwargs)
+        if creating:
+            from datalayer.conversation_analytics import register_message
+
+            register_message(self)
 
     class Meta:
         ordering = ["id"]
@@ -1017,3 +1027,54 @@ class SearchIntent(models.Model):
     closing = models.ForeignKey(
         Closing, null=True, on_delete=models.PROTECT, related_name="resolved_intents"
     )
+
+
+class ConversationFact(models.Model):
+    """Durable work and analytic contribution for one observed fact."""
+
+    key = models.CharField(max_length=140, primary_key=True)
+    kind = models.CharField(max_length=32)
+    occurred_at = models.DateTimeField(db_index=True)
+    recorded_at = models.DateTimeField(default=timezone.now)
+    conversation_id = models.UUIDField(null=True, db_index=True)
+    advisor_id = models.PositiveBigIntegerField(null=True)
+    channel = models.CharField(max_length=16, blank=True)
+    participant = models.CharField(max_length=16, blank=True)
+    message_id = models.PositiveBigIntegerField(null=True, unique=True)
+    archived_at = models.DateTimeField(null=True)
+    classified_at = models.DateTimeField(null=True)
+    topics = models.JSONField(default=list)
+    corrected = models.BooleanField(default=False)
+    detail = models.JSONField(default=dict)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["kind", "classified_at", "recorded_at"]),
+            models.Index(fields=["kind", "archived_at", "recorded_at"]),
+        ]
+
+
+class ConversationMetric(models.Model):
+    period = models.DateField()
+    advisor_key = models.PositiveBigIntegerField(default=0)
+    channel = models.CharField(max_length=16, blank=True)
+    participant = models.CharField(max_length=16, blank=True)
+    metric = models.CharField(max_length=72)
+    count = models.PositiveBigIntegerField(default=0)
+    total_seconds = models.PositiveBigIntegerField(default=0)
+    duration_bands = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["period", "advisor_key", "channel", "participant", "metric"],
+                name="unique_conversation_metric",
+            )
+        ]
+
+
+class ConversationImportCursor(models.Model):
+    source = models.CharField(max_length=32, primary_key=True)
+    last_at = models.DateTimeField(null=True)
+    last_id = models.CharField(max_length=36, blank=True)

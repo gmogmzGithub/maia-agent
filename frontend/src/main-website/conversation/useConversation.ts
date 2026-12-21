@@ -7,7 +7,7 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import type { InventoryRegion } from "@/main-website/lib/inventory-regions";
 import { ConversationSession } from "./session";
 
-const storageKey = "maia-conversation";
+import { conversationStorageKey as storageKey } from "./storage";
 
 /** Browser adapter. Session policy is independent of React, storage and real timers. */
 export default function useConversation(getLocationRegion: () => Promise<InventoryRegion | null>) {

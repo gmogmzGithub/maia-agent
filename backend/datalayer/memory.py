@@ -52,7 +52,9 @@ def displayed_property_order(message):
 
 
 def visible_messages(conversation):
-    return conversation.messages.exclude(
+    from datalayer.conversation_retention import unexpired
+
+    return unexpired(conversation.messages).exclude(
         whatsappdelivery__status__in=[
             "queued",
             "sending",

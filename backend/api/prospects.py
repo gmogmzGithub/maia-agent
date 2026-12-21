@@ -202,6 +202,12 @@ def advisor_reply(request, conversation_id: uuid.UUID, data: AdvisorReply):
             raise HttpError(409, "La respuesta anterior sigue pendiente de confirmar en WhatsApp.")
         message = Message.objects.create(conversation=conversation, role="assistant", kind="advisor_reply",
                                          text=text, client_message_id=data.request_id)
+        from datalayer.conversation_analytics import actor_advisor
+        from datalayer.models import ConversationFact
+
+        ConversationFact.objects.filter(message_id=message.pk).update(
+            advisor_id=actor_advisor(request.user)
+        )
         conversation.human_requested = via_whatsapp
         conversation.human_request_acknowledged = via_whatsapp
         if not via_whatsapp:

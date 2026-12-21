@@ -78,13 +78,16 @@ def set_imported_publication(prop, published, *, actor=None):
     prop.published = published
     prop.save(update_fields=["published", "updated_at"])
     notify_unpublished(prop, was_published)
-    source_state.record_event(
+    row = source_state.record_event(
         prop,
         "source_publication",
         actor=actor,
         listing=policy.primary_link.listing,
         reason="publicar" if published else "despublicar",
     )
+    from datalayer.conversation_analytics import property_fact
+
+    property_fact(row)
     return prop
 
 

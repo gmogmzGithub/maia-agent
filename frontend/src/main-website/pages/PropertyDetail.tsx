@@ -5,7 +5,8 @@ import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 
 import Link, { SiteAnchor } from "@/shared/components/SiteLink";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { conversationStorageKey } from "@/main-website/conversation/storage";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import PropertyGallery from "@/main-website/components/PropertyGallery";
 import PropertyLocation from "@/main-website/components/PropertyLocation";
@@ -43,6 +44,14 @@ export default function Detail({ initialProperty }: { initialProperty: Property 
   const liveState = useLiveRefresh(async () => {
     setProperty(await readPublicProperty(initialProperty.id, api<Property>));
   });
+  useEffect(() => {
+    const conversation = localStorage.getItem(conversationStorageKey);
+    if (!conversation) return;
+    void api(`/conversations/${encodeURIComponent(conversation)}/property-views/${initialProperty.id}`, {
+      method: "POST",
+      body: JSON.stringify({ event_id: crypto.randomUUID() }),
+    }).catch(() => {});
+  }, [initialProperty.id]);
   const operation = property && publicOfferOperation(property);
   const price = property && publicOfferPrice(property, "detail");
   return (
