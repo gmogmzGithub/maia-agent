@@ -86,6 +86,26 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         } else {
             webView.scrollView.contentInset = insets
         }
+        positionPublicHeader()
+    }
+
+    private func positionPublicHeader() {
+        guard #available(iOS 26.0, *), let url = webView.url, isSandbox(url) else { return }
+        let topInset = view.safeAreaInsets.top
+        // Keep the page full bleed while moving interactive header content below the status bar.
+        let style = topInset > 0
+            ? "html .site-header.site-header-public { padding-top: \(topInset + 8)px !important; }"
+            : ""
+        webView.evaluateJavaScript("""
+            (() => {
+                const id = 'maia-app-header-inset';
+                const existing = document.getElementById(id);
+                const style = existing || document.createElement('style');
+                style.id = id;
+                style.textContent = '\(style)';
+                if (!existing) document.head.append(style);
+            })();
+            """, completionHandler: nil)
     }
 
     private func floatingButton(symbol: String, label: String, action: Selector) -> UIButton {
@@ -193,6 +213,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        positionPublicHeader()
         loading.stopAnimating()
     }
 
