@@ -13,6 +13,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='conversation',
             name='location_region',
-            field=models.CharField(blank=True, default='', max_length=16),
+            field=models.CharField(blank=True, default='', db_default='', max_length=16),
+        ),
+        migrations.AlterField(
+            model_name='conversation',
+            name='human_request_acknowledged',
+            field=models.BooleanField(default=False, db_default=False),
         ),
     ]
