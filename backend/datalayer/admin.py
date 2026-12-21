@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from datalayer.access import Access
-from datalayer.conversation_analytics import unexpired
+from datalayer.conversation_retention import unexpired
 from datalayer.models import (
     Advisor,
     Conversation,

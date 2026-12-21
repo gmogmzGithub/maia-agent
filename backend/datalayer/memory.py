@@ -52,7 +52,7 @@ def displayed_property_order(message):
 
 
 def visible_messages(conversation):
-    from datalayer.conversation_analytics import unexpired
+    from datalayer.conversation_retention import unexpired
 
     return unexpired(conversation.messages).exclude(
         whatsappdelivery__status__in=[

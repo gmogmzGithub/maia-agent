@@ -58,8 +58,8 @@ def import_source(query, record, batch):
     if rows:
         cursor.last_at, cursor.last_id = rows[-1].created_at, str(rows[-1].pk)
         cursor.save(update_fields=["last_at", "last_id"])
+    return len(rows)
 
 
-def import_history(batch):
-    for query, record in sources():
-        import_source(query, record, batch)
+def import_history(batch=500):
+    return sum(import_source(query, record, batch) for query, record in sources())

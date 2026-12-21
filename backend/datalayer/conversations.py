@@ -13,14 +13,14 @@ def message_output(message):
 
 
 def messages_output(messages):
-    from datalayer.conversation_analytics import expires_at
+    from datalayer.conversation_retention import message_is_current
     from datalayer.models import WhatsAppDelivery
     from datalayer.public_history import project_messages
 
     now = timezone.now()
     messages = list(messages)
     for message in messages:
-        if expires_at(message.created_at) <= now:
+        if not message_is_current(message.created_at, now):
             message.text = ""
             message.properties = []
             message.presentation = None

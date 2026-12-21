@@ -5,7 +5,7 @@ from datalayer.prospects import is_paused
 
 
 def crm_conversation(conversation):
-    from datalayer.conversation_analytics import unexpired
+    from datalayer.conversation_retention import unexpired
     return {
         "id": conversation.pk,
         "prospect_id": conversation.prospect_id,

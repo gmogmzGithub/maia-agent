@@ -9,13 +9,12 @@ from django.utils import timezone
 
 from datalayer import conversation_archive
 from datalayer.conversation_analytics import (
-    expires_at,
     human_request,
     register_fact,
-    summary,
-    unexpired,
 )
 from datalayer.conversation_history import import_history
+from datalayer.conversation_metrics import summary
+from datalayer.conversation_retention import expires_at, unexpired
 from datalayer.models import Advisor, Conversation, ConversationFact, Message, User
 from worker import conversation_analytics as pipeline
 
@@ -42,8 +41,7 @@ def storage(settings, monkeypatch):
     settings.CONVERSATION_ARCHIVE_BUCKET = "analytics-test"
     settings.CONVERSATION_RETENTION_ENABLED = True
     store = ObjectStore()
-    monkeypatch.setattr(pipeline, "object_store", lambda: store)
-    monkeypatch.setattr(conversation_archive, "object_store", lambda: store)
+    monkeypatch.setattr(conversation_archive, "_object_store", lambda: store)
     return store
 
 
@@ -179,12 +177,201 @@ def test_verified_continuation_connects_outcomes_and_topic_corrections(storage):
         conversation=unrelated, detail={"appointment": "unrelated"},
     )
     pipeline.maintain()
-    assert ConversationFact.objects.get(pk="visit:verified").detail["question"] == question.pk
-    assert "question" not in ConversationFact.objects.get(pk="visit:unrelated").detail
+    counts = {row["metric"]: row["count"] for row in summary()["metrics"] if row["channel"] == "whatsapp"}
+    assert counts["visita_solicitada"] == 2
+    assert counts["resultado:visita:visita_solicitada"] == 1
     client = Client()
     client.force_login(administrator)
     assert client.put(
         f"/api/crm/analytics/archive/{question.pk}/topics",
         {"topics": ["disponibilidad"]}, content_type="application/json",
     ).status_code == 200
-    assert ConversationFact.objects.get(pk="visit:verified").detail["from_topics"] == ["disponibilidad"]
+    counts = {row["metric"]: row["count"] for row in summary()["metrics"] if row["channel"] == "whatsapp"}
+    assert counts["resultado:disponibilidad:visita_solicitada"] == 1
+    assert "resultado:visita:visita_solicitada" not in counts
+
+
+def test_projection_reconciles_late_history_delivery_and_correction(storage):
+    from datalayer.conversation_projection import project_pending
+    from datalayer.models import WhatsAppDelivery
+
+    administrator = user("admin-late@example.test", "admin")
+    web = Conversation.objects.create()
+    whatsapp = Conversation.objects.create(channel="whatsapp", context_origin=web)
+    now = timezone.now() - timedelta(minutes=5)
+    question = Message.objects.create(
+        conversation=web, role="user", text="¿Puedo visitar?", created_at=now,
+    )
+    reply = Message.objects.create(
+        conversation=whatsapp, role="assistant", text="Podemos agendar una visita.",
+        created_at=now + timedelta(seconds=10),
+    )
+    delivery = WhatsAppDelivery.objects.create(
+        conversation=whatsapp, message=reply, event_key="analytics:delivery", status="queued",
+    )
+    register_fact(
+        "visita:historial", "visita_solicitada", now + timedelta(seconds=60),
+        conversation=whatsapp, detail={"appointment": "history"},
+    )
+    pipeline.maintain()
+    assert not any(row["metric"] == "espera_respuesta" for row in summary()["metrics"])
+
+    client = Client()
+    client.force_login(administrator)
+    assert client.put(
+        f"/api/crm/analytics/archive/{question.pk}/topics",
+        {"topics": ["precio"]}, content_type="application/json",
+    ).status_code == 200
+    delivery.status = "sent"
+    delivery.sent_at = now + timedelta(seconds=45)
+    delivery.save(update_fields=["status", "sent_at"])
+    pipeline.maintain()
+
+    Message.objects.create(
+        conversation=web, role="user", text="¿Sigue libre?", created_at=now - timedelta(seconds=15),
+    )
+    while project_pending(batch=1):
+        pass
+    pipeline.maintain()
+    metrics = {row["metric"]: row for row in summary()["metrics"]}
+    assert metrics["espera_respuesta"]["count"] == 1
+    assert metrics["espera_respuesta"]["total_seconds"] == 60
+    assert metrics["resultado:precio:visita_solicitada"]["count"] == 1
+    assert metrics["respuesta:precio:pendiente"]["count"] == 1
+
+
+def test_expiry_blocks_crm_and_archive_before_a_failed_delete_and_restores(storage, monkeypatch):
+    from django.core.management import call_command
+
+    timestamp = datetime(2024, 2, 29, 14, tzinfo=UTC)
+    expires = expires_at(timestamp)
+    monkeypatch.setattr(timezone, "now", lambda: expires - timedelta(seconds=1))
+    administrator = user("retention-admin@example.test", "admin")
+    conversation = Conversation.objects.create()
+    message = Message.objects.create(
+        conversation=conversation, role="user", text="¿Qué precio tiene?", created_at=timestamp,
+    )
+    pipeline.maintain()
+    client = Client()
+    client.force_login(administrator)
+    url = f"/api/crm/analytics/archive/{message.pk}"
+    assert client.get(url).status_code == 200
+    monkeypatch.setattr(timezone, "now", lambda: expires)
+    assert client.get(url).status_code == 404
+    assert client.get(f"/api/crm/conversations/{conversation.pk}").json()["messages"] == []
+
+    real_delete = storage.delete_object
+
+    def interrupted(**kwargs):
+        real_delete(**kwargs)
+        raise EndpointConnectionError(endpoint_url="http://garage")
+
+    with monkeypatch.context() as scope:
+        scope.setattr(storage, "delete_object", interrupted)
+        pipeline.maintain()
+    assert not storage.objects
+    assert ConversationFact.objects.filter(message_id=message.pk).exists()
+    before = summary()["metrics"]
+    call_command("apply_conversation_retention")
+    call_command("apply_conversation_retention")
+    assert summary()["metrics"] == before
+    message.refresh_from_db()
+    assert not message.text
+
+
+@pytest.mark.django_db(transaction=True)
+def test_summary_observes_one_snapshot_while_a_fact_is_compacted(storage):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connection, connections
+
+    from datalayer.conversation_projection import project_pending
+    from datalayer.conversation_retention import expire_pending
+
+    message = Message.objects.create(
+        conversation=Conversation.objects.create(), role="user", text="¿Cuánto cuesta?",
+        created_at=timezone.now() - timedelta(days=370),
+    )
+    project_pending()
+    before = summary()["metrics"]
+    assert before
+
+    def compact():
+        try:
+            return expire_pending()
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        compacted = []
+
+        def after_aggregate_read(execute, sql, params, many, context):
+            result = execute(sql, params, many, context)
+            if "core_conversationmetric" in sql and not compacted:
+                compacted.append(executor.submit(compact).result(timeout=5))
+            return result
+
+        with connection.execute_wrapper(after_aggregate_read):
+            during = summary()["metrics"]
+    assert compacted == [1]
+    assert not ConversationFact.objects.filter(message_id=message.pk).exists()
+    assert during == before == summary()["metrics"]
+
+
+def test_projection_resumes_after_classification_commits(storage, monkeypatch):
+    from datalayer import conversation_projection
+
+    conversation = Conversation.objects.create()
+    question = Message.objects.create(conversation=conversation, role="user", text="¿Puedo visitarla?")
+    register_fact(
+        "visita:reintento", "visita_solicitada", timezone.now(),
+        conversation=conversation, detail={"appointment": "retry"},
+    )
+    with monkeypatch.context() as scope:
+        def interrupted(_facts):
+            raise RuntimeError("worker interrumpido")
+
+        scope.setattr(conversation_projection, "_link_outcomes", interrupted)
+        with pytest.raises(RuntimeError, match="worker interrumpido"):
+            pipeline.maintain()
+
+    assert ConversationFact.objects.get(message_id=question.pk).classified_at
+    assert summary()["pending_since"] is not None
+    pipeline.maintain()
+    pipeline.maintain()
+    assert summary()["pending_since"] is None
+    results = [row for row in summary()["metrics"] if row["metric"] == "resultado:visita:visita_solicitada"]
+    assert len(results) == 1 and results[0]["count"] == 1
+
+
+def test_late_receipt_replaces_wait_previously_attributed_to_web(storage):
+    from datalayer.models import WhatsAppDelivery
+
+    web = Conversation.objects.create()
+    whatsapp = Conversation.objects.create(channel="whatsapp", context_origin=web)
+    now = timezone.now() - timedelta(minutes=5)
+    Message.objects.create(conversation=web, role="user", text="¿Está libre?", created_at=now)
+    outgoing = Message.objects.create(
+        conversation=whatsapp, role="assistant", text="Sigue libre.",
+        created_at=now + timedelta(seconds=5),
+    )
+    delivery = WhatsAppDelivery.objects.create(
+        conversation=whatsapp, message=outgoing, event_key="analytics:late-receipt", status="queued",
+    )
+    reply = Message.objects.create(
+        conversation=web, role="assistant", text="Sigue libre.",
+        created_at=now + timedelta(seconds=60),
+    )
+    pipeline.maintain()
+    before = [item for item in summary()["metrics"] if item["metric"] == "espera_respuesta"]
+    assert [(item["count"], item["total_seconds"]) for item in before] == [(1, 60)]
+
+    # The prior version recorded the same wait key without a source reference.
+    ConversationFact.objects.filter(pk=f"espera_respuesta:{reply.pk}:").update(detail={"seconds": 60})
+    delivery.status = "sent"
+    delivery.sent_at = now + timedelta(seconds=30)
+    delivery.save(update_fields=["status", "sent_at"])
+    pipeline.maintain()
+    pipeline.maintain()
+    after = [item for item in summary()["metrics"] if item["metric"] == "espera_respuesta"]
+    assert [(item["count"], item["total_seconds"]) for item in after] == [(1, 30)]

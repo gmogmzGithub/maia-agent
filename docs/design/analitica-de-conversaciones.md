@@ -17,6 +17,12 @@ El texto histórico ya vencido solo se procesa para obtener las métricas dispon
 
 Después del plazo, BI conserva conteos y distribuciones por periodo, canal, tema, respuesta y asesor cuando corresponda. Los agregados excluyen texto, datos de contacto e identificadores de personas atendidas, hilos y mensajes. Los registros comerciales de citas y cierres siguen su propio ciclo.
 
+## Responsabilidades
+
+El módulo de caducidad aplica la misma política a la visibilidad, la purga y la restauración. La escritura y el borrado toman el mismo bloqueo por hecho para evitar que un reintento reponga un objeto vencido. El módulo del archivo concentra las operaciones del adaptador S3.
+
+La proyección reconstruye la secuencia del recorrido verificado a partir de los hechos disponibles. Una entrega de WhatsApp toma la hora de envío cuando está confirmada. Las correcciones administrativas y la incorporación tardía de hechos actualizan las atribuciones vigentes del mismo recorrido. El tablero lee los hechos y sus agregados en una sola consulta para conservar el conteo durante la compactación.
+
 ## Comprobaciones de aceptación
 
 - Pausar Garage, atender un mensaje y reanudar el worker. El archivo debe recuperar una copia y el tablero contar una consulta.
