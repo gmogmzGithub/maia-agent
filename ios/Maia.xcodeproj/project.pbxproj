@@ -8,6 +8,10 @@
     000000000000000000000002 /* MaiaViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000012 /* MaiaViewController.swift */; };
     000000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* Assets.xcassets */; };
 
+    000000000000000000000004 /* FullBleedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* FullBleedTests.swift */; };
+    000000000000000000000017 /* FullBleedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullBleedTests.swift; sourceTree = "<group>"; };
+    000000000000000000000018 /* MaiaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = MaiaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+
     000000000000000000000011 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
     000000000000000000000012 /* MaiaViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaiaViewController.swift; sourceTree = "<group>"; };
     000000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -17,7 +21,7 @@
 
     000000000000000000000020 = {
       isa = PBXGroup;
-      children = (000000000000000000000021 /* Maia */, 000000000000000000000022 /* Products */);
+      children = (000000000000000000000021 /* Maia */, 000000000000000000000023 /* MaiaUITests */, 000000000000000000000022 /* Products */);
       sourceTree = "<group>";
     };
     000000000000000000000021 /* Maia */ = {
@@ -34,9 +38,23 @@
     };
     000000000000000000000022 /* Products */ = {
       isa = PBXGroup;
-      children = (000000000000000000000015 /* Maia.app */);
+      children = (000000000000000000000015 /* Maia.app */, 000000000000000000000018 /* MaiaUITests.xctest */);
       name = Products;
       sourceTree = "<group>";
+    };
+
+    000000000000000000000023 /* MaiaUITests */ = {
+      isa = PBXGroup;
+      children = (000000000000000000000017 /* FullBleedTests.swift */);
+      path = MaiaUITests;
+      sourceTree = "<group>";
+    };
+
+    000000000000000000000032 /* Test sources */ = {
+      isa = PBXSourcesBuildPhase;
+      buildActionMask = 2147483647;
+      files = (000000000000000000000004 /* FullBleedTests.swift in Sources */);
+      runOnlyForDeploymentPostprocessing = 0;
     };
 
     000000000000000000000030 /* Sources */ = {
@@ -66,9 +84,32 @@
       productReference = 000000000000000000000015 /* Maia.app */;
       productType = "com.apple.product-type.application";
     };
+    000000000000000000000042 /* MaiaUITests */ = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = 000000000000000000000062;
+      buildPhases = (000000000000000000000032 /* Test sources */);
+      buildRules = ();
+      dependencies = (000000000000000000000044 /* Maia */);
+      name = MaiaUITests;
+      productName = MaiaUITests;
+      productReference = 000000000000000000000018 /* MaiaUITests.xctest */;
+      productType = "com.apple.product-type.bundle.ui-testing";
+    };
+    000000000000000000000043 /* Maia proxy */ = {
+      isa = PBXContainerItemProxy;
+      containerPortal = 000000000000000000000041 /* Project object */;
+      proxyType = 1;
+      remoteGlobalIDString = 000000000000000000000040;
+      remoteInfo = Maia;
+    };
+    000000000000000000000044 /* Maia */ = {
+      isa = PBXTargetDependency;
+      target = 000000000000000000000040 /* Maia */;
+      targetProxy = 000000000000000000000043 /* Maia proxy */;
+    };
     000000000000000000000041 /* Project object */ = {
       isa = PBXProject;
-      attributes = {TargetAttributes = {000000000000000000000040 = {ProvisioningStyle = Automatic; }; }; };
+      attributes = {TargetAttributes = {000000000000000000000040 = {ProvisioningStyle = Automatic; }; 000000000000000000000042 = {TestTargetID = 000000000000000000000040; }; }; };
       buildConfigurationList = 000000000000000000000060;
       compatibilityVersion = "Xcode 14.0";
       developmentRegion = es;
@@ -78,7 +119,7 @@
       productRefGroup = 000000000000000000000022 /* Products */;
       projectDirPath = "";
       projectRoot = "";
-      targets = (000000000000000000000040 /* Maia */);
+      targets = (000000000000000000000040 /* Maia */, 000000000000000000000042 /* MaiaUITests */);
     };
 
     000000000000000000000050 /* Debug */ = {
@@ -110,6 +151,24 @@
       buildSettings = {};
       name = Release;
     };
+    000000000000000000000054 /* Debug tests */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        ALWAYS_SEARCH_USER_PATHS = NO;
+        CODE_SIGN_STYLE = Automatic;
+        GENERATE_INFOPLIST_FILE = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        PRODUCT_BUNDLE_IDENTIFIER = "$(MAIA_BUNDLE_IDENTIFIER).uitests";
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        MAIA_BUNDLE_IDENTIFIER = com.elmenlabs.maia.sandbox;
+        SDKROOT = iphoneos;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = 1;
+        TEST_TARGET_NAME = Maia;
+      };
+      name = Debug;
+    };
     000000000000000000000060 = {
       isa = XCConfigurationList;
       buildConfigurations = (000000000000000000000050 /* Debug */, 000000000000000000000051 /* Release */);
@@ -121,6 +180,12 @@
       buildConfigurations = (000000000000000000000052 /* Debug */, 000000000000000000000053 /* Release */);
       defaultConfigurationIsVisible = 0;
       defaultConfigurationName = Release;
+    };
+    000000000000000000000062 = {
+      isa = XCConfigurationList;
+      buildConfigurations = (000000000000000000000054 /* Debug tests */);
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Debug;
     };
   };
   rootObject = 000000000000000000000041 /* Project object */;

@@ -22,10 +22,19 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     private let buttonSize: CGFloat = 44
     private let buttonSpacing: CGFloat = 8
-    private let webView = WKWebView()
+    private let webView: WKWebView = {
+        let configuration = WKWebViewConfiguration()
+#if DEBUG
+        if ProcessInfo.processInfo.environment["MAIA_EPHEMERAL_WEB_SESSION"] == "1" {
+            configuration.websiteDataStore = .nonPersistent()
+        }
+#endif
+        return WKWebView(frame: .zero, configuration: configuration)
+    }()
     private let errorNotice = UILabel()
     private let loading = UIActivityIndicatorView(style: .medium)
     private var failedURL: URL?
+    private var resetsHomeScroll = false
     private var downloads: [WKDownload: URL] = [:]
 
     private lazy var backButton = floatingButton(
@@ -48,6 +57,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.backgroundColor = .clear
         webView.underPageBackgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.keyboardDismissMode = .interactive
 
         historyObservation = webView.observe(\.canGoBack, options: [.initial, .new]) {
             [weak self] webView, _ in self?.backButton.isEnabled = webView.canGoBack
@@ -94,6 +104,16 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         publishSafeAreaInsets()
     }
 
+    func restoreFullBleedLayout() {
+        guard isViewLoaded else { return }
+        // The iPhone page already reserves room for the system and the floating buttons.
+        if #available(iOS 26.0, *), webView.obscuredContentInsets != .zero {
+            webView.obscuredContentInsets = .zero
+        }
+        view.layoutIfNeeded()
+        publishSafeAreaInsets()
+    }
+
     private func publishSafeAreaInsets() {
         guard let url = webView.url, isSandbox(url) else { return }
         let insets = view.safeAreaInsets
@@ -134,8 +154,19 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     @objc private func reload() {
+        let destination = failedURL ?? webView.url ?? Self.entryURL
+        resetsHomeScroll = destination == Self.entryURL
         if let failedURL {
             webView.load(URLRequest(url: failedURL))
+        } else if webView.url == Self.entryURL {
+            // WebKit otherwise restores the document offset it used to reveal the keyboard field.
+            webView.evaluateJavaScript("""
+                history.scrollRestoration = 'manual';
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                """) { [weak self] _, _ in
+                    guard let self, self.webView.url == destination else { return }
+                    self.webView.reload()
+                }
         } else if webView.url != nil {
             webView.reload()
         } else {
@@ -214,7 +245,11 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        publishSafeAreaInsets()
+        restoreFullBleedLayout()
+        if resetsHomeScroll && webView.url == Self.entryURL {
+            webView.scrollView.setContentOffset(.zero, animated: false)
+        }
+        resetsHomeScroll = false
         loading.stopAnimating()
     }
 

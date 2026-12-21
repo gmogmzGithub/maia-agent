@@ -29,6 +29,10 @@ La comprobación verifica las dos entradas en el dominio público y crea una con
 
 Una compilación Debug puede usar un entorno HTTPS de preproducción mediante `MAIA_DEVELOPMENT_ORIGIN` en la configuración de Xcode o en el entorno de lanzamiento. Las compilaciones de distribución usan el dominio público.
 
+## Pruebas en iPhone
+
+Ejecuta las pruebas del esquema **Maia** con un iPhone desbloqueado. En la configuración Debug, usa `MAIA_BUNDLE_IDENTIFIER=com.elmenlabs.maia.preproduccion` y apunta `MAIA_DEVELOPMENT_ORIGIN` a preproducción para preservar la instalación de uso diario. Los casos usan sesiones de prueba temporales. Verifican que Menú y el acceso al inventario queden visibles sin deslizar al volver del segundo plano, terminar y relanzar la app o recargar tras cerrar el teclado. El caso del cursor escribe al principio y al final de un mensaje de chat. Xcode adjunta capturas al resultado.
+
 Requiere iOS 17 o posterior. Si Xcode muestra **PLA Update available**, el titular debe revisar el acuerdo en su cuenta de Apple Developer antes de generar el perfil de firma. [Ayuda de Apple](https://developer.apple.com/help/account/access/resolving-access-issues)
 
 Por AirDrop puedes enviar el enlace al sandbox. En Safari, usa **Compartir → Añadir a pantalla de inicio → Abrir como app web**. [Guía de Apple](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)

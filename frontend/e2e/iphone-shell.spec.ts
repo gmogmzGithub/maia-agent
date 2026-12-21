@@ -85,4 +85,18 @@ test("el chat de iPhone reserva lugar para los botones y responde al teclado", a
   await expect(chat.locator(".conversation-landing")).toHaveCSS("padding-bottom", "8px");
   const bounds = await composer.boundingBox();
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(560);
+
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { value: 956, configurable: true });
+    viewport.dispatchEvent(new Event("resize"));
+    window.maiaIPhoneInsets = { top: 64, bottom: 34, left: 3, right: 5, controls: 60 };
+    window.dispatchEvent(new Event("maia:iphone-insets"));
+    window.dispatchEvent(new Event("maia:iphone-insets"));
+  });
+  await expect(chat).not.toHaveAttribute("data-keyboard-open", "");
+  await expect(page.getByRole("banner")).toHaveCSS("padding-top", "72px");
+  await expect(chat.locator(".conversation-landing")).toHaveCSS("padding-bottom", "102px");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(composer).toBeInViewport({ ratio: 1 });
 });
