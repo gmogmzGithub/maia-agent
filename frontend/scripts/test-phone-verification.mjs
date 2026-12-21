@@ -192,6 +192,7 @@ test("Revisión invites verification, allows saving a draft and waits for explic
     },
     "@/shared/styles/capture.css": {},
     "@/shared/components/Header": inactive,
+    "@/shared/components/SiteLink": load("src/shared/components/SiteLink.tsx"),
     "@/shared/components/MoneyInput": inactive,
     "@/shared/components/DescriptionSuggestion": inactive,
     "@/shared/components/LocationFields": inactive,

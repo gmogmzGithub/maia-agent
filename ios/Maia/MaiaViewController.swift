@@ -4,8 +4,13 @@ import WebKit
 final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private static let siteOrigin: URL = {
 #if DEBUG
-        if let value = ProcessInfo.processInfo.environment["MAIA_DEVELOPMENT_ORIGIN"],
+        let developmentOriginKey = "MAIA_DEVELOPMENT_ORIGIN"
+        let preferences = UserDefaults.standard
+        let value = ProcessInfo.processInfo.environment[developmentOriginKey]
+            ?? preferences.string(forKey: developmentOriginKey)
+        if let value,
            let origin = URL(string: value), origin.scheme == "https", origin.host != nil {
+            preferences.set(value, forKey: developmentOriginKey)
             return origin
         }
 #endif
