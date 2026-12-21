@@ -4,10 +4,11 @@
 
 .home-page .site-header {
   max-width: none;
-  padding: 26px 48px;
+  padding: var(--site-header-top, 26px) 48px 26px;
   border-bottom: 0;
   background: #fafbfe;
 }
+
 
 .conversation-landing {
   position: relative;
@@ -118,8 +119,9 @@
 }
 
 .landing-chat .send-button {
-  width: 38px;
-  height: 38px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   border-radius: 50%;
   background: #315e91;
@@ -348,10 +350,7 @@
   line-height: 1.5;
 }
 .contact-consent input {
-  width: 18px;
-  height: 18px;
   margin: 1px 0 0;
-  accent-color: var(--ink);
 }
 .contact-card .phone-verification {
   display: grid;
@@ -387,7 +386,7 @@
 
 @media (max-width: 740px) {
   .home-page .site-header {
-    padding: 12px 16px;
+    padding: var(--site-header-top, 12px) 16px 12px;
   }
   .conversation-landing {
     min-height: calc(100svh - 76px);
@@ -422,10 +421,6 @@
     font-size: 14px;
     gap: 14px;
     padding: 12px 16px;
-  }
-  .landing-chat .send-button {
-    width: 34px;
-    height: 34px;
   }
   .landing-suggestions.suggestions {
     margin: 20px 0 0;
@@ -468,5 +463,91 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+
+.iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+  min-height: calc(100svh - var(--site-safe-top) - 64px);
+  gap: 16px;
+  padding-block: clamp(12px, 4svh, 48px) var(--site-action-clearance);
+}
+
+.iphone-shell .home-page:not(.conversation-active) .landing-chat {
+  margin-block: auto;
+}
+
+.iphone-shell .explore-inventory {
+  position: static;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-height: 650px) and (orientation: portrait) {
+  .iphone-shell .landing-intro {
+    margin-bottom: 16px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions {
+    margin-top: 8px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions button {
+    padding-block: 6px;
+  }
+
+  .iphone-shell .explore-inventory {
+    padding-block: 8px;
+  }
+}
+
+@media (max-height: 600px) and (orientation: portrait) {
+  .iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+    gap: 10px;
+    padding-top: 12px;
+  }
+
+  .iphone-shell .landing-intro {
+    margin-bottom: 12px;
+  }
+
+  .iphone-shell .landing-intro h1 {
+    font-size: 26px;
+    margin-bottom: 8px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions button {
+    padding-block: 4px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .iphone-shell .home-page:not(.conversation-active) .conversation-landing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34%);
+    align-items: start;
+    padding-top: 12px;
+  }
+
+  .iphone-shell .home-page:not(.conversation-active) .landing-chat {
+    margin-block: 0;
+  }
+
+  .iphone-shell .landing-intro {
+    margin-bottom: 12px;
+  }
+
+  .iphone-shell .landing-suggestions.suggestions {
+    margin: 8px 0 0;
+  }
+
+  .iphone-shell .explore-inventory {
+    padding: 10px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .iphone-shell .explore-arrow {
+    flex-shrink: 0;
   }
 }

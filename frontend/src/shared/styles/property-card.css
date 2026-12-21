@@ -1,0 +1,232 @@
+.property-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.property-photo {
+  height: 208px;
+  position: relative;
+  background: #e8eadf;
+}
+.photo-apartment {
+  background: #e6e9e4;
+}
+.photo-land {
+  background: #ece8d9;
+}
+.property-photo img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #919d84;
+}
+.photo-placeholder span {
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.photo-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  border-radius: 4px;
+  font-size: 10px;
+  background: #fffef4;
+  padding: 4px 10px;
+}
+.property-body {
+  padding: 22px;
+}
+.property-body .eyebrow {
+  font-size: 8px;
+  margin-bottom: 8px;
+  letter-spacing: 1.4px;
+}
+.property-body h3 {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 500;
+  margin-bottom: 5px;
+}
+.property-zone {
+  font-size: 11px;
+  margin-bottom: 15px;
+}
+.property-price {
+  font-family: var(--serif);
+  font-size: 27px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.property-price > span {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: var(--muted);
+}
+.property-specs {
+  display: flex;
+  gap: 12px;
+  font-size: 10px;
+  color: #697561;
+  margin: 17px 0;
+  border-bottom: 1px solid #edf0e7;
+  padding-bottom: 16px;
+}
+.property-card .text-link {
+  font-size: 10px;
+  display: flex;
+}
+.unconfirmed {
+  font-size: 10px;
+  color: #957849;
+  margin: 9px 0;
+}
+.property-interest {
+  margin-top: 14px;
+  width: 100%;
+}
+
+@media (max-width: 1000px) {
+  .property-body {
+    padding: 17px;
+  }
+  .property-photo {
+    height: 175px;
+  }
+}
+
+@media (max-width: 740px) {
+  .property-photo {
+    height: 230px;
+  }
+  .property-body {
+    padding: 23px;
+  }
+  .property-body h3 {
+    font-size: 19px;
+  }
+  .property-specs {
+    font-size: 11px;
+    gap: 16px;
+  }
+  .property-card .text-link {
+    font-size: 12px;
+  }
+}
+
+.property-card-editorial {
+  background: #fafbf7;
+  border-color: #d9e2d2;
+  border-radius: 16px;
+}
+
+.property-card-editorial .property-photo {
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+.property-card-editorial .photo-badge {
+  border-radius: 20px;
+}
+
+.property-card-editorial h3 {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.5vw, 32px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.property-card-editorial .property-price {
+  white-space: normal;
+}
+
+.property-card-editorial .property-specs {
+  flex-wrap: wrap;
+}
+
+.property-card-editorial .text-link {
+  align-items: center;
+  min-height: 44px;
+  font-size: 12px;
+}
+
+.property-card-compact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.property-card-compact .property-photo {
+  height: 80px;
+}
+.property-card-compact .photo-placeholder svg {
+  width: 42px;
+  height: 38px;
+}
+.property-card-compact .photo-placeholder {
+  gap: 4px;
+}
+.property-card-compact .photo-placeholder span {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+.property-card-compact .photo-badge {
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+}
+.property-card-compact .property-body {
+  padding: 10px;
+}
+.property-card-compact .eyebrow {
+  font-size: 9px;
+  letter-spacing: .5px;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.property-card-compact h3 {
+  font-size: 13px;
+  line-height: 1.35;
+  margin-bottom: 4px;
+}
+.property-card-compact .property-zone {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.property-card-compact .property-price {
+  font-size: 21px;
+  white-space: normal;
+}
+.property-card-compact .property-price > span {
+  display: inline-block;
+}
+.property-card-compact .property-specs {
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  font-size: 11px;
+  padding-bottom: 6px;
+  margin: 8px 0;
+}
+.property-card-compact .unconfirmed {
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.property-card-compact .text-link,
+.property-card-compact .property-interest {
+  min-height: 44px;
+  font-size: 12px;
+}
+.property-card-compact .property-interest {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 12px;
+}

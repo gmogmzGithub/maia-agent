@@ -1,5 +1,5 @@
 "use client";
-import ErrorNotice from "@/shared/components/ErrorFeedback";
+import ErrorNotice, { RecoveryButton } from "@/shared/components/ErrorFeedback";
 import { useEffect, useRef, useState } from "react";
 import type { Asset } from "@/shared/lib/capture";
 import type {
@@ -245,39 +245,36 @@ function MediaSection({ kind, ...props }: Props & { kind: MediaKind }) {
             </div>
           </article>
         ))}
-        {waiting.map((item) => (
-          <article
-            key={item.requestId}
-            className={`capture-upload-item is-${item.status}`}
-          >
-            <div className="capture-media-placeholder" aria-hidden="true">
-              {item.status === "failed" ? "!" : "▧"}
-            </div>
-            <small className="capture-media-name">{item.name}</small>
-            <p role="status">{statusLabels[item.status]}</p>
-            {item.error && <ErrorNotice retry={() => props.retry(item.requestId)}>{item.name}: {item.error}</ErrorNotice>}
-            <div>
-              {item.status === "failed" && (
-                <button
-                  type="button"
-                  disabled={props.disabled}
-                  onClick={() => props.retry(item.requestId)}
-                >
-                  Reintentar
-                </button>
+        {waiting.map((item) => {
+          const recovery = { label: "Reintentar", run: () => props.retry(item.requestId), disabled: props.disabled };
+          return (
+            <article
+              key={item.requestId}
+              className={`capture-upload-item is-${item.status}`}
+            >
+              <div className="capture-media-placeholder" aria-hidden="true">
+                {item.status === "failed" ? "!" : "▧"}
+              </div>
+              <small className="capture-media-name">{item.name}</small>
+              <p role="status">{statusLabels[item.status]}</p>
+              {item.error && (
+                <ErrorNotice recovery={[recovery]} showRecovery={false}>{item.name}: {item.error}</ErrorNotice>
               )}
-              {["queued", "failed"].includes(item.status) && (
-                <button
-                  type="button"
-                  disabled={props.disabled}
-                  onClick={() => props.remove(item.requestId)}
-                >
-                  Quitar de la cola
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
+              <div>
+                {item.status === "failed" && <RecoveryButton action={recovery} />}
+                {["queued", "failed"].includes(item.status) && (
+                  <button
+                    type="button"
+                    disabled={props.disabled}
+                    onClick={() => props.remove(item.requestId)}
+                  >
+                    Quitar de la cola
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

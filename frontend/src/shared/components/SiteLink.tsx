@@ -1,18 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { siteHref } from "@/shared/lib/site-routes";
 import { createContext, useContext, type ComponentProps } from "react";
 
-export const SitePrefix = createContext("");
+export const SiteSurface = createContext<"browser" | "iphone">("browser");
 
 export function useSiteHref() {
-  const prefix = useContext(SitePrefix);
-  return (href: string) => {
-    if (!prefix || !/^\/(?:[?#]|$|(?:crm|propiedades|propietarios|equipo\/invitacion)(?:[/?#]|$))/.test(href)) {
-      return href;
-    }
-    return prefix + href.replace(/^\/(?=[?#]|$)/, "");
-  };
+  const surface = useContext(SiteSurface);
+  return (href: string) => siteHref(href, surface);
 }
 
 export default function SiteLink({ href, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {

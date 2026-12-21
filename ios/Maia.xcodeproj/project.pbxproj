@@ -6,6 +6,9 @@
   objects = {
     000000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* AppDelegate.swift */; };
     000000000000000000000002 /* MaiaViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000012 /* MaiaViewController.swift */; };
+    000000000000000000000024 /* NativeNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000025 /* NativeNavigation.swift */; };
+    000000000000000000000026 /* website-routes.json in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000027 /* website-routes.json */; };
+    000000000000000000000027 /* website-routes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../frontend/website-routes.json"; sourceTree = SOURCE_ROOT; };
     000000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* Assets.xcassets */; };
 
     000000000000000000000004 /* FullBleedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* FullBleedTests.swift */; };
@@ -14,6 +17,7 @@
 
     000000000000000000000011 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
     000000000000000000000012 /* MaiaViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaiaViewController.swift; sourceTree = "<group>"; };
+    000000000000000000000025 /* NativeNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeNavigation.swift; sourceTree = "<group>"; };
     000000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
     000000000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
     000000000000000000000015 /* Maia.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Maia.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -21,7 +25,7 @@
 
     000000000000000000000020 = {
       isa = PBXGroup;
-      children = (000000000000000000000021 /* Maia */, 000000000000000000000023 /* MaiaUITests */, 000000000000000000000022 /* Products */);
+      children = (000000000000000000000021 /* Maia */, 000000000000000000000023 /* MaiaUITests */, 000000000000000000000027 /* website-routes.json */, 000000000000000000000022 /* Products */);
       sourceTree = "<group>";
     };
     000000000000000000000021 /* Maia */ = {
@@ -29,6 +33,7 @@
       children = (
         000000000000000000000011 /* AppDelegate.swift */,
         000000000000000000000012 /* MaiaViewController.swift */,
+        000000000000000000000025 /* NativeNavigation.swift */,
         000000000000000000000013 /* Assets.xcassets */,
         000000000000000000000014 /* Info.plist */,
         000000000000000000000016 /* Maia.xcconfig */,
@@ -63,13 +68,14 @@
       files = (
         000000000000000000000001 /* AppDelegate.swift in Sources */,
         000000000000000000000002 /* MaiaViewController.swift in Sources */,
+        000000000000000000000024 /* NativeNavigation.swift in Sources */,
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
     000000000000000000000031 /* Resources */ = {
       isa = PBXResourcesBuildPhase;
       buildActionMask = 2147483647;
-      files = (000000000000000000000003 /* Assets.xcassets in Resources */);
+      files = (000000000000000000000003 /* Assets.xcassets in Resources */, 000000000000000000000026 /* website-routes.json in Resources */);
       runOnlyForDeploymentPostprocessing = 0;
     };
 

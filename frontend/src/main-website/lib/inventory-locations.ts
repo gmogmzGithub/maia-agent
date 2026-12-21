@@ -10,7 +10,7 @@ export type LocationOption = {
   areas?: LocationOption[];
 };
 
-const mexicoCity = "Ciudad de México";
+export const mexicoCity = "Ciudad de México";
 const mexicoCityMetropolis = "Zona metropolitana de la Ciudad de México";
 export const locationOrder = new Intl.Collator("es-MX");
 

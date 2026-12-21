@@ -161,10 +161,22 @@ Los eventos `reply_validation` registran aceptación, rechazo, corrección y con
 
 ### Vista de conversación expandida
 
-`main-website/pages/Home.tsx` conserva montados chat e inventario y coordina su visibilidad. `Chat` informa si contiene mensajes; el estado local conserva borrador y formularios al alternar vistas. `Header` permite interceptar «Propiedades» desde Home; otras pantallas conservan su navegación.
+`main-website/pages/Home.tsx` conserva montados chat e inventario y decide su visibilidad a partir del estado de sesión y del destino. El borrador y los formularios se conservan al alternar vistas. `Header` permite interceptar «Propiedades» desde Home; otras pantallas conservan su navegación.
 
-`main-website/styles/conversation-view.css` distribuye cabecera, historial flexible y campo de escritura en la altura disponible. Contacto, permisos, citas y errores están dentro del historial desplazable. Home escucha cambios de `visualViewport` y elimina los listeners al salir de la vista expandida. El backend, las sesiones y los contratos HTTP no cambian.
+`main-website/styles/conversation-view.css` distribuye cabecera, historial flexible y campo de escritura en la altura disponible. Contacto, permisos, citas y errores están dentro del historial desplazable. `useConversationLayout.ts` mide `visualViewport` y prioriza el campo enfocado si llega un mensaje con el teclado abierto. El contenedor de iPhone aplica las áreas seguras medidas por iOS. `shared/lib/website-navigation.ts` reúne los destinos y coordina el enlace de interés con ambas entradas. Si la sesión está lista, el clic en una tarjeta del inventario abre el chat en el documento actual y conserva el borrador. El backend, las sesiones y los contratos HTTP no cambian.
 
+
+## Entradas de navegador e iPhone
+
+Las rutas de `app` y `app/iOS` montan las mismas pantallas de `main-website` y `crm`. `frontend/website-routes.json` declara las entradas y los destinos compartidos. Next y los enlaces leen el contrato, la app de iOS lo incluye en su paquete y las comprobaciones del despliegue verifican las portadas y las subrutas de las versiones que lo incluyen. Si hay inventario, verifican también una ficha. Los enlaces relativos y externos conservan su destino. Las fichas y sus metadatos se cargan desde el mismo módulo. Next resuelve `/iphone` y sus subrutas con el mismo contenido de `/iOS` para las versiones anteriores de la app.
+
+Swift controla la ventana, la transparencia nativa y el ciclo de vida de WKWebView. Los estilos compartidos usan las variables de área segura del navegador. El contenedor web de iPhone sustituye sus valores con las medidas nativas para la cabecera, el inventario, el chat, la galería, el CRM y captación. El contenedor también declara el espacio inferior para los controles nativos. La portada mantiene el acceso al inventario en el flujo, el chat aplica esa reserva con el teclado cerrado y el visor la aplica a su pantalla completa. La recarga de portada avisa al contenedor web para restaurar el desplazamiento del documento.
+
+`NativeNavigation.swift` decide cómo abrir enlaces y descargas. El CRM solicita abrir el navegador antes de iniciar la autorización de Calendar cuando el anfitrión ofrece esa capacidad. Las versiones anteriores siguen usando la navegación de Calendar que ya reconocen.
+
+La tarjeta del inventario, la tarjeta del chat y la ficha aplican las reglas de presentación de `shared/lib/public-offer.ts` con sus propios formatos. `PropertyCard` reúne los estilos de sus variantes estándar, editorial y compacta. Los listados y el chat deciden la cuadrícula y el carrusel. Comodidades y video tienen estilos compartidos propios, que la ficha usa sin importar la hoja del flujo de captación. Las vistas de fotografía registran la URL fallida para admitir una URL nueva al refrescar la oferta. La carga inicial y el refresco usan `main-website/lib/public-property.ts` para interpretar el retiro de una ficha, con transportes de servidor y navegador. El interés desde inventario, ficha o chat lo procesa `ConversationSession`, que conserva el borrador y la identidad del reintento.
+
+El módulo compartido `shared/lib/booking.ts` define el estado pendiente de una operación con Google y la zona horaria de las citas. `main-website/lib/inventory-filters.ts` concentra la consulta aplicada, el borrador y su restauración, con el mismo formato de sesión. Los avisos y diálogos comparten las acciones de recuperación que declara cada pantalla.
 
 ## Separación del harness y del chat
 
@@ -176,7 +188,7 @@ Los cuatro candidatos de la revisión están implementados. El [mapa de bloques 
 
 `harness/replies/validation.py` recibe hechos explícitos; `harness/presentation/whatsapp.py` recibe una instantánea de visita y aplica formato y límites sin consultas. `datalayer/replies.py`, `whatsapp_presentation.py` y `turns.py` conservan lecturas actuales, autorización, bloqueos y publicación atómica. La revalidación al publicar es intencional.
 
-`main-website/conversation/session.ts` concentra restauración, envío, idempotencia y polling. `useConversation.ts` conecta HTTP, almacenamiento y temporizadores con React; `Replies.tsx` presenta bloques y controles vigentes. `Chat.tsx` conserva composición visual, borrador mediante la sesión y scroll. Las respuestas tardías no restauran una búsqueda descartada ni reemplazan un resultado de formulario más reciente.
+`main-website/conversation/session.ts` concentra restauración, envío, idempotencia y polling. `useConversation.ts` conecta HTTP, almacenamiento y temporizadores con React; `Replies.tsx` presenta bloques y controles vigentes. `Chat.tsx` conserva la composición visual y edita el borrador a través de la sesión. Las respuestas tardías no restauran una búsqueda descartada ni reemplazan un resultado de formulario más reciente.
 
 La separación usa funciones y una sesión con estado por conversación. No introduce clases por herramienta, repositorios del ORM ni paquetes para proveedores futuros.
 

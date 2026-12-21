@@ -99,7 +99,7 @@ export class ConversationSession {
           return;
         }
         consumeProperty();
-        await this.send("Me interesa esta propiedad. ¿Me puedes dar más información?", false, Number(propertyId));
+        await this.expressInterest(Number(propertyId));
       }
     } catch {
       if (this.current(generation)) this.patch({ error: "No pudimos conectar. Intenta actualizar la conversación.", canRefresh: true });
@@ -125,7 +125,12 @@ export class ConversationSession {
     this.patch({ ...initialState, available: this.state.available });
   };
 
-  send = async (message: string, clearDraft = true, propertyId?: number) => {
+  expressInterest = (propertyId: number, title = "esta propiedad") =>
+    this.submit(`Me interesa ${title}. ¿Me puedes dar más información?`, false, propertyId);
+
+  send = (message: string) => this.submit(message, true);
+
+  private async submit(message: string, clearDraft: boolean, propertyId?: number) {
     const text = message.trim();
     if (!text || this.state.sending || this.closed || this.restoration) return;
     const generation = this.generation;
@@ -167,10 +172,10 @@ export class ConversationSession {
     } finally {
       if (this.current(generation)) this.patch({ sending: false });
     }
-  };
+  }
   retry = () => {
     const pending = this.submission;
-    if (pending) void this.send(pending.text, pending.clearDraft, pending.propertyId);
+    if (pending) void this.submit(pending.text, pending.clearDraft, pending.propertyId);
   };
   update = (value: Conversation) => {
     if (this.closed || value.id !== this.activeId) return;

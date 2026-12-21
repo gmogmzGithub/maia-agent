@@ -4,24 +4,31 @@ import argparse
 import os
 
 import httpx
+from website_entries import IOS_ROUTES, check_website_entries, inventory_sample_id
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--iphone", action="store_true", help="Verify the browser and iPhone entry points before creating a conversation.")
+parser.add_argument("--ios", "--iphone", action="store_true", help="Verify the browser and iOS entry points before creating a conversation.")
 args = parser.parse_args()
 
 with httpx.Client(
     base_url=os.environ.get("WEBSITE_URL", "http://localhost:3000"),
     follow_redirects=True,
 ) as client:
-    if args.iphone:
-        website = client.get("/", follow_redirects=False)
-        iphone = client.get("/iphone", follow_redirects=False)
-        website.raise_for_status()
-        iphone.raise_for_status()
-        assert 'class="iphone-shell"' not in website.text, "La portada web usa el contenedor de iPhone."
-        assert 'class="iphone-shell"' in iphone.text, "La entrada de iPhone no devolvió su contenedor."
-        assert "viewport-fit=cover" in iphone.text, "La entrada de iPhone no ocupa la pantalla completa."
-        print("OK: entradas de navegador y iPhone separadas en el dominio de despliegue.")
+    if args.ios:
+        def read_entry(path):
+            response = client.get(path, follow_redirects=False)
+            response.raise_for_status()
+            if response.status_code != 200:
+                raise ValueError(f"{path} devolvió HTTP {response.status_code}.")
+            return response.content
+
+        inventory = client.get("/api/properties", params={"limit": 1})
+        inventory.raise_for_status()
+        check_website_entries(
+            read_entry, ios_routes=IOS_ROUTES, check_subroutes=True,
+            property_id=inventory_sample_id(inventory.json()),
+        )
+        print("OK: entradas de navegador y iOS separadas en el dominio de despliegue.")
 
     session = client.get("/api/session")
     session.raise_for_status()

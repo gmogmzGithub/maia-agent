@@ -112,38 +112,31 @@ test("remote metadata targets the intended form regardless of wording", async ()
     h.close();
   }
 });
-test("retry is explicit, repeatable and never inferred from a failure", () => {
+test("recovery is explicit, can change availability and belongs to one report", () => {
   const h = setup();
   let attempts = 0;
+  const recovery = { label: "Actualizar", run: () => attempts++ };
   try {
-    const retry = () => attempts++;
-    h.feedback.remote(
-      "read",
-      [{ message: "Sin conexión" }],
-      h.document,
-      {},
-      retry,
-    );
+    h.feedback.remote("read", [{ message: "Sin conexión" }], h.document, {}, recovery);
     assert.equal(attempts, 0);
-    const action = h.snapshot.retry;
-    h.feedback.dismiss(undefined, action);
+    assert.equal(h.snapshot.recovery.label, "Actualizar");
+
+    h.feedback.updateRecovery("read", { ...recovery, disabled: true });
+    assert.equal(h.snapshot.recovery.disabled, true);
+    h.feedback.dismiss(undefined, h.snapshot.recovery);
+    assert.equal(attempts, 0);
+    h.feedback.updateRecovery("read", recovery);
+    assert.equal(h.snapshot.issues.length, 0);
+
+    h.feedback.remote("read", [{ message: "Sin conexión" }], h.document, {}, recovery);
+    h.feedback.dismiss(undefined, h.snapshot.recovery);
     assert.equal(attempts, 1);
-    h.feedback.remote(
-      "read",
-      [{ message: "Sin conexión" }],
-      h.document,
-      {},
-      retry,
-    );
-    assert.equal(h.snapshot.issues.length, 1);
+
+    h.feedback.remote("read", [{ message: "Sin conexión" }], h.document, {}, recovery);
+    h.feedback.remote("other", [{ message: "Otro error" }], h.document);
+    assert.equal(h.snapshot.recovery, undefined);
     h.feedback.dismiss();
     assert.equal(attempts, 1);
-    h.feedback.remote(
-      "write",
-      [{ message: "Resultado desconocido" }],
-      h.document,
-    );
-    assert.equal(h.snapshot.retry, undefined);
   } finally {
     h.close();
   }

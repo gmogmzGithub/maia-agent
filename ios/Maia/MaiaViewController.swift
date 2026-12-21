@@ -18,7 +18,13 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         return URL(string: "https://sandbox.elmenlabs.com/")!
     }()
 
-    private static let entryURL = siteOrigin.appendingPathComponent("iphone")
+    private static let navigation: NativeNavigation = {
+        guard let contract = Bundle.main.url(forResource: "website-routes", withExtension: "json"),
+              let entries = try? WebsiteEntries.read(from: contract) else {
+            preconditionFailure("Missing website routes in the app bundle")
+        }
+        return NativeNavigation(origin: siteOrigin, entries: entries)
+    }()
 
     private let buttonSize: CGFloat = 44
     private let buttonSpacing: CGFloat = 8
@@ -28,7 +34,26 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         if ProcessInfo.processInfo.environment["MAIA_EPHEMERAL_WEB_SESSION"] == "1" {
             configuration.websiteDataStore = .nonPersistent()
         }
+        if ProcessInfo.processInfo.environment["MAIA_FULL_BLEED_PROBE"] == "1" {
+            let probe = WKUserScript(source: """
+                const style = document.createElement('style');
+                style.textContent = `
+                    html:has(.iphone-shell)::after {
+                        content: '';
+                        position: fixed;
+                        inset: 0;
+                        z-index: 2147483647;
+                        pointer-events: none;
+                        background: linear-gradient(to bottom, #ff00ff 28px, transparent 28px,
+                            transparent calc(100% - 28px), #00ffff calc(100% - 28px));
+                    }
+                `;
+                document.head.append(style);
+                """, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            configuration.userContentController.addUserScript(probe)
+        }
 #endif
+        configuration.userContentController.add(BrowserHandoff(navigation: MaiaViewController.navigation), name: "maiaOpenInBrowser")
         return WKWebView(frame: .zero, configuration: configuration)
     }()
     private let errorNotice = UILabel()
@@ -115,7 +140,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     private func publishSafeAreaInsets() {
-        guard let url = webView.url, isSandbox(url) else { return }
+        guard let url = webView.url, Self.navigation.isSite(url) else { return }
         let insets = view.safeAreaInsets
         webView.evaluateJavaScript("""
             window.maiaIPhoneInsets = {
@@ -154,28 +179,20 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     @objc private func reload() {
-        let destination = failedURL ?? webView.url ?? Self.entryURL
-        resetsHomeScroll = destination == Self.entryURL
+        let destination = failedURL ?? webView.url ?? Self.navigation.entryURL
+        resetsHomeScroll = Self.navigation.isEntry(destination)
         if let failedURL {
             webView.load(URLRequest(url: failedURL))
-        } else if webView.url == Self.entryURL {
-            // WebKit otherwise restores the document offset it used to reveal the keyboard field.
-            webView.evaluateJavaScript("""
-                history.scrollRestoration = 'manual';
-                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                """) { [weak self] _, _ in
+        } else if Self.navigation.isEntry(webView.url) {
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('maia:iphone-home-reload'))") { [weak self] _, _ in
                     guard let self, self.webView.url == destination else { return }
                     self.webView.reload()
                 }
         } else if webView.url != nil {
             webView.reload()
         } else {
-            webView.load(URLRequest(url: Self.entryURL))
+            webView.load(URLRequest(url: Self.navigation.entryURL))
         }
-    }
-
-    private func isSandbox(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host == Self.siteOrigin.host && (url.port ?? 443) == (Self.siteOrigin.port ?? 443)
     }
 
     func webView(
@@ -188,31 +205,28 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
             return
         }
 
-        // Embedded maps and media may have their own HTTPS origin.
-        if action.targetFrame?.isMainFrame == false {
-            decisionHandler(["https", "about", "blob", "data"].contains(url.scheme ?? "") ? .allow : .cancel)
-            return
-        }
-
-        if isSandbox(url) {
-            if action.shouldPerformDownload {
-                decisionHandler(.download)
-            } else if action.targetFrame == nil {
-                decisionHandler(.cancel)
-                webView.load(action.request)
-            } else {
-                decisionHandler(.allow)
-            }
-            return
-        }
-
-        decisionHandler(.cancel)
-        if url.scheme == "https", url.host == "accounts.google.com", url.path == "/o/oauth2/v2/auth",
-           let source = action.sourceFrame.request.url, isSandbox(source) {
-            openCalendarInBrowser()
-        } else if action.navigationType == .linkActivated,
-                  ["https", "http", "tel", "mailto", "whatsapp"].contains(url.scheme ?? "") {
+        switch Self.navigation.action(
+            to: url, from: action.sourceFrame.request.url,
+            embedded: action.targetFrame?.isMainFrame == false,
+            newWindow: action.targetFrame == nil,
+            download: action.shouldPerformDownload,
+            link: action.navigationType == .linkActivated
+        ) {
+        case .allow:
+            decisionHandler(.allow)
+        case .download:
+            decisionHandler(.download)
+        case .loadInView:
+            decisionHandler(.cancel)
+            webView.load(action.request)
+        case .openExternally:
+            decisionHandler(.cancel)
             UIApplication.shared.open(url)
+        case .legacyCalendar:
+            decisionHandler(.cancel)
+            openCalendarInBrowser()
+        case .cancel:
+            decisionHandler(.cancel)
         }
     }
 
@@ -221,19 +235,23 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         decidePolicyFor response: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
-        guard response.isForMainFrame else {
-            decisionHandler(.allow)
-            return
-        }
-        guard let url = response.response.url, isSandbox(url) else {
-            decisionHandler(.cancel)
-            return
-        }
         let http = response.response as? HTTPURLResponse
-        let disposition = http?.value(forHTTPHeaderField: "Content-Disposition")
-        let isAttachment = disposition?.split(separator: ";").first?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "attachment"
-        decisionHandler(isAttachment || !response.canShowMIMEType ? .download : .allow)
+        if let legacy = Self.navigation.legacyEntry(
+            for: response.response.url, status: http?.statusCode, mainFrame: response.isForMainFrame
+        ) {
+            decisionHandler(.cancel)
+            webView.load(URLRequest(url: legacy))
+            return
+        }
+        switch Self.navigation.response(
+            to: response.response.url, mainFrame: response.isForMainFrame,
+            disposition: http?.value(forHTTPHeaderField: "Content-Disposition"),
+            canDisplay: response.canShowMIMEType
+        ) {
+        case .allow: decisionHandler(.allow)
+        case .download: decisionHandler(.download)
+        default: decisionHandler(.cancel)
+        }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -246,7 +264,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         restoreFullBleedLayout()
-        if resetsHomeScroll && webView.url == Self.entryURL {
+        if resetsHomeScroll && Self.navigation.isEntry(webView.url) {
             webView.scrollView.setContentOffset(.zero, animated: false)
         }
         resetsHomeScroll = false
@@ -273,7 +291,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
               !(error.domain == "WebKitErrorDomain" && error.code == 102)
         else { return }
         let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL
-        failedURL = url.flatMap { isSandbox($0) ? $0 : nil } ?? webView.url ?? Self.entryURL
+        failedURL = url.flatMap { Self.navigation.isSite($0) ? $0 : nil } ?? webView.url ?? Self.navigation.entryURL
         errorNotice.isHidden = false
     }
 
@@ -283,7 +301,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping (Bool) -> Void
     ) {
-        guard let origin = frame.request.url, isSandbox(origin), presentedViewController == nil else {
+        guard let origin = frame.request.url, Self.navigation.isSite(origin), presentedViewController == nil else {
             completionHandler(false)
             return
         }
@@ -326,7 +344,7 @@ extension MaiaViewController: WKDownloadDelegate {
         suggestedFilename: String,
         completionHandler: @escaping (URL?) -> Void
     ) {
-        guard let url = response.url, isSandbox(url) else {
+        guard let url = response.url, Self.navigation.isSite(url) else {
             completionHandler(nil)
             return
         }
@@ -368,5 +386,22 @@ extension MaiaViewController: WKDownloadDelegate {
         let alert = UIAlertController(title: "No se pudo descargar el archivo", message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
         present(alert, animated: true)
+    }
+}
+
+@MainActor
+private final class BrowserHandoff: NSObject, WKScriptMessageHandler {
+    let navigation: NativeNavigation
+
+    init(navigation: NativeNavigation) {
+        self.navigation = navigation
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let path = message.body as? String,
+              let destination = navigation.browserDestination(
+                  path, source: message.frameInfo.request.url, mainFrame: message.frameInfo.isMainFrame
+              ) else { return }
+        UIApplication.shared.open(destination)
     }
 }

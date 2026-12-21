@@ -61,7 +61,7 @@
 
 @media (max-width: 760px), (max-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
   .crm-main.crm-redesigned {
-    padding: 18px 16px max(40px, env(safe-area-inset-bottom));
+    padding: 18px 16px max(40px, var(--site-safe-bottom));
     margin: 0;
   }
   .crm-site-header nav {
@@ -124,7 +124,7 @@
     flex-wrap: wrap;
   }
   .visit-detail-drawer.editor {
-    padding: 16px 16px max(20px, env(safe-area-inset-bottom));
+    padding: 16px 16px max(20px, var(--site-safe-bottom));
   }
   .pending-card {
     padding: 16px;

@@ -1,47 +1,16 @@
-html:has(.iphone-shell),
-html body:has(.iphone-shell) {
-  background-color: transparent;
+:root:has(.iphone-shell) {
+  --site-document-background: transparent;
+  overscroll-behavior-y: none;
+}
+
+:root body:has(.iphone-shell) {
   overscroll-behavior-y: none;
 }
 
 .iphone-shell {
-  --iphone-top: env(safe-area-inset-top, 0px);
-  --iphone-bottom: env(safe-area-inset-bottom, 0px);
-  --iphone-left: env(safe-area-inset-left, 0px);
-  --iphone-right: env(safe-area-inset-right, 0px);
-  --iphone-controls: 60px;
-  --iphone-footer: calc(var(--iphone-bottom) + var(--iphone-controls));
+  --site-controls-bottom: 60px;
+  --site-reserved-bottom: calc(var(--site-safe-bottom) + var(--site-controls-bottom));
+  --site-action-clearance: calc(var(--site-reserved-bottom) + 8px);
   min-height: 100dvh;
-  padding: 0 var(--iphone-right) var(--iphone-footer) var(--iphone-left);
-}
-
-.iphone-shell .site-header,
-.iphone-shell .site-header.site-header-public,
-
-.iphone-shell .home-page .site-header,
-.iphone-shell .home-page.conversation-active .site-header {
-  padding-top: calc(var(--iphone-top) + 8px);
-  scroll-margin-top: var(--iphone-top);
-}
-
-.iphone-shell .home-page:not(.conversation-active) .conversation-landing {
-  min-height: calc(100svh - var(--iphone-top) - 64px);
-  padding-bottom: max(148px, calc(var(--iphone-footer) + 82px));
-}
-
-.iphone-shell .explore-inventory {
-  bottom: calc(var(--iphone-footer) + 8px);
-}
-
-.iphone-shell .conversation-active {
-  left: var(--iphone-left);
-  right: var(--iphone-right);
-}
-
-.iphone-shell .home-page.conversation-active:not([data-keyboard-open]) .conversation-landing {
-  padding-bottom: calc(var(--iphone-footer) + 8px);
-}
-
-.iphone-shell .inventory-return {
-  top: var(--iphone-top);
+  padding: 0 var(--site-safe-right) var(--site-reserved-bottom) var(--site-safe-left);
 }

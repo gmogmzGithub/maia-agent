@@ -1,0 +1,14 @@
+{
+  "entries": {
+    "ios": "/iOS",
+    "legacyIOS": "/iphone"
+  },
+  "paths": {
+    "home": "/",
+    "catalog": "/propiedades/casas-en-zapopan",
+    "owners": "/propietarios",
+    "crm": "/crm",
+    "invitation": "/equipo/invitacion"
+  },
+  "propertyRoot": "/propiedades"
+}

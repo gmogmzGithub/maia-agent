@@ -1,18 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import Header from "@/shared/components/Header";
 import Chat from "@/main-website/components/Chat";
 import Inventory from "@/main-website/components/Inventory";
+import useConversation from "@/main-website/conversation/useConversation";
+import useConversationLayout from "@/main-website/conversation/useConversationLayout";
+import { isPlainWebsiteClick, websiteView, type WebsiteView } from "@/shared/lib/website-navigation";
 import { regionForLocation, type InventoryRegion } from "@/main-website/lib/inventory-regions";
 import "@/main-website/styles/landing.css";
 import "@/main-website/styles/chat-properties.css";
 import "@/main-website/styles/conversation-view.css";
 
-type ViewHash = "#inicio" | "#inventario" | "#conversacion";
-
 export default function Home() {
-  const [hasConversation, setHasConversation] = useState(false);
   const [viewHash, setViewHash] = useState("");
   const [priorityRegion, setPriorityRegion] = useState<InventoryRegion | null>(null);
   const [locationNotice, setLocationNotice] = useState("");
@@ -33,9 +33,14 @@ export default function Home() {
     }
   }, []);
   const root = useRef<HTMLDivElement>(null);
-  const inventoryView = viewHash === "#inventario";
-  const homeView = viewHash === "#inicio";
-  const expanded = hasConversation && !inventoryView && !homeView;
+  const messages = useRef<HTMLDivElement>(null);
+  const chat = useConversation(getLocationRegion);
+  const { conversation, sending, canRetry } = chat;
+  const hasMessages = !!conversation && (!!conversation.messages.length || conversation.processing || conversation.has_interest);
+  const active = hasMessages || sending || canRetry;
+  const inventoryView = viewHash === websiteView.inventory;
+  const homeView = viewHash === websiteView.home;
+  const expanded = active && !inventoryView && !homeView;
 
   useEffect(() => {
     if (!navigator.geolocation) return;
@@ -64,86 +69,54 @@ export default function Home() {
     };
   }, []);
 
-  useLayoutEffect(() => {
-    const page = root.current;
-    if (!expanded || !page) return;
-    window.scrollTo({ top: 0, behavior: "instant" });
-    const viewport = window.visualViewport;
-    const keepFieldVisible = () => {
-      if (!page.hasAttribute("data-keyboard-open")) return;
-      const field = document.activeElement;
-      if (!(field instanceof HTMLElement)) return;
-      const pane = field.closest<HTMLElement>(".chat-messages");
-      if (!pane || !page.contains(pane) || field === pane) return;
-      const bounds = pane.getBoundingClientRect();
-      const input = field.getBoundingClientRect();
-      if (input.bottom > bounds.bottom - 12) {
-        pane.scrollTop += input.bottom - bounds.bottom + 12;
-      } else if (input.top < bounds.top + 12) {
-        pane.scrollTop += input.top - bounds.top - 12;
-      }
-    };
-    const update = () => {
-      const height = viewport?.height ?? window.innerHeight;
-      page.style.setProperty("--conversation-height", `${height}px`);
-      page.style.setProperty("--conversation-top", `${viewport?.offsetTop ?? 0}px`);
-      const unscaledHeight = height * (viewport?.scale ?? 1);
-      page.toggleAttribute("data-keyboard-open", unscaledHeight < document.documentElement.clientHeight - 100);
-      keepFieldVisible();
-    };
-    update();
-    page.addEventListener("focusin", keepFieldVisible);
-    viewport?.addEventListener("resize", update);
-    viewport?.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
-    return () => {
-      viewport?.removeEventListener("resize", update);
-      viewport?.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      page.removeEventListener("focusin", keepFieldVisible);
-      page.style.removeProperty("--conversation-height");
-      page.style.removeProperty("--conversation-top");
-      page.removeAttribute("data-keyboard-open");
-    };
-  }, [expanded]);
+  useConversationLayout(root, messages, expanded, conversation?.messages.length, !expanded && !inventoryView);
 
   useEffect(() => {
     if (inventoryView) document.getElementById("inventario")?.scrollIntoView();
     if (homeView) window.scrollTo({ top: 0, behavior: "instant" });
   }, [inventoryView, homeView]);
 
-  function navigateTo(hash: ViewHash) {
+  function navigateTo(hash: WebsiteView) {
     if (window.location.hash !== hash) window.history.pushState(null, "", hash);
     setViewHash(hash);
   }
 
-  function navigateLink(event: MouseEvent<HTMLAnchorElement>, hash: ViewHash) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  function navigateLink(event: MouseEvent<HTMLAnchorElement>, hash: WebsiteView) {
+    if (!isPlainWebsiteClick(event)) return;
     event.preventDefault();
     navigateTo(hash);
     if (hash === viewHash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }
 
   function openInventory(event: MouseEvent<HTMLAnchorElement>) {
-    navigateLink(event, "#inventario");
+    navigateLink(event, websiteView.inventory);
+  }
+
+  function openPropertyInterest(event: MouseEvent<HTMLAnchorElement>, propertyId: number) {
+    if (!isPlainWebsiteClick(event) || chat.available !== true || sending) return;
+    event.preventDefault();
+    navigateTo(websiteView.conversation);
+    void chat.expressInterest(propertyId);
   }
 
   return (
     <div id="conversacion" ref={root} className={`home-page${expanded ? " conversation-active" : ""}`}>
-      <Header onHomeClick={(event) => navigateLink(event, "#inicio")} onPropertiesClick={openInventory} />
+      <Header onHomeClick={(event) => navigateLink(event, websiteView.home)} onPropertiesClick={openInventory} />
       <main>
-        <section hidden={hasConversation && inventoryView} className="conversation-landing" aria-label="Busca conversando con Maia">
+        <section hidden={active && inventoryView} className="conversation-landing" aria-label="Busca conversando con Maia">
           <Chat
-            getLocationRegion={getLocationRegion}
+            chat={chat}
+            messages={messages}
+            hasMessages={hasMessages}
+            active={active}
             homeView={homeView}
-            onActivityChange={setHasConversation}
             onPropertiesClick={openInventory}
             onOpenConversation={() => {
-              if (!expanded) navigateTo("#conversacion");
+              if (!expanded) navigateTo(websiteView.conversation);
             }}
           />
           {!expanded && (
-            <a href="#inventario" onClick={openInventory} className="explore-inventory">
+            <a href={websiteView.inventory} onClick={openInventory} className="explore-inventory">
               <span className="explore-label">
                 Explora todas las propiedades
                 <small>Desliza hacia abajo</small>
@@ -153,12 +126,12 @@ export default function Home() {
           )}
         </section>
         <div hidden={expanded}>
-          {hasConversation && inventoryView && <div className="inventory-return">
-            <button className="button secondary" onClick={() => navigateTo("#conversacion")}>
+          {active && inventoryView && <div className="inventory-return">
+            <button className="button secondary" onClick={() => navigateTo(websiteView.conversation)}>
               ← Volver a la conversación
             </button>
           </div>}
-          <Inventory priorityRegion={priorityRegion} locationNotice={locationNotice} />
+          <Inventory priorityRegion={priorityRegion} locationNotice={locationNotice} onInterestLink={openPropertyInterest} />
         </div>
       </main>
       <footer hidden={expanded}>

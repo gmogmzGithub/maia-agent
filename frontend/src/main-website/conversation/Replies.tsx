@@ -22,7 +22,7 @@ export default function Replies({ conversation, sending, available, onInterest, 
       return (
         <div className="chat-properties" role="region" aria-label="Propiedades de esta respuesta" tabIndex={0}>
           {properties.slice(0, 3).map((property) => (
-            <PropertyCard key={property.id} property={property} compact criteria={conversation.criteria}
+            <PropertyCard key={property.id} property={property} variant="compact" criteria={conversation.criteria}
               interestDisabled={sending || !!conversation.processing || available !== true}
               onInterest={onInterest} />
           ))}

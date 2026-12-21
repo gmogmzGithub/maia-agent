@@ -1,5 +1,7 @@
 "use client";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
+import { useBrowserHandoff } from "@/shared/components/BrowserHandoff";
+import { sitePath } from "@/shared/lib/site-routes";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/lib/api";
@@ -14,6 +16,7 @@ export default function CalendarConnect({ advisorId, active = true }: { advisorI
   const [value, setValue] = useState<Connection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const openInBrowser = useBrowserHandoff();
   const path = `/crm/advisors/${advisorId}/calendar`;
   async function load() {
     setValue(await api<Connection>(path));
@@ -71,7 +74,7 @@ export default function CalendarConnect({ advisorId, active = true }: { advisorI
           type="button"
           className="link-button"
           disabled={busy || !value}
-          onClick={() => void act("connect")}
+          onClick={() => { if (!openInBrowser(`${sitePath.crm}?section=advisors`)) void act("connect"); }}
         >
           {pending
             ? "Elegir otra cuenta de Google"

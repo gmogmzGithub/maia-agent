@@ -1,0 +1,25 @@
+# Archivo y análisis de conversaciones
+
+Guillermo aprobó el diseño y las [reglas de negocio](../adr/0006-archivo-de-conversaciones-y-metricas.md). La implementación queda pendiente de su autorización expresa.
+
+## Del mensaje al tablero
+
+1. Al guardar un mensaje, una acción del CRM o un cambio de asignación, la aplicación registra en la misma transacción una tarea con la identidad estable del hecho y su hora original. Las aperturas de ficha requieren un evento propio. La tarea referencia los datos de origen para evitar otra copia del texto.
+2. El worker copia cada mensaje vigente a un objeto privado en Garage o S3. Una clave estable permite reintentar la copia y vencer cada mensaje por separado. El backend comprueba los permisos al consultar el archivo o abrir el hilo operativo.
+3. El worker clasifica los temas de la consulta y el tipo de respuesta por tema. Distingue al asesor de Maia mediante el tipo de mensaje. Si falla la clasificación, el tablero muestra el estado pendiente y el worker reintenta. Una corrección administrativa prevalece sobre los reintentos y sustituye la contribución anterior al agregado.
+4. El tablero consulta métricas en la base de datos. Cuenta consultas distintas, temas, tipos de respuesta, esperas y acciones vinculadas. Conserva la hora y el responsable de cada cambio durante la ventana de detalle. Mide por separado el retraso del archivo y del tablero desde el registro del hecho. Si supera cinco minutos, muestra hasta qué hora están actualizados los datos.
+
+## Historial y vencimiento
+
+La importación comparte las identidades y reglas del flujo en vivo. Repetirla evita duplicados mediante la identidad de origen. Una fecha de envío, una asignación anterior o un vínculo sin evidencia quedan como desconocidos. El informe indica desde cuándo existe cobertura para cada acción.
+
+El texto histórico ya vencido solo se procesa para obtener las métricas disponibles antes de su eliminación. Para los mensajes vigentes se calcula la caducidad desde su fecha original. En ese instante, el backend impide su lectura en cualquier vista. La purga abarca el archivo, sus versiones, el texto del CRM y las copias de contenido en entregas, eventos y tareas. La restauración de una copia debe aplicar los vencimientos antes de habilitar lecturas. Antes de activar la política se debe verificar también la caducidad efectiva de las copias de respaldo.
+
+Después del plazo, BI conserva conteos y distribuciones por periodo, canal, tema, respuesta y asesor cuando corresponda. Los agregados excluyen texto, datos de contacto e identificadores de personas atendidas, hilos y mensajes. Los registros comerciales de citas y cierres siguen su propio ciclo.
+
+## Comprobaciones de aceptación
+
+- Pausar Garage, atender un mensaje y reanudar el worker. El archivo debe recuperar una copia y el tablero contar una consulta.
+- Corregir un tema y repetir la clasificación automática. El tablero debe conservar la corrección y contar la consulta una vez.
+- Solicitar atención, asignar y reasignar antes de responder. La suma de los tramos sin asignar y asignados debe igualar la espera total. El asesor anterior debe perder el acceso al hilo.
+- Importar dos veces un hilo con mensajes a ambos lados del vencimiento. Comprobar los conteos y verificar que solo los vigentes puedan leerse, también tras una restauración.

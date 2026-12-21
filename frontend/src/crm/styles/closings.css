@@ -6,8 +6,6 @@
   align-items: end;
 }
 .closings input[type="checkbox"] {
-  width: auto;
-  min-width: 1rem;
   margin-right: 0.35rem;
 }
 .closing-layout {

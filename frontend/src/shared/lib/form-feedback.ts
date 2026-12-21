@@ -1,7 +1,8 @@
 import type { ApiIssue } from "./api-errors";
 
 export type FeedbackIssue = { message: string; target?: HTMLElement };
-export type FeedbackSnapshot = { issues: FeedbackIssue[]; retry?: () => void };
+export type RecoveryAction = { label: string; run: () => void; disabled?: boolean };
+export type FeedbackSnapshot = { issues: FeedbackIssue[]; recovery?: RecoveryAction };
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Mark = {
   note: HTMLElement;
@@ -9,7 +10,7 @@ type Mark = {
   described: string | null;
   source: string;
 };
-type Report = { issues: FeedbackIssue[]; retry?: () => void };
+type Report = FeedbackSnapshot;
 
 /** One lifetime for remote failures, native validation, annotations and focus. */
 export class FormFeedback {
@@ -88,8 +89,8 @@ export class FormFeedback {
       }
     this.changed({
       issues,
-      ...(reports.length === 1 && reports[0].retry
-        ? { retry: reports[0].retry }
+      ...(reports.length === 1 && reports[0].recovery
+        ? { recovery: reports[0].recovery }
         : {}),
     });
   }
@@ -137,7 +138,7 @@ export class FormFeedback {
     issues: ApiIssue[],
     scope: ParentNode,
     fields: Record<string, string> = {},
-    retry?: () => void,
+    recovery?: RecoveryAction,
   ) {
     if (this.disposed) return;
     for (const [field, mark] of this.marks)
@@ -159,7 +160,13 @@ export class FormFeedback {
       if (target) this.mark(target, issue.message, source);
       return { message: issue.message, target };
     });
-    this.show(source, { issues: resolved, retry });
+    this.show(source, { issues: resolved, recovery });
+  }
+  updateRecovery(source: string, recovery?: RecoveryAction) {
+    const report = this.sources.get(source);
+    if (!report) return;
+    report.recovery = recovery;
+    this.publish();
   }
   clear(source: string) {
     const removed = this.sources.delete(source);
@@ -167,7 +174,7 @@ export class FormFeedback {
       if (mark.source === source) this.unmark(field);
     if (removed) this.publish();
   }
-  dismiss(target?: HTMLElement, retry?: () => void) {
+  dismiss(target?: HTMLElement, recovery?: RecoveryAction) {
     this.sources.clear();
     this.publish();
     const focus = target?.isConnected ? target : this.returnFocus;
@@ -176,7 +183,7 @@ export class FormFeedback {
       focus.focus({ preventScroll: true });
     }
     // Replays only the explicit, caller-supplied safe operation.
-    retry?.();
+    if (!recovery?.disabled) recovery?.run();
   }
   dispose() {
     this.disposed = true;

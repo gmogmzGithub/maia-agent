@@ -2,63 +2,66 @@ import { expect, test, type APIRequestContext, type APIResponse, type Page } fro
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { django } from "./lab";
+import { iosEntry } from "../src/shared/lib/site-routes";
 
 const listing = "/propiedades/casas-en-zapopan";
 
-test("volver de una ficha restaura la búsqueda y los filtros editados", async ({ page }) => {
-  const title = "Casa E2E para volver al inventario";
-  const expensive = "Casa E2E fuera del presupuesto aplicado";
-  const ids = django(
-    'from datalayer.models import Property; '
-    + 'print(*[Property.objects.create(title=title, operation="rent", kind="house", municipality="Zapopan", '
-    + 'state="Jalisco", currency="USD", price=price, published=True).pk '
-    + `for title, price in [("${title}", 100000), ("${expensive}", 180000)]])`,
-  ).split(" ").map(Number);
-  try {
-    await page.goto("/#inventario");
-    const inventory = page.locator("#inventario");
-    const operation = inventory.getByRole("combobox", { name: "Operación" });
-    const kind = inventory.getByRole("combobox", { name: "Tipo", exact: true });
-    const location = inventory.getByRole("combobox", { name: "Ubicación" });
-    const currency = inventory.getByRole("combobox", { name: "Moneda" });
-    const budget = inventory.getByRole("textbox", { name: "Presupuesto máximo" });
+for (const entry of ["/", iosEntry]) {
+  test(`volver de una ficha restaura la búsqueda y los filtros editados en ${entry}`, async ({ page }) => {
+    const title = "Casa E2E para volver al inventario";
+    const expensive = "Casa E2E fuera del presupuesto aplicado";
+    const ids = django(
+      'from datalayer.models import Property; '
+      + 'print(*[Property.objects.create(title=title, operation="rent", kind="house", municipality="Zapopan", '
+      + 'state="Jalisco", currency="USD", price=price, published=True).pk '
+      + `for title, price in [("${title}", 100000), ("${expensive}", 180000)]])`,
+    ).split(" ").map(Number);
+    try {
+      await page.goto(`${entry}#inventario`);
+      const inventory = page.locator("#inventario");
+      const operation = inventory.getByRole("combobox", { name: "Operación" });
+      const kind = inventory.getByRole("combobox", { name: "Tipo", exact: true });
+      const location = inventory.getByRole("combobox", { name: "Ubicación" });
+      const currency = inventory.getByRole("combobox", { name: "Moneda" });
+      const budget = inventory.getByRole("textbox", { name: "Presupuesto máximo" });
 
-    await operation.selectOption("rent");
-    await kind.selectOption("house");
-    await location.fill("Guadalajara");
-    await inventory.getByRole("option", { name: /Guadalajara Zona metropolitana/ }).click();
-    await inventory.getByRole("button", { name: "Afinar por municipio" }).click();
-    const municipality = inventory.getByRole("combobox", { name: "Municipio", exact: true });
-    await municipality.selectOption({ label: "Zapopan" });
-    await currency.selectOption("USD");
-    await budget.fill("150000");
-    await inventory.getByRole("button", { name: "Buscar" }).click();
+      await operation.selectOption("rent");
+      await kind.selectOption("house");
+      await location.fill("Guadalajara");
+      await inventory.getByRole("option", { name: /Guadalajara Zona metropolitana/ }).click();
+      await inventory.getByRole("button", { name: "Afinar por municipio" }).click();
+      const municipality = inventory.getByRole("combobox", { name: "Municipio", exact: true });
+      await municipality.selectOption({ label: "Zapopan" });
+      await currency.selectOption("USD");
+      await budget.fill("150000");
+      await inventory.getByRole("button", { name: "Buscar" }).click();
 
-    const card = inventory.getByRole("link", { name: title, exact: true });
-    await expect(card).toBeVisible();
-    await budget.fill("250000");
-    await card.click();
-    await expect(page).toHaveURL(new RegExp(`/propiedades/${ids[0]}$`));
-    await page.goBack();
-
-    for (const returnViaLink of [false, true]) {
-      await expect(operation).toHaveValue("rent");
-      await expect(kind).toHaveValue("house");
-      await expect(location).toHaveValue("Guadalajara");
-      await expect(municipality.locator("option:checked")).toHaveText("Zapopan");
-      await expect(currency).toHaveValue("USD");
-      await expect(budget).toHaveValue("250,000");
+      const card = inventory.getByRole("link", { name: title, exact: true });
       await expect(card).toBeVisible();
-      await expect(inventory.getByRole("link", { name: expensive, exact: true })).toHaveCount(0);
-      if (!returnViaLink) {
-        await card.click();
-        await page.getByRole("link", { name: /Volver a propiedades/ }).click();
+      await budget.fill("250000");
+      await card.click();
+      await expect(page).toHaveURL(`${entry === "/" ? "" : entry}/propiedades/${ids[0]}`);
+      await page.goBack();
+
+      for (const returnViaLink of [false, true]) {
+        await expect(operation).toHaveValue("rent");
+        await expect(kind).toHaveValue("house");
+        await expect(location).toHaveValue("Guadalajara");
+        await expect(municipality.locator("option:checked")).toHaveText("Zapopan");
+        await expect(currency).toHaveValue("USD");
+        await expect(budget).toHaveValue("250,000");
+        await expect(card).toBeVisible();
+        await expect(inventory.getByRole("link", { name: expensive, exact: true })).toHaveCount(0);
+        if (!returnViaLink) {
+          await card.click();
+          await page.getByRole("link", { name: /Volver a propiedades/ }).click();
+        }
       }
+    } finally {
+      django(`from datalayer.models import Property; Property.objects.filter(pk__in=[${ids.join(",")}]).update(published=False)`);
     }
-  } finally {
-    django(`from datalayer.models import Property; Property.objects.filter(pk__in=[${ids.join(",")}]).update(published=False)`);
-  }
-});
+  });
+}
 
 test("el selector de tipo agrupa las ofertas disponibles y vuelve a todos los tipos", async ({ page }) => {
   await page.goto("/#inventario");
@@ -285,6 +288,8 @@ test("la ficha enlazada desde Zapopan se puede leer sin JavaScript", async ({ br
     await expect(page.getByRole("link", { name: elsewhere.title, exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: draft.title, exact: true })).toHaveCount(0);
     const link = await findListingLink(page, zapopan.title);
+    const card = page.locator(".property-card").filter({ has: link });
+    await expect(card).toHaveCSS("border-radius", "10px");
     const detail = `/propiedades/${zapopan.id}`;
     await expect(link).toHaveAttribute("href", detail);
     await link.click();

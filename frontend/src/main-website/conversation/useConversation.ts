@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, session } from "@/shared/lib/api";
+import { consumePropertyInterest, propertyInterest } from "@/shared/lib/website-navigation";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import type { InventoryRegion } from "@/main-website/lib/inventory-regions";
 import { ConversationSession } from "./session";
@@ -27,15 +28,11 @@ export default function useConversation(getLocationRegion: () => Promise<Invento
   useLiveRefresh(controller.refreshIdle, !!conversation && !conversation.processing &&
     !conversation.visits_processing && !state.sending);
   useEffect(() => {
-    const propertyId = new URLSearchParams(window.location.search).get("propiedad");
-    void controller.start(propertyId, () => {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("propiedad");
-      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    });
+    const propertyId = propertyInterest(new URL(window.location.href));
+    void controller.start(propertyId, () => consumePropertyInterest(propertyId));
     return () => controller.stop();
   }, [controller]);
-  return { ...state, sendMessage: controller.send, setText: controller.setText,
+  return { ...state, sendMessage: controller.send, expressInterest: controller.expressInterest, setText: controller.setText,
     updateConversation: controller.update, newSearch: controller.newSearch,
     retry: controller.retry, refresh: controller.refreshAfterError };
 }

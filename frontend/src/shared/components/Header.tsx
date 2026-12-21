@@ -1,5 +1,7 @@
 "use client";
 
+import { sitePath } from "@/shared/lib/site-routes";
+import { websiteView } from "@/shared/lib/website-navigation";
 import Link, { SiteAnchor } from "@/shared/components/SiteLink";
 import { useId, useRef, useState, type MouseEventHandler } from "react";
 
@@ -28,7 +30,7 @@ export default function Header({
         }
       }}
     >
-      <Link href="/#inicio" onClick={onHomeClick} className="brand" aria-label="Maia, inicio">
+      <Link href={`${sitePath.home}${websiteView.home}`} onClick={onHomeClick} className="brand" aria-label="Maia, inicio">
         <svg
           width="28"
           height="30"
@@ -69,21 +71,21 @@ export default function Header({
         }}
       >
         {crm && (
-          <Link className="crm-mobile-site" href="/">
+          <Link className="crm-mobile-site" href={sitePath.home}>
             Ver sitio <span aria-hidden="true">↗</span>
           </Link>
         )}
-        <Link href="/propietarios">Vende o renta tu propiedad</Link>
-        <Link href="/#inventario" onClick={onPropertiesClick}>
+        <Link href={sitePath.owners}>Vende o renta tu propiedad</Link>
+        <Link href={`${sitePath.home}${websiteView.inventory}`} onClick={onPropertiesClick}>
           Propiedades
         </Link>
         {!crm && (
           <>
-            <SiteAnchor href="/propietarios?account=register">Crear cuenta</SiteAnchor>
-            <SiteAnchor href="/propietarios?account=login">Iniciar sesión</SiteAnchor>
+            <SiteAnchor href={`${sitePath.owners}?account=register`}>Crear cuenta</SiteAnchor>
+            <SiteAnchor href={`${sitePath.owners}?account=login`}>Iniciar sesión</SiteAnchor>
           </>
         )}
-        <Link className={crm ? "nav-active" : ""} href="/crm">
+        <Link className={crm ? "nav-active" : ""} href={sitePath.crm}>
           Acceso al equipo <span aria-hidden="true">↗</span>
         </Link>
       </nav>

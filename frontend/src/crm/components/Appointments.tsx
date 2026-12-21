@@ -10,6 +10,7 @@ import {
   type Visit,
   type VisitRules,
   visitLabels,
+  isVisitOperationPending,
   visitTime,
 } from "@/shared/lib/booking";
 
@@ -200,7 +201,7 @@ function VisitActions({
   const key = useRef(crypto.randomUUID());
   if (
     !["review", "confirmed"].includes(visit.status) ||
-    ["queued", "running", "verifying"].includes(visit.operation_status)
+    isVisitOperationPending(visit.operation_status)
   )
     return null;
   return (

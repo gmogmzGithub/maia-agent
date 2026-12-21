@@ -47,10 +47,29 @@ export const visitLabels: Record<string, string> = {
   accept: "Aceptar el cambio de Google",
   restore: "Restablecer desde el CRM",
 };
+export const visitTimeZone = "America/Mexico_City";
+
+export function isVisitOperationPending(status: Visit["operation_status"]) {
+  return status === "queued" || status === "running" || status === "verifying";
+}
+
+const visitDateTime = new Intl.DateTimeFormat("es-MX", {
+  timeZone: visitTimeZone,
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const visitClockTime = new Intl.DateTimeFormat("es-MX", {
+  timeZone: visitTimeZone,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 export function visitTime(value: string) {
-  return new Intl.DateTimeFormat("es-MX", {
-    timeZone: "America/Mexico_City",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return visitDateTime.format(new Date(value));
+}
+
+export function visitClock(value: string) {
+  return visitClockTime.format(new Date(value));
 }

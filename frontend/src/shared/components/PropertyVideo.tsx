@@ -1,3 +1,5 @@
+import "@/shared/styles/property-video.css";
+
 export default function PropertyVideo({
   url,
   links = [],
@@ -9,7 +11,7 @@ export default function PropertyVideo({
     return (
       <video
         key={url}
-        className="capture-video-player"
+        className="property-video-player"
         controls
         playsInline
         preload="none"

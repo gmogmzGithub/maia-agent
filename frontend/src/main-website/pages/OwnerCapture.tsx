@@ -1,4 +1,5 @@
 "use client";
+import { propertyPath } from "@/shared/lib/site-routes";
 import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
@@ -38,6 +39,7 @@ import {
 import { OwnerCaptureJourney } from "@/main-website/lib/owner-capture-journey";
 import { videoIsProcessing } from "@/main-website/lib/owner-draft";
 import "@/shared/styles/capture.css";
+import "@/shared/styles/property-amenities.css";
 
 const steps = [
   "Inmueble",
@@ -821,7 +823,7 @@ export default function OwnerCapture() {
                         capture.status === "published" && (
                           <SiteAnchor
                             className="button secondary"
-                            href={`/propiedades/${capture.property_id}`}
+                            href={propertyPath(capture.property_id)}
                           >
                             Ver publicación
                           </SiteAnchor>
@@ -1166,7 +1168,7 @@ export default function OwnerCapture() {
                                 ([group, values]) => (
                                   <section key={group}>
                                     <h3>{group}</h3>
-                                    <div className="capture-amenities">
+                                    <div className="property-amenities">
                                       {values.map((value) => (
                                         <label
                                           key={value}

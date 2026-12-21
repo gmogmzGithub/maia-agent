@@ -17,7 +17,9 @@ function load(path, imports = {}) {
   return runtime.exports;
 }
 const Pending = load('src/crm/components/PendingWork.tsx', {
-  '@/shared/components/SiteLink': load('src/shared/components/SiteLink.tsx'),
+  '@/shared/components/SiteLink': load('src/shared/components/SiteLink.tsx', {
+    '@/shared/lib/site-routes': load('src/shared/lib/site-routes.ts', { "../../../website-routes.json": { default: require("../website-routes.json") } }),
+  }),
   '@/shared/lib/api': { api: async (path, options) => {
     requests.push({ path, options });
     if (rejection) throw rejection;

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { iosEntry } from "../src/shared/lib/site-routes";
 import type { Conversation } from "../src/shared/lib/api";
 
 const conversationId = "00000000-0000-4000-8000-000000000012";
@@ -26,6 +27,7 @@ const regions = [
 
 for (const surface of ["web", "iPhone"]) {
   test(`el primer mensaje abre el chat desde el inventario en ${surface}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/session", route =>
       route.fulfill({ json: { ai_configured: true, csrf_token: "synthetic" } }));
     const message = "Todavía no sé, ayúdame a buscar";
@@ -48,16 +50,22 @@ for (const surface of ["web", "iPhone"]) {
       }
     });
 
-    await page.goto(`/${surface === "iPhone" ? "iphone" : ""}#inventario`);
+    await page.goto(`${surface === "iPhone" ? iosEntry : "/"}#inventario`);
     const composer = page.getByRole("textbox", { name: "Describe la propiedad que buscas" });
     await composer.fill(message);
-    await page.getByRole("button", { name: "Enviar mensaje" }).click();
+    const send = page.getByRole("button", { name: "Enviar mensaje" });
+    await expect(send).toHaveCSS("width", "44px");
+    await expect(send).toHaveCSS("height", "44px");
+    await send.click();
     try {
       await expect(page).toHaveURL(/#conversacion$/);
       await expect(page.locator(".conversation-active")).toBeVisible();
+      await expect(send).toHaveCSS("width", "44px");
+      await expect(send).toHaveCSS("height", "44px");
       await expect(page.locator("body")).toHaveCSS(
         "background-color", surface === "iPhone" ? "rgba(0, 0, 0, 0)" : "rgb(250, 251, 254)",
       );
+      await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     } finally {
       releaseResponse();
@@ -112,6 +120,11 @@ test("el formulario de celular alinea campos, permiso y acción en iPhone", asyn
   const name = form.getByRole("textbox", { name: /Nombre/ });
   await phone.fill("3312345678");
   await name.fill("Persona de prueba");
+  const consent = form.getByRole("checkbox");
+  await expect(consent).toHaveCSS("width", "18px");
+  await consent.focus();
+  await consent.press("Space");
+  await expect(consent).toBeChecked();
   const contact = await form.evaluate(card => {
     const bounds = (selector: string) => card.querySelector(selector)!.getBoundingClientRect();
     const phoneRect = bounds("input[name=phone]");
@@ -131,3 +144,88 @@ test("el formulario de celular alinea campos, permiso y acción en iPhone", asyn
   });
   expect(contact).toEqual({ fieldsAlign: true, consentAligned: true, optionalInline: true, fits: true });
 });
+
+for (const entry of ["/", iosEntry]) {
+  test(`el chat muestra la verificación pendiente de una cita en ${entry}`, async ({ page }) => {
+    await page.addInitScript(id => localStorage.setItem("maia-conversation", id), conversationId);
+    await page.route("**/api/session", route =>
+      route.fulfill({ json: { ai_configured: true, csrf_token: "synthetic" } }));
+    await page.route(`**/api/conversations/${conversationId}`, route => route.fulfill({ json: {
+      ...emptyConversation,
+      messages: [{ id: 1, role: "assistant", text: "Revisamos tu visita.", properties: [], is_error: false }],
+      appointments: [{
+        id: "synthetic-visit", property_id: 1, property_title: "Casa de prueba", advisor: "Asesor de prueba",
+        status: "pending", operation_status: "verifying",
+        start: "2026-12-14T05:45:00Z", end: "2026-12-14T06:15:00Z",
+      }],
+    } }));
+    await page.goto(entry);
+    const visit = page.getByRole("region", { name: "Tus visitas" });
+    await expect(visit.getByRole("status")).toContainText("Estamos verificando la operación con Google");
+    await expect(visit).toContainText("Guadalajara");
+    await expect(visit).toContainText("13 dic");
+    await expect(visit).toContainText("14 dic");
+  });
+}
+
+for (const home of ["/", iosEntry]) {
+  test(`una respuesta conserva el campo de contacto enfocado en ${home}`, async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 760 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(id => localStorage.setItem("maia-conversation", id), conversationId);
+    await page.route("**/api/session", route =>
+      route.fulfill({ json: { ai_configured: true, csrf_token: "synthetic" } }));
+
+    const initial: Conversation = {
+      ...emptyConversation,
+      has_interest: true,
+      active_control: "contact",
+      active_message_id: 1,
+      processing: true,
+      messages: [{
+        id: 1, role: "assistant", text: "Verifica tu celular.", properties: [], is_error: false,
+        presentation: [{ kind: "text", text: "Verifica tu celular." }, { kind: "contact", text: "" }],
+      }],
+    };
+    let releaseReply!: () => void;
+    const replyReady = new Promise<void>(resolve => { releaseReply = resolve; });
+    let initialRead = true;
+    await page.route(`**/api/conversations/${conversationId}`, async route => {
+      if (initialRead) {
+        initialRead = false;
+        await route.fulfill({ json: initial });
+        return;
+      }
+      await replyReady;
+      await route.fulfill({ json: {
+        ...initial,
+        processing: false,
+        messages: [
+          ...initial.messages,
+          ...Array.from({ length: 12 }, (_, index) => ({
+            id: index + 2, role: "advisor", text: `Mensaje del asesor ${index + 1}`, properties: [], is_error: false,
+          })),
+        ],
+      } satisfies Conversation });
+    });
+
+    await page.goto(home);
+    const phone = page.getByRole("textbox", { name: "Celular", exact: true });
+    const history = page.getByRole("region", { name: "Historial y gestiones de la conversación" });
+    await phone.fill("3312345678");
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, "height", { value: 420, configurable: true });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(page.locator(".conversation-active")).toHaveAttribute("data-keyboard-open", "");
+    releaseReply();
+    await expect(history.getByText("Mensaje del asesor 12", { exact: true })).toHaveCount(1);
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveValue("3312345678");
+    await expect(phone).toBeInViewport({ ratio: 1 });
+
+    const { bottom } = await phone.evaluate(field => field.getBoundingClientRect().toJSON());
+    expect(bottom).toBeLessThanOrEqual(420);
+  });
+}

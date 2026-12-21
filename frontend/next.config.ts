@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { iosEntry, legacyIOSEntry } from "./src/shared/lib/site-routes";
 
 const config: NextConfig = {
   agentRules: false,
@@ -21,6 +22,7 @@ const config: NextConfig = {
       { source: "/api/:path*", destination: `${backend}/api/:path*` },
       { source: "/sitemap.xml", destination: `${backend}/api/sitemap.xml` },
       { source: "/robots.txt", destination: `${backend}/api/robots.txt` },
+      { source: `${legacyIOSEntry}/:path*`, destination: `${iosEntry}/:path*` },
     ];
   },
 };

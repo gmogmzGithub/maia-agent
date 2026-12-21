@@ -163,7 +163,7 @@
 }
 @media (max-width: 760px) {
   .crm-site-header {
-    padding: 12px 18px;
+    padding: var(--site-header-top, 12px) 18px 12px;
     flex-direction: row;
     align-items: center;
     gap: 12px;

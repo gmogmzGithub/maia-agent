@@ -200,42 +200,6 @@
   gap: clamp(16px, 3vw, 36px);
 }
 
-.inventory-editorial .property-card {
-  background: #fafbf7;
-  border-color: #d9e2d2;
-  border-radius: 16px;
-}
-
-.inventory-editorial .property-card .property-photo {
-  height: auto;
-  aspect-ratio: 16 / 10;
-}
-
-.inventory-editorial .property-card .photo-badge {
-  border-radius: 20px;
-}
-
-.inventory-editorial .property-card h3 {
-  font-family: var(--serif);
-  font-size: clamp(22px, 2.5vw, 32px);
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.inventory-editorial .property-card .property-price {
-  white-space: normal;
-}
-
-.inventory-editorial .property-card .property-specs {
-  flex-wrap: wrap;
-}
-
-.inventory-editorial .property-card .text-link {
-  align-items: center;
-  min-height: 44px;
-  font-size: 12px;
-}
-
 @media (max-width: 940px) {
   .filter-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));

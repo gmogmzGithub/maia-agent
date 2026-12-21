@@ -1,0 +1,7 @@
+.property-video-player {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 65vh;
+  background: #111;
+}
