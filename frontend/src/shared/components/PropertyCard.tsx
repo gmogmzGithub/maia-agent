@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/shared/components/SiteLink";
 import { useState } from "react";
 import { labels, money, type Criteria, type Property } from "@/shared/lib/api";
 

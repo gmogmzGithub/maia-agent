@@ -4,7 +4,7 @@ import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
 
-import Link from "next/link";
+import Link from "@/shared/components/SiteLink";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import InventoryLocation from "@/main-website/components/InventoryLocation";
 import { exactLocation, inventoryLocations, locationOrder, municipalityKey, type LocationOption, type Municipality } from "@/main-website/lib/inventory-locations";

@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 import MoneyInput from "@/shared/components/MoneyInput";
@@ -195,14 +196,14 @@ function ConversationPanel({
               <small>WhatsApp: {whatsappStatus(m.delivery_status)}</small>
             )}
             {m.properties.map((p) => (
-              <a
+              <SiteAnchor
                 key={p.id}
                 href={`/propiedades/${p.id}`}
                 target="_blank"
                 rel="noreferrer"
               >
                 {p.reference} · {p.title}
-              </a>
+              </SiteAnchor>
             ))}
           </div>
         ))}
@@ -479,14 +480,14 @@ function ProspectEditor({
         <p className="prospect-property-links">
           Propiedades de interés:{" "}
           {value.property_ids.map((id) => (
-            <a
+            <SiteAnchor
               href={`/propiedades/${id}`}
               key={id}
               target="_blank"
               rel="noreferrer"
             >
               #{id}
-            </a>
+            </SiteAnchor>
           ))}
         </p>
       )}

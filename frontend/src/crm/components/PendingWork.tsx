@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useState } from "react";
 import { api } from "@/shared/lib/api";
 export type PendingTask = { id: string; title: string; action: string; responsible: string; since: string | null; href: string; priority: number; reason: string; notification_id?: number; can_retry?: boolean; visit_offer_message?: number; conversation_id?: string; property_id?: number };
@@ -34,7 +35,7 @@ export default function PendingWork({ items, available }: { items: PendingTask[]
       <span className="pending-kind">{["Requiere atención", "Próxima cita", "Lista para avanzar"][item.priority]}</span>
       <h2>{item.title}</h2><p>{item.reason}</p>
       <p className="pending-meta">Responsable: <strong>{item.responsible}</strong><br/><time dateTime={item.since || undefined} title={item.since ? new Date(item.since).toLocaleString("es-MX") : undefined}>{item.priority === 1 && item.since ? new Date(item.since).toLocaleString("es-MX") : waitingSince(item.since)}</time></p>
-      <a className="button primary" href={item.href}>{({review:"Revisar solicitud", publish:"Resolver publicación", attend:"Atender", visit:"Ver cita", visit_result:"Registrar resultado", notification:"Revisar aviso", team_notification:"Revisar aviso al equipo", assignment:"Resolver asignación"} as Record<string,string>)[item.action] || "Resolver pendiente"} ↗</a>
+      <SiteAnchor className="button primary" href={item.href}>{({review:"Revisar solicitud", publish:"Resolver publicación", attend:"Atender", visit:"Ver cita", visit_result:"Registrar resultado", notification:"Revisar aviso", team_notification:"Revisar aviso al equipo", assignment:"Resolver asignación"} as Record<string,string>)[item.action] || "Resolver pendiente"} ↗</SiteAnchor>
       {item.action === "unconfirmed_visit" && <><label>Resultado de la revisión<input maxLength={500} value={outcomes[item.id] ?? ""}
         onChange={e => setOutcomes({ ...outcomes, [item.id]: e.target.value })} /></label><button className="button secondary" disabled={reviewing !== null || !outcomes[item.id]?.trim()}
         onClick={async () => {

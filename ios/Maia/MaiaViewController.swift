@@ -2,7 +2,17 @@ import UIKit
 import WebKit
 
 final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
-    private static let sandbox = URL(string: "https://sandbox.elmenlabs.com/")!
+    private static let siteOrigin: URL = {
+#if DEBUG
+        if let value = ProcessInfo.processInfo.environment["MAIA_DEVELOPMENT_ORIGIN"],
+           let origin = URL(string: value), origin.scheme == "https", origin.host != nil {
+            return origin
+        }
+#endif
+        return URL(string: "https://sandbox.elmenlabs.com/")!
+    }()
+
+    private static let entryURL = siteOrigin.appendingPathComponent("iphone")
 
     private let buttonSize: CGFloat = 44
     private let buttonSpacing: CGFloat = 8
@@ -28,13 +38,9 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        if #available(iOS 26.0, *) {
-            webView.isOpaque = false
-            webView.backgroundColor = .clear
-            webView.underPageBackgroundColor = .clear
-        } else {
-            webView.backgroundColor = background
-        }
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.underPageBackgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         historyObservation = webView.observe(\.canGoBack, options: [.initial, .new]) {
@@ -74,70 +80,26 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
                 button.heightAnchor.constraint(equalToConstant: buttonSize),
             ])
         }
-        updateWebInsets()
         reload()
     }
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        updateWebInsets()
+        publishSafeAreaInsets()
     }
 
-    private func updateWebInsets() {
-        var insets = view.safeAreaInsets
-        insets.bottom += buttonSize + 2 * buttonSpacing
-        // WebKit lays out sticky and fixed content inside these insets while painting to the screen edge.
-        if #available(iOS 26.0, *) {
-            webView.obscuredContentInsets = insets
-        } else {
-            webView.scrollView.contentInset = insets
-        }
-        updatePublicPageLayout()
-    }
-
-    private func updatePublicPageLayout() {
-        guard #available(iOS 26.0, *), let url = webView.url, isSandbox(url) else { return }
-        let topInset = view.safeAreaInsets.top
-        // Keep the page full bleed while moving interactive header content below the status bar.
+    private func publishSafeAreaInsets() {
+        guard let url = webView.url, isSandbox(url) else { return }
+        let insets = view.safeAreaInsets
         webView.evaluateJavaScript("""
-            (() => {
-                const id = 'maia-app-layout';
-                const existing = document.getElementById(id);
-                const style = existing || document.createElement('style');
-                style.id = id;
-                style.textContent = `
-                    html:has(.conversation-active), html body:has(.conversation-active) {
-                        background-color: transparent;
-                        overscroll-behavior-y: auto;
-                    }
-                ` + (\(topInset) > 0 ? `
-                    html:not(:has(.conversation-active)) .site-header.site-header-public {
-                        padding-top: \(topInset + 8)px !important;
-                    }
-                    @media (max-width: 740px) {
-                        .home-page:not(.conversation-active) .conversation-landing {
-                            min-height: calc(100svh - 76px - \(topInset + 8)px);
-                        }
-                    }
-                ` : '');
-                if (existing) return;
-                document.head.append(style);
-
-                // Keep first-message navigation working while the sandbox still serves an older website.
-                document.addEventListener('submit', event => {
-                    const form = event.target;
-                    if (location.hash !== '#inventario' || !form.matches('.landing-chat .chat-form') ||
-                        !form.querySelector('button[type=submit]:enabled') ||
-                        !form.querySelector('textarea')?.value.trim()) return;
-
-                    setTimeout(() => {
-                        if (location.hash !== '#inventario') return;
-                        history.pushState(null, '', '#conversacion');
-                        window.dispatchEvent(new PopStateEvent('popstate'));
-                        window.scrollTo({ top: 0, behavior: 'instant' });
-                    }, 0);
-                }, true);
-            })();
+            window.maiaIPhoneInsets = {
+                top: \(insets.top),
+                right: \(insets.right),
+                bottom: \(insets.bottom),
+                left: \(insets.left),
+                controls: \(buttonSize + 2 * buttonSpacing)
+            };
+            window.dispatchEvent(new Event('maia:iphone-insets'));
             """, completionHandler: nil)
     }
 
@@ -171,12 +133,12 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         } else if webView.url != nil {
             webView.reload()
         } else {
-            webView.load(URLRequest(url: Self.sandbox))
+            webView.load(URLRequest(url: Self.entryURL))
         }
     }
 
     private func isSandbox(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host == Self.sandbox.host && (url.port ?? 443) == 443
+        url.scheme == "https" && url.host == Self.siteOrigin.host && (url.port ?? 443) == (Self.siteOrigin.port ?? 443)
     }
 
     func webView(
@@ -246,7 +208,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        updatePublicPageLayout()
+        publishSafeAreaInsets()
         loading.stopAnimating()
     }
 
@@ -270,7 +232,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
               !(error.domain == "WebKitErrorDomain" && error.code == 102)
         else { return }
         let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL
-        failedURL = url.flatMap { isSandbox($0) ? $0 : nil } ?? webView.url ?? Self.sandbox
+        failedURL = url.flatMap { isSandbox($0) ? $0 : nil } ?? webView.url ?? Self.entryURL
         errorNotice.isHidden = false
     }
 
@@ -300,7 +262,7 @@ final class MaiaViewController: UIViewController, WKNavigationDelegate, WKUIDele
         )
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
         alert.addAction(UIAlertAction(title: "Abrir CRM", style: .default) { _ in
-            UIApplication.shared.open(Self.sandbox.appendingPathComponent("crm"))
+            UIApplication.shared.open(Self.siteOrigin.appendingPathComponent("crm"))
         })
         present(alert, animated: true)
     }

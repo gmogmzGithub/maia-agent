@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useEffect, useRef, useState } from "react";
 import {
   api,
@@ -1370,13 +1371,13 @@ export default function Closings({
                       </strong>
                       {preview.duplicates.map((id) => (
                         <p key={id}>
-                          <a
+                          <SiteAnchor
                             target="_blank"
                             rel="noopener noreferrer"
                             href={`/crm?closing=${id}`}
                           >
                             Abrir cierre {id.slice(0, 8)}
-                          </a>
+                          </SiteAnchor>
                         </p>
                       ))}
                     </div>

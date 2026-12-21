@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
@@ -818,12 +819,12 @@ export default function OwnerCapture() {
                       )}
                       {capture.property_id &&
                         capture.status === "published" && (
-                          <a
+                          <SiteAnchor
                             className="button secondary"
                             href={`/propiedades/${capture.property_id}`}
                           >
                             Ver publicación
-                          </a>
+                          </SiteAnchor>
                         )}
                       <section className="capture-request">
                         <h3>Tu asesor</h3>

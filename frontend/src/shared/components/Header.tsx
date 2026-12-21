@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { SiteAnchor } from "@/shared/components/SiteLink";
 import { useId, useRef, useState, type MouseEventHandler } from "react";
 
 export default function Header({
@@ -79,8 +79,8 @@ export default function Header({
         </Link>
         {!crm && (
           <>
-            <a href="/propietarios?account=register">Crear cuenta</a>
-            <a href="/propietarios?account=login">Iniciar sesión</a>
+            <SiteAnchor href="/propietarios?account=register">Crear cuenta</SiteAnchor>
+            <SiteAnchor href="/propietarios?account=login">Iniciar sesión</SiteAnchor>
           </>
         )}
         <Link className={crm ? "nav-active" : ""} href="/crm">

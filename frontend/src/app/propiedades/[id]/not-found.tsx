@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/shared/components/SiteLink";
 import Header from "@/shared/components/Header";
 
 export default function PropertyNotFound() {

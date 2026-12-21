@@ -1,6 +1,18 @@
 # Maia para iPhone
 
-Maia abre [el sandbox](https://sandbox.elmenlabs.com/) en una vista web de iOS. Usa las pantallas y los datos del sitio, incluidos el chat, el inventario, propietarios y el CRM. La app requiere internet y tiene su propia sesión. Para conectar una cuenta de Google Calendar, abre el CRM en el navegador e inicia sesión allí.
+Maia abre [su entrada para iPhone](https://sandbox.elmenlabs.com/iphone) en una vista web de iOS. El navegador entra por [la portada pública](https://sandbox.elmenlabs.com/). Las dos entradas reutilizan el chat, inventario, fichas, portal de propietarios, CRM y API. La entrada de iPhone tiene sus propios márgenes y conserva la navegación dentro de la app. Para conectar Google Calendar, abre el CRM en el navegador.
+
+Swift controla el contenedor y los botones flotantes. Solo comunica los tamaños del área segura y de los controles. La página de iPhone usa esos valores en CSS y el navegador usa su propia presentación.
+
+## Preproducción y producción
+
+Valida los cambios en esta Mac antes de desplegarlos. La Mac mini sirve `sandbox.elmenlabs.com` las 24 horas hasta el traslado a AWS. Después de integrar el PR, actualiza la rama de despliegue en la Mac mini con `git pull --ff-only`. Desde el directorio de Maia, ejecuta el mismo comando Compose que usa esa instalación, con los mismos archivos y el mismo proyecto, y reconstruye los servicios:
+
+```sh
+docker compose up -d --build --wait backend worker web
+```
+
+Si la instalación usa varios archivos Compose, conserva sus opciones `-f`. El backend aplica las migraciones al arrancar. Comprueba que el dominio sirva tanto `/` como `/iphone` y que crear un chat funcione antes de distribuir la compilación que abre `/iphone`.
 
 ## Instalar desde esta Mac
 
@@ -8,6 +20,8 @@ Maia abre [el sandbox](https://sandbox.elmenlabs.com/) en una vista web de iOS. 
 2. En el target **Maia**, abre **Signing & Capabilities**, activa **Automatically manage signing** y selecciona tu equipo de Apple.
 3. Conecta y desbloquea el iPhone. Acepta **Confiar** y activa **Modo de desarrollador** si el dispositivo lo solicita.
 4. Elige el iPhone como destino del esquema **Maia** y presiona **⌘R**.
+
+Una compilación Debug puede usar un sandbox HTTPS de preproducción mediante `MAIA_DEVELOPMENT_ORIGIN` en el entorno de lanzamiento. Las compilaciones de distribución usan el dominio público.
 
 Requiere iOS 17 o posterior. Si Xcode muestra **PLA Update available**, el titular debe revisar el acuerdo en su cuenta de Apple Developer antes de generar el perfil de firma. [Ayuda de Apple](https://developer.apple.com/help/account/access/resolving-access-issues)
 

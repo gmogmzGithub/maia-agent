@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
 
 import { useEffect, useState } from "react";
@@ -467,9 +468,9 @@ export function FollowupSettings() {
       )}
       {review.deliveries.map((d) => (
         <p key={d.id}>
-          <a href={`/crm?conversation=${d.conversation_id}`}>
+          <SiteAnchor href={`/crm?conversation=${d.conversation_id}`}>
             Ver conversación
-          </a>{" "}
+          </SiteAnchor>{" "}
           · {states[d.status] ?? d.status} ·{" "}
           {reasons[d.error_code] ?? d.error_code} · {date(d.created_at)}{" "}
           {d.status !== "uncertain" && (

@@ -2,7 +2,7 @@
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import LiveStatus from "@/shared/components/LiveStatus";
 
-import Link from "next/link";
+import Link from "@/shared/components/SiteLink";
 import { useState } from "react";
 import PropertyExtras from "@/main-website/components/PropertyExtras";
 import PropertyGallery from "@/main-website/components/PropertyGallery";

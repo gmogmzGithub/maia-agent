@@ -1,4 +1,5 @@
 "use client";
+import { SiteAnchor } from "@/shared/components/SiteLink";
 import { useLiveRefresh } from "@/shared/hooks/useLiveRefresh";
 import VisitCalendar from "@/crm/components/VisitCalendar";
 import ErrorNotice from "@/shared/components/ErrorFeedback";
@@ -522,9 +523,9 @@ export default function Appointments({ attentionOnly = false, active = true, adm
                 {a.operation_status &&
                   ` · ${visitLabels[a.operation_status] ?? a.operation_status}`}
               </p>
-              {prospects.some(prospect => prospect.id === a.prospect_id) && <a href={`/crm?conversation=${a.conversation_id}`}>
+              {prospects.some(prospect => prospect.id === a.prospect_id) && <SiteAnchor href={`/crm?conversation=${a.conversation_id}`}>
                 Ver prospecto y conversación
-              </a>}
+              </SiteAnchor>}
               {a.operation_error && (
                 <p className="notice">
                   {[

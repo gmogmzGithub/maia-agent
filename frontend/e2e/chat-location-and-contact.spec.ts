@@ -24,45 +24,49 @@ const regions = [
   { name: "Torreón", latitude: 25.5390, longitude: -103.4480, region: null },
 ];
 
-test("el primer mensaje abre el chat aunque la portada conserve el enlace al inventario", async ({ page }) => {
-  await page.route("**/api/session", route =>
-    route.fulfill({ json: { ai_configured: true, csrf_token: "synthetic" } }));
-  const message = "Todavía no sé, ayúdame a buscar";
-  const reply = "¿Buscas comprar o rentar?";
-  const conversation: Conversation = {
-    ...emptyConversation,
-    messages: [
-      { id: 1, role: "user", text: message, properties: [], is_error: false },
-      { id: 2, role: "assistant", text: reply, properties: [], is_error: false },
-    ],
-  };
-  let releaseResponse!: () => void;
-  const responseReady = new Promise<void>(resolve => { releaseResponse = resolve; });
-  await page.route("**/api/conversations**", async route => {
-    if (new URL(route.request().url()).pathname === "/api/conversations") {
-      await responseReady;
-      await route.fulfill({ json: emptyConversation });
-    } else {
-      await route.fulfill({ json: conversation });
-    }
-  });
+for (const surface of ["web", "iPhone"]) {
+  test(`el primer mensaje abre el chat desde el inventario en ${surface}`, async ({ page }) => {
+    await page.route("**/api/session", route =>
+      route.fulfill({ json: { ai_configured: true, csrf_token: "synthetic" } }));
+    const message = "Todavía no sé, ayúdame a buscar";
+    const reply = "¿Buscas comprar o rentar?";
+    const conversation: Conversation = {
+      ...emptyConversation,
+      messages: [
+        { id: 1, role: "user", text: message, properties: [], is_error: false },
+        { id: 2, role: "assistant", text: reply, properties: [], is_error: false },
+      ],
+    };
+    let releaseResponse!: () => void;
+    const responseReady = new Promise<void>(resolve => { releaseResponse = resolve; });
+    await page.route("**/api/conversations**", async route => {
+      if (new URL(route.request().url()).pathname === "/api/conversations") {
+        await responseReady;
+        await route.fulfill({ json: emptyConversation });
+      } else {
+        await route.fulfill({ json: conversation });
+      }
+    });
 
-  await page.goto("/#inventario");
-  const composer = page.getByRole("textbox", { name: "Describe la propiedad que buscas" });
-  await composer.fill(message);
-  await page.getByRole("button", { name: "Enviar mensaje" }).click();
-  try {
-    await expect(page).toHaveURL(/#conversacion$/);
-    await expect(page.locator(".conversation-active")).toBeVisible();
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 251, 254)");
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  } finally {
-    releaseResponse();
-  }
-  await expect(page.getByText(reply, { exact: true })).toBeInViewport();
-  await expect(composer).toBeInViewport();
-  await expect(page.getByRole("button", { name: /Volver a la conversación/ })).toHaveCount(0);
-});
+    await page.goto(`/${surface === "iPhone" ? "iphone" : ""}#inventario`);
+    const composer = page.getByRole("textbox", { name: "Describe la propiedad que buscas" });
+    await composer.fill(message);
+    await page.getByRole("button", { name: "Enviar mensaje" }).click();
+    try {
+      await expect(page).toHaveURL(/#conversacion$/);
+      await expect(page.locator(".conversation-active")).toBeVisible();
+      await expect(page.locator("body")).toHaveCSS(
+        "background-color", surface === "iPhone" ? "rgba(0, 0, 0, 0)" : "rgb(250, 251, 254)",
+      );
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    } finally {
+      releaseResponse();
+    }
+    await expect(page.getByText(reply, { exact: true })).toBeInViewport();
+    await expect(composer).toBeInViewport();
+    await expect(page.getByRole("button", { name: /Volver a la conversación/ })).toHaveCount(0);
+  });
+}
 
 for (const { name, latitude, longitude, region } of regions) {
   test(`el chat reconoce la cobertura de ${name} sin enviar coordenadas`, async ({ page }) => {
